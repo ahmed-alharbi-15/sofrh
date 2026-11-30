@@ -115,20 +115,28 @@
         </div>
     </div>
     
-    <!-- Cinematic Travel Loading Overlay -->
-    <div id="loadingScreen" class="travel-loader-overlay" style="display:none;">
-        <div class="travel-loader-wrapper">
-            <div class="orbit-plane-track">
-                <svg class="travel-plane" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
-                </svg>
+    <div id="loadingScreen" class="sf-pass-overlay" style="display:none;" role="status" aria-live="polite">
+        <div class="sf-pass">
+            <div class="sf-pass-body">
+                <div class="sf-pass-top"><span class="sf-pass-label">BOARDING PASS</span><span class="sf-pass-logo"><img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_auto,q_auto/logo-img.PNG" alt=""></span></div>
+                <p class="sf-pass-hi">أهلاً، <span class="sf-pass-name">مسافرنا</span></p>
+                <p class="sf-pass-status"><span class="sf-pass-spin" aria-hidden="true"></span>جاري تسجيل الدخول ...</p>
+                <div class="sf-pass-route" aria-hidden="true">
+                    <div class="sf-pass-city"><b>SFR</b><small>سفرة</small></div>
+                    <div class="sf-pass-line"><svg viewBox="0 0 24 24" fill="currentColor"><g transform="rotate(90 12 12)"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></g></svg></div>
+                    <div class="sf-pass-city"><b>WLD</b><small>العالم</small></div>
+                </div>
+                <div class="sf-pass-meta">
+                    <div><small>PASSENGER</small><b class="sf-pass-name">مسافرنا</b></div>
+                    <div><small>GATE</small><b>A7</b></div>
+                    <div><small>SEAT</small><b>01A</b></div>
+                </div>
             </div>
-            <div class="loader-spinner-ring"></div>
-            <div class="loader-logo-box">
-                <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_auto,q_auto/logo-img.PNG" alt="سفرة – Sofrah">
-            </div>
+            <div class="sf-pass-stub" aria-hidden="true"><span class="sf-pass-code"></span><span class="sf-pass-scan"></span></div>
         </div>
-        <p class="travel-loader-text">جاري تسجيل الدخول...</p>
+        <div class="sf-load-bar" aria-hidden="true"><span></span></div>
+        <p class="sf-pass-note">نجهّز ملفك ومفضلاتك...</p>
+        <p class="sf-load-foot" aria-hidden="true">SOFRAH · TRAVEL &amp; TASTE</p>
     </div>
 
 <button id="scrollTopBtn" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>

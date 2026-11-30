@@ -24,15 +24,49 @@
 .auth-switch a{color:var(--accent-ink);font-weight:700}
 
 /* شاشة التحميل */
-.travel-loader-overlay{position:fixed;inset:0;z-index:5000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:rgba(16,6,40,.85);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.travel-loader-wrapper{position:relative;width:180px;height:180px;display:flex;align-items:center;justify-content:center}
-.orbit-plane-track{position:absolute;inset:0;animation:auth-orbit 2.4s linear infinite}
-.travel-plane{position:absolute;top:-6px;left:50%;width:26px;height:26px;margin-left:-13px;color:#F28500;transform:rotate(90deg)}
-.loader-spinner-ring{position:absolute;inset:14px;border-radius:50%;border:2px dashed rgba(255,255,255,.25)}
-.loader-logo-box{width:96px;height:96px;border-radius:24px;background:#32127A;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 6px rgba(242,133,0,.2)}
-.loader-logo-box img{width:72px;height:auto}
-.travel-loader-text{color:#FAF5EB;font-weight:600;font-size:16px}
-@keyframes auth-orbit{to{transform:rotate(360deg)}}
+.sf-pass-overlay{position:fixed;inset:0;z-index:5000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;color:#FAF5EB;background:radial-gradient(1.2px 1.2px at 12% 18%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 78% 22%,#fff 50%,transparent 51%),radial-gradient(1.4px 1.4px at 88% 64%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 22% 72%,#fff 50%,transparent 51%),radial-gradient(1.2px 1.2px at 64% 84%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 42% 12%,#fff 50%,transparent 51%),radial-gradient(60% 50% at 10% 95%,rgba(242,133,0,.16),transparent 70%),radial-gradient(70% 60% at 30% 30%,rgba(90,43,196,.35),transparent 70%),rgba(20,10,44,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:sf-fade-in .35s ease both}
+.sf-pass{display:flex;width:min(560px,100%);border-radius:22px;overflow:hidden;background:#FAF5EB;color:#32127A;box-shadow:0 30px 80px rgba(0,0,0,.45);animation:sf-pass-in .5s cubic-bezier(.2,.8,.2,1) both}
+.sf-pass-body{flex:1;min-width:0;padding:26px 28px 22px;display:flex;flex-direction:column;gap:10px}
+.sf-pass-top{display:flex;align-items:center;justify-content:space-between;flex-direction:row-reverse}
+.sf-pass-label{font-family:var(--mono);font-size:13px;letter-spacing:.18em;color:#32127A}
+.sf-pass-logo{width:46px;height:46px;border-radius:12px;background:#32127A;display:flex;align-items:center;justify-content:center}
+.sf-pass-logo img{width:36px;height:auto}
+.sf-pass-hi{margin:4px 0 0;font-size:28px;font-weight:700;line-height:1.3;color:#32127A;overflow-wrap:anywhere}
+.sf-pass-status{margin:0;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;color:#32127A}
+.sf-pass-spin{width:18px;height:18px;flex:none;border-radius:50%;border:2.5px solid rgba(242,133,0,.25);border-top-color:#F28500;animation:sf-spin .9s linear infinite}
+.sf-pass-route{direction:ltr;display:flex;align-items:center;gap:12px;margin-top:8px}
+.sf-pass-city{display:flex;flex-direction:column;align-items:center;gap:2px}
+.sf-pass-city b{font-family:var(--mono);font-size:36px;font-weight:700;line-height:1;color:#32127A}
+.sf-pass-city small{font-size:13px;color:#5A4E70}
+.sf-pass-line{position:relative;flex:1;height:24px;margin-bottom:18px;background:linear-gradient(90deg,rgba(50,18,122,.25) 50%,transparent 50%) 0 50%/10px 1.5px repeat-x}
+.sf-pass-line svg{position:absolute;top:0;left:0;width:24px;height:24px;color:#F28500;animation:sf-fly 2.6s ease-in-out infinite}
+.sf-pass-meta{display:flex;justify-content:space-between;padding-top:14px;margin-top:6px;border-top:1px solid rgba(50,18,122,.15)}
+.sf-pass-meta div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.sf-pass-meta small{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:#5A4E70}
+.sf-pass-meta b{font-family:var(--mono);font-size:15px;color:#1F1238;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sf-pass-meta div:first-child b{font-family:var(--font)}
+.sf-pass-stub{position:relative;flex:none;width:88px;background:#F28500;border-inline-start:2px dashed rgba(50,18,122,.35);display:flex;align-items:center;justify-content:center}
+.sf-pass-code{width:40px;height:62%;background:repeating-linear-gradient(180deg,#1F1238 0 3px,transparent 3px 5px,#1F1238 5px 6px,transparent 6px 9px,#1F1238 9px 11px,transparent 11px 13px)}
+.sf-pass-scan{position:absolute;left:12px;right:12px;top:20%;height:3px;border-radius:2px;background:#FFF6E0;box-shadow:0 0 10px 3px rgba(255,240,200,.9);animation:sf-scan 1.8s ease-in-out infinite alternate}
+.sf-load-bar{width:min(370px,80%);height:3px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+.sf-load-bar span{display:block;height:100%;width:40%;border-radius:3px;background:#F28500;animation:sf-bar 1.6s ease-in-out infinite}
+.sf-pass-note{margin:0;font-size:15px;color:rgba(250,245,235,.75)}
+.sf-load-foot{position:absolute;bottom:24px;left:0;right:0;margin:0;text-align:center;font-family:var(--mono);font-size:12px;letter-spacing:.3em;color:rgba(250,245,235,.45)}
+@keyframes sf-pass-in{from{opacity:0;transform:translateY(18px) scale(.97)}}
+@keyframes sf-scan{from{top:18%}to{top:80%}}
+@keyframes sf-fly{0%{left:0;opacity:0}12%{opacity:1}85%{opacity:1}100%{left:calc(100% - 24px);opacity:0}}
+@media (max-width:600px){
+  .sf-pass{border-radius:18px}
+  .sf-pass-body{padding:18px 18px 16px;gap:8px}
+  .sf-pass-hi{font-size:22px}
+  .sf-pass-status{font-size:14px}
+  .sf-pass-city b{font-size:26px}
+  .sf-pass-stub{width:58px}
+  .sf-pass-code{width:28px}
+  .sf-pass-meta b{font-size:13px;max-width:96px}
+  .sf-pass-logo{width:38px;height:38px}
+  .sf-pass-logo img{width:30px}
+}
 
 @media (max-width:900px){
   .auth-page{padding:calc(var(--nav-h) + 24px) 18px 40px}
@@ -40,4 +74,4 @@
   .auth-card h1{font-size:24px}
   .auth-logo img{height:44px}
 }
-@media (prefers-reduced-motion:reduce){.orbit-plane-track{animation:none}}
+@media (prefers-reduced-motion:reduce){.sf-pass,.sf-pass-overlay,.sf-pass-spin,.sf-pass-scan,.sf-load-bar span{animation:none}.sf-pass-line svg{animation:none;left:calc(50% - 12px)}}

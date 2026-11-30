@@ -26,6 +26,7 @@ if (signupBtn) {
         const password = document.getElementById('password').value;
 
         const loadingScreen = document.getElementById('loadingScreen');
+        setPassName(username);
         if (loadingScreen) loadingScreen.style.display = "flex";
 
         try {
@@ -60,6 +61,7 @@ if (loginBtn) {
         const password = document.getElementById('loginPassword').value;
 
         const loadingScreen = document.getElementById('loadingScreen');
+        setPassName(email.split("@")[0]);
         if (loadingScreen) loadingScreen.style.display = "flex";
 
         try {
@@ -70,6 +72,7 @@ if (loginBtn) {
             });
             const data = await response.json();
             if (response.ok) {
+                if (data.username) setPassName(data.username);
                 let avatar = "";
                 try {
                     const avatarRes = await fetch(`https://sofrh-1.onrender.com/avatar/${email}`);
@@ -441,4 +444,51 @@ document.querySelectorAll(".sf-acc").forEach(function (acc) {
             inp.dispatchEvent(new Event("keyup", { bubbles: true }));
         }, 0);
     }
+})();
+
+function setPassName(name) {
+    const n = (name || "").trim() || "مسافرنا";
+    document.querySelectorAll(".sf-pass-name").forEach(function (el) { el.textContent = n; });
+}
+
+// --- 18. شاشة التحميل عند دخول الموقع ---
+(function () {
+    if (!document.body || document.getElementById("loadingScreen")) return;
+    try {
+        if (sessionStorage.getItem("sfSplash")) return;
+        sessionStorage.setItem("sfSplash", "1");
+    } catch (e) { return; }
+    const routes = ["IST", "CDG", "NRT", "KUL", "CAI", "MLE", "ICN", "LIS"];
+    const to = routes[Math.floor(Math.random() * routes.length)];
+    const s = document.createElement("div");
+    s.className = "sf-splash";
+    s.setAttribute("role", "status");
+    s.setAttribute("aria-live", "polite");
+    s.innerHTML =
+        '<div class="sf-splash-orbit" aria-hidden="true">' +
+            '<div class="sf-splash-spin"><span class="sf-splash-arc"></span>' +
+            '<svg class="sf-splash-plane" viewBox="0 0 24 24" fill="currentColor"><g transform="rotate(90 12 12)"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></g></svg></div>' +
+            '<img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_auto,q_auto/logo-img.PNG" alt="">' +
+        '</div>' +
+        '<p class="sf-splash-msg">جاري تجهيز رحلتك...</p>' +
+        '<div class="sf-load-bar" aria-hidden="true"><span></span></div>' +
+        '<p class="sf-splash-route" aria-hidden="true">RUH → ' + to + '</p>' +
+        '<p class="sf-splash-tag">سافر بالعين… وتذوق بالبيت</p>' +
+        '<p class="sf-load-foot" aria-hidden="true">SOFRAH · TRAVEL &amp; TASTE</p>';
+    document.body.appendChild(s);
+    const start = Date.now();
+    let done = false;
+    function hide() {
+        if (done) return;
+        done = true;
+        const wait = Math.max(0, 1800 - (Date.now() - start));
+        setTimeout(function () {
+            s.classList.add("is-out");
+            setTimeout(function () { s.remove(); }, 600);
+        }, wait);
+    }
+    if (document.readyState === "complete") hide();
+    else window.addEventListener("load", hide);
+    setTimeout(hide, 6000);
+    s.addEventListener("click", hide);
 })();

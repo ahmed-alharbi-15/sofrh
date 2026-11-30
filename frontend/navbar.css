@@ -138,6 +138,9 @@ html.user-logged-in .sf-drawer-auth{display:none}
 @keyframes sf-fly{0%{left:108%}100%{left:-30%}}
 @keyframes sf-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 @keyframes sf-blink{0%,80%,100%{opacity:0}85%{opacity:1}}
+.sf-splash::before,.sf-pass-overlay::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.7;background-image:radial-gradient(1.2px 1.2px at 23px 41px,#fff 50%,transparent 51%),radial-gradient(1px 1px at 137px 12px,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 201px 163px,#fff 50%,transparent 51%),radial-gradient(1px 1px at 88px 207px,#fff 50%,transparent 51%);background-size:260px 240px}
+.sf-splash>*,.sf-pass-overlay>*{position:relative}
+.sf-splash>.sf-load-foot,.sf-pass-overlay>.sf-load-foot{position:absolute}
 @keyframes sf-spin{0%{transform:scaleY(1)}50%{transform:scaleY(.15)}100%{transform:scaleY(1)}}
 .sf-plane{position:absolute;animation:sf-fly linear infinite;display:flex;align-items:center}
 .sf-plane .in{display:flex;align-items:center;direction:ltr;position:relative;animation:sf-bob 6s ease-in-out infinite}
@@ -298,4 +301,32 @@ html[data-theme="dark"] .sf-chip.active,html[data-theme="dark"] .sf-chip.on,html
   .sf-plane,.sf-plane .in,.sf-propel,.sf-plane .led,.sf-stars circle,.sf-steam,.sf-spice,.sf-burst,.sf-lantern,#sf-ghost img{animation:none}
   .sf-plane{left:60%}
   html{scroll-behavior:auto}
+}
+
+.sf-splash{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;color:#FAF5EB;text-align:center;background:radial-gradient(1.2px 1.2px at 10% 20%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 32% 8%,#fff 50%,transparent 51%),radial-gradient(1.4px 1.4px at 80% 16%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 92% 42%,#fff 50%,transparent 51%),radial-gradient(1.2px 1.2px at 16% 62%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 70% 74%,#fff 50%,transparent 51%),radial-gradient(1.2px 1.2px at 46% 30%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 86% 88%,#fff 50%,transparent 51%),radial-gradient(45% 40% at 0% 100%,rgba(242,133,0,.22),transparent 70%),radial-gradient(90% 70% at 100% 0%,#4A1FA8,transparent 70%),linear-gradient(180deg,#2A1070 0%,#1A0B45 55%,#110A22 100%);transition:opacity .55s ease,visibility .55s}
+.sf-splash.is-out{opacity:0;visibility:hidden}
+.sf-splash-orbit{position:relative;width:min(300px,68vw);aspect-ratio:1;border-radius:50%;border:1px dashed rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;margin-bottom:12px}
+.sf-splash-orbit>img{width:58%;height:auto;filter:drop-shadow(0 6px 24px rgba(0,0,0,.35))}
+.sf-splash-spin{position:absolute;inset:-1px;animation:sf-spin 3.2s linear infinite}
+.sf-splash-arc{position:absolute;inset:0;border-radius:50%;border:2px solid transparent;border-top-color:#F28500;transform:rotate(-45deg)}
+.sf-splash-plane{position:absolute;top:-13px;left:50%;width:26px;height:26px;margin-left:-13px;color:#fff;filter:drop-shadow(0 0 6px rgba(255,255,255,.6))}
+.sf-splash-msg{margin:0;font-size:16px;font-weight:700;color:#F28500}
+.sf-splash .sf-load-bar{width:min(370px,80vw);height:3px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+.sf-splash .sf-load-bar span{display:block;height:100%;width:0;border-radius:3px;background:#F28500;animation:sf-fill 1.8s ease-out forwards}
+.sf-splash-route{margin:0;font-family:var(--mono);font-size:14px;letter-spacing:.2em;color:rgba(250,245,235,.6);direction:ltr}
+.sf-splash-tag{margin:18px 0 0;font-size:20px;color:rgba(250,245,235,.85)}
+.sf-splash .sf-load-foot{position:absolute;bottom:24px;left:0;right:0;margin:0;font-family:var(--mono);font-size:12px;letter-spacing:.3em;color:rgba(250,245,235,.45)}
+@keyframes sf-spin{to{transform:rotate(360deg)}}
+@keyframes sf-fill{to{width:100%}}
+@keyframes sf-bar{0%{transform:translateX(260%)}100%{transform:translateX(-160%)}}
+@keyframes sf-fade-in{from{opacity:0}}
+@media (max-width:600px){
+  .sf-splash-msg{font-size:15px}
+  .sf-splash-tag{font-size:17px}
+  .sf-splash .sf-load-foot{font-size:10px;letter-spacing:.24em}
+}
+@media (prefers-reduced-motion:reduce){
+  .sf-splash-spin,.sf-splash .sf-load-bar span{animation:none}
+  .sf-splash .sf-load-bar span{width:100%}
+  .sf-splash{transition:none}
 }
