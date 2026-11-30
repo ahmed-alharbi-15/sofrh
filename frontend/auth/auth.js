@@ -1,3 +1,13 @@
+(function () {
+    try {
+        if (localStorage.getItem("safraSessionOnly") && !sessionStorage.getItem("safraSessionAlive")) {
+            localStorage.removeItem("safraUser");
+            localStorage.removeItem("safraAvatar");
+            localStorage.removeItem("safraSessionOnly");
+        }
+    } catch (e) {}
+})();
+
 (function() {
     const user = JSON.parse(localStorage.getItem('safraUser') || 'null');
     if (user) {
@@ -38,6 +48,7 @@ if (signupBtn) {
             const data = await response.json();
             if (response.ok) {
                 localStorage.setItem("safraUser", JSON.stringify({ name: username, email, avatar: "" }));
+                localStorage.removeItem("safraSessionOnly");
                 showToast("تم إنشاء الحساب بنجاح ✨", "success");
                 setTimeout(() => window.location.href = "/index/index.html", 1500);
             } else {
@@ -55,6 +66,9 @@ if (signupBtn) {
 // --- 2. وظيفة تسجيل الدخول ---
 const loginBtn = document.getElementById('loginBtn');
 if (loginBtn) {
+    const savedEmail = localStorage.getItem("safraRememberEmail");
+    const emailInput = document.getElementById('loginEmail');
+    if (savedEmail && emailInput && !emailInput.value) emailInput.value = savedEmail;
     loginBtn.addEventListener('click', async (e) => {
         e.preventDefault();
         const email = document.getElementById('loginEmail').value;
@@ -86,6 +100,15 @@ if (loginBtn) {
                     avatar
                 }));
                 if (avatar) localStorage.setItem("safraAvatar", avatar);
+                const remember = document.getElementById('rememberMe');
+                if (!remember || remember.checked) {
+                    localStorage.removeItem("safraSessionOnly");
+                    localStorage.setItem("safraRememberEmail", email);
+                } else {
+                    localStorage.setItem("safraSessionOnly", "1");
+                    sessionStorage.setItem("safraSessionAlive", "1");
+                    localStorage.removeItem("safraRememberEmail");
+                }
                 showToast(`أهلاً بك يا ${data.username || email.split("@")[0]} ✨`, "success");
                 setTimeout(() => window.location.href = "/index/index.html", 1500);
             } else {
@@ -128,6 +151,7 @@ if (logoutBtn) {
         showConfirm("هل تريد تسجيل الخروج؟", () => {
             localStorage.removeItem("safraUser");
             localStorage.removeItem("safraAvatar");
+            localStorage.removeItem("safraSessionOnly");
             window.location.href = "/index/index.html";
         });
     });
