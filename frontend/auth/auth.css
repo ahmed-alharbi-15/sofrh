@@ -5,7 +5,7 @@
 .auth-page::before{content:"";position:fixed;inset:0;z-index:-2;background:#2B1D5E url("/img/Mitsamiouli.jpg") center/cover no-repeat;filter:var(--photo-filter)}
 .auth-page::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(135deg,rgba(40,12,100,.55),rgba(26,8,70,.75))}
 .auth-card{width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px;padding:40px;border-radius:28px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 40px 80px -30px rgba(0,0,0,.6)}
-.auth-logo{align-self:flex-start;display:inline-flex;padding:8px 14px;border-radius:18px;background:#32127A}
+.auth-logo{align-self:center;display:inline-flex;padding:8px 14px;border-radius:18px;background:#32127A}
 .auth-logo img{height:56px;width:auto}
 .auth-card h1{font-size:30px;font-weight:600;color:var(--brand);margin-top:6px}
 .auth-sub{font-size:15px;color:var(--ink3);margin-top:-8px}
