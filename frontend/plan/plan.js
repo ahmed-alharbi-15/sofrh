@@ -4262,7 +4262,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const advisoryBadge = country.advisory
                         ? '<span class="bp-advisory">⚠️ راجع تنبيهات السفر</span>'
                         : "";
-                const readyBadge = country.ready === false
+                const readyBadge = !isActive(country)
                         ? '<span class="bp-not-ready">🚧 قريباً</span>'
                         : '<span class="bp-ready">✅ متاح</span>';
 
@@ -4374,8 +4374,8 @@ document.addEventListener("DOMContentLoaded", () => {
                         return;
                 }
                 const sorted = [...filtered].sort((a, b) => {
-                        const aReady = a.ready !== false ? 1 : 0;
-                        const bReady = b.ready !== false ? 1 : 0;
+                        const aReady = isActive(a) ? 1 : 0;
+                        const bReady = isActive(b) ? 1 : 0;
                         return bReady - aReady;
                 });
                 resultsGrid.innerHTML = sorted.map((c, i) => cardTemplate(c, i, false, currentResultsSkipMode)).join("");

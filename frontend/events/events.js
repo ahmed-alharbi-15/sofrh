@@ -140,26 +140,38 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 (async function hideInactiveEvents() {
+    const ALIAS = { kyrgyzstan: ['قرغيزستان'], bosnia: ['البوسنة والهرسك'], belarus: ['بيلاروس'], antiguabarbuda: ['أنتيغوا وبربودا'], stvincentgrenadines: ['سانت فنسنت والغرينادين'], micronesia: ['ميكرونيسيا'], malawi: ['ملاوي'], democraticrepubliccongo: ['جمهورية الكونغو الديمقراطية'], saotomeprincipe: ['ساو تومي وبرينسيبي'], eritrea: ['إريتريا'], uk: ['المملكة المتحدة'], usa: ['الولايات المتحدة'], bahamas: ['جزر البهاما'], centralafricanrepublic: ['جمهورية أفريقيا الوسطى'] };
+    let planCountriesP = null;
+    let toasted = false;
+    const normAr = s => String(s || '').replace(/[^\u0600-\u06FF\s]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
     if (!document.querySelector('.event-card')) return;
     try {
+        let list = null;
+        try {
+            const cached = JSON.parse(localStorage.getItem('sfr_cstatus_v1') || 'null');
+            if (cached) list = Object.values(cached);
+        } catch (_) {}
+        if (list) await apply(list);
         const res = await fetch('https://sofrh-1.onrender.com/countries/status');
         if (!res.ok) return;
-        const list = await res.json();
+        list = await res.json();
+        try { const m = {}; list.forEach(i => { m[i.id] = i; }); localStorage.setItem('sfr_cstatus_v1', JSON.stringify(m)); } catch (_) {}
+        await apply(list);
+    } catch (_) {}
+    async function apply(list) {
         const hiddenIds = new Set(list.filter(item => item.status !== 'active').map(item => item.id));
-        if (hiddenIds.size === 0) return;
-        const planRes = await fetch('/plan/plan.js');
-        const planText = await planRes.text();
-        const arrMatch = planText.match(/const\s+countries\s*=\s*(\[[\s\S]*?\]);/);
-        const planCountries = arrMatch ? JSON.parse(arrMatch[1]) : [];
-        const hiddenNames = new Set(planCountries.filter(c => hiddenIds.has(c.id)).map(c => c.nameAr));
+        if (!planCountriesP) planCountriesP = fetch('/plan/plan.js').then(r => r.text()).then(t => { const m = t.match(/const\s+countries\s*=\s*(\[[\s\S]*?\]);/); return m ? JSON.parse(m[1]) : []; });
+        const planCountries = await planCountriesP;
+        const hiddenNames = new Set();
+        planCountries.filter(c => hiddenIds.has(c.id)).forEach(c => [c.nameAr, ...(ALIAS[c.id] || [])].forEach(n => hiddenNames.add(normAr(n))));
         document.querySelectorAll('.event-card').forEach(card => {
             const dataCountry = card.querySelector('.event-item')?.getAttribute('data-country') || '';
-            for (const name of hiddenNames) {
-                if (dataCountry.includes(name)) {
-                    card.dataset.countryHidden = '1';
-                    card.style.display = 'none';
-                    break;
-                }
+            if (hiddenNames.has(normAr(dataCountry))) {
+                card.dataset.countryHidden = '1';
+                card.style.display = 'none';
+            } else if (card.dataset.countryHidden) {
+                delete card.dataset.countryHidden;
+                card.style.display = '';
             }
         });
         const params = new URLSearchParams(window.location.search);
@@ -169,8 +181,8 @@ document.addEventListener("DOMContentLoaded", () => {
             if (card?.dataset.countryHidden) {
                 const modal = document.getElementById('eventModal');
                 if (modal) { modal.style.display = 'none'; document.body.style.overflow = 'auto'; }
-                if (typeof showToast === 'function') showToast('هذا المحتوى غير متاح حالياً', 'info');
+                if (typeof showToast === 'function' && !toasted) { toasted = true; showToast('هذا المحتوى غير متاح حالياً', 'info'); }
             }
         }
-    } catch (_) {}
+    }
 })();
