@@ -403,7 +403,7 @@ async function loadEditorTab(tab) {
                     const doc  = new DOMParser().parseFromString(html, 'text/html');
                     doc.querySelectorAll('.cite').forEach(cite => {
                         cities.push({
-                            id:          `${c.id}_${cite.dataset.name?.replace(/\s/g,'_')}`,
+                            id:          `${c.id}__${(cite.dataset.name||'').replace(/\s+/g,'_')}`,
                             name:        cite.dataset.name     || '',
                             country:     c.nameAr || c.id,
                             countryId:   c.id,
@@ -469,7 +469,25 @@ const EDITOR_DISPLAY = {
     cities:    item => `${item.name} <small style="color:var(--muted)">${item.country}</small>`
 };
 
+let cardOverrides = null;
+const ovrApplied = {};
+const OVR_TYPE = { countries: 'country', events: 'event', recipes: 'recipe', cities: 'city' };
+fetch(`${API}/card-overrides`).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(d => {
+    cardOverrides = d || {};
+    Object.keys(OVR_TYPE).forEach(t => {
+        if (typeof editorData !== 'undefined' && editorData[t] && editorData[t].length && document.getElementById('list-' + t)) renderEditorList(t);
+    });
+});
+
+function applyEditorOverrides(type) {
+    if (!cardOverrides || ovrApplied[type] || !editorData[type] || !editorData[type].length) return;
+    const map = cardOverrides[OVR_TYPE[type]] || {};
+    editorData[type].forEach(item => { if (map[item.id]) Object.assign(item, map[item.id]); });
+    ovrApplied[type] = true;
+}
+
 function renderEditorList(type) {
+    applyEditorOverrides(type);
     const container = document.getElementById('list-' + type);
     const q = (document.getElementById('search-editor-' + type)?.value || '').trim().toLowerCase();
     const list = editorData[type].filter(item =>
@@ -606,7 +624,7 @@ async function saveEdit() {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                type,
+                type:         ({ countries: 'country', events: 'event', recipes: 'recipe', cities: 'city' })[type] || type,
                 id:           item.id,
                 country_id:   item.countryId || '',
                 continent:    item.continent || '',

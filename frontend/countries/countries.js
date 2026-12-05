@@ -421,3 +421,37 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 
 
+
+(async function renderAddedCities() {
+    const grid = document.querySelector('.cities-grid');
+    if (!grid) return;
+    const page = (location.pathname.split('/').pop() || '').replace('.html', '');
+    const alias = { moroco: 'morocco', srilanka: 'sri-lanka', southafrica: 'south-africa' };
+    const slugs = [page, alias[page]].filter(Boolean);
+    try {
+        const res = await fetch('https://sofrh-1.onrender.com/added-content');
+        if (!res.ok) return;
+        const { cities = [] } = await res.json();
+        const heart = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>';
+        cities.filter(c => slugs.includes(c.country_slug)).forEach(c => {
+            const id = c.slug || `db-city-${c.id}`;
+            if (document.querySelector(`.cite[data-db-id="${c.id}"]`)) return;
+            const cite = document.createElement('div');
+            cite.className = 'cite';
+            cite.setAttribute('data-db-id', c.id);
+            const data = { name: c.name, img: c.image_url, desc: c.description, historic: c.historic, restaurants: c.restaurants, cafes: c.cafes, events: c.events_list };
+            Object.entries(data).forEach(([k, v]) => cite.setAttribute('data-' + k, v || ''));
+            cite.addEventListener('click', () => openCityModal(cite));
+            const save = document.createElement('button');
+            save.type = 'button'; save.className = 'save-btn'; save.setAttribute('aria-label', 'حفظ في المفضلة'); save.innerHTML = heart;
+            save.addEventListener('click', ev => { ev.stopPropagation(); saveItem('city', id, (c.name || '').split('–')[0].trim(), c.image_url || ''); });
+            const img = document.createElement('img'); img.className = 'cite-img'; img.src = c.image_url || ''; img.alt = (c.name || '').split('–')[0].trim();
+            const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = c.name || '';
+            const info = document.createElement('p'); info.className = 'info'; info.textContent = c.description || '';
+            const more = document.createElement('button'); more.className = 'cite-btn'; more.textContent = 'تفاصيل';
+            more.addEventListener('click', ev => { ev.stopPropagation(); openCityModal(cite); });
+            cite.append(save, img, nm, info, more);
+            grid.append(cite);
+        });
+    } catch (_) {}
+})();

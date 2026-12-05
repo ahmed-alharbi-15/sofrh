@@ -16,7 +16,7 @@ function normalizeArabic(str) {
 
 function applySearchAndFilter() {
     const query = normalizeArabic((searchInput?.value || "").trim());
-    cards.forEach((card) => {
+    document.querySelectorAll(".foods-card").forEach((card) => {
         if (card.dataset.countryHidden) { card.style.display = 'none'; return; }
         const name = normalizeArabic(card.querySelector(".recipes-head span")?.textContent || "");
         const region = card.getAttribute("data-region") || "";
@@ -427,4 +427,49 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
     }
+})();
+
+(async function renderAddedRecipes() {
+    const grid = document.querySelector('.foods-grid');
+    if (!grid) return;
+    try {
+        const res = await fetch('https://sofrh-1.onrender.com/added-content');
+        if (!res.ok) return;
+        const { recipes = [] } = await res.json();
+        if (!recipes.length) return;
+        let names = {};
+        try {
+            const t = await (await fetch('/plan/plan.js')).text();
+            const m = t.match(/const\s+countries\s*=\s*(\[[\s\S]*?\]);/);
+            (m ? JSON.parse(m[1]) : []).forEach(c => { names[c.id] = c.nameAr; });
+        } catch (_) {}
+        const heart = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>';
+        recipes.forEach(r => {
+            const id = `db-recipe-${r.id}`;
+            if (document.getElementById(id)) return;
+            const card = document.createElement('div');
+            card.className = 'foods-card';
+            card.id = id;
+            card.setAttribute('data-region', r.category || 'main-foods');
+            card.setAttribute('data-country', names[r.country_slug] || r.country_slug || '');
+            const save = document.createElement('button');
+            save.type = 'button'; save.className = 'save-btn'; save.setAttribute('aria-label', 'حفظ في المفضلة'); save.innerHTML = heart;
+            save.addEventListener('click', () => saveItem('recipe', id, r.title || '', r.image_url || ''));
+            const btn = document.createElement('button');
+            btn.className = 'recipes-item';
+            const data = { title: r.title, img: r.image_url, ingredients: r.ingredients, spices: r.spices, sauces: r.sauces, steps: r.steps };
+            Object.entries(data).forEach(([k, v]) => btn.setAttribute('data-' + k, v || ''));
+            btn.addEventListener('click', () => openRecipeFromData(btn));
+            const head = document.createElement('div'); head.className = 'recipes-head';
+            const img = document.createElement('img'); img.src = r.image_url || ''; img.alt = (r.title || '').split('–')[0].trim();
+            const nm = document.createElement('span'); nm.textContent = r.title || '';
+            const badge = document.createElement('span'); badge.className = 'country-badge';
+            head.append(img, nm, badge);
+            const arrow = document.createElement('span'); arrow.className = 'arrow'; arrow.textContent = 'الوصفة ←';
+            btn.append(head, arrow);
+            card.append(save, btn);
+            grid.append(card);
+        });
+        if (typeof applySearchAndFilter === 'function') applySearchAndFilter();
+    } catch (_) {}
 })();

@@ -16,7 +16,7 @@ function normalizeArabic(str) {
 
 function applySearchAndFilter() {
     const query = normalizeArabic((searchInput?.value || "").trim());
-    cards.forEach((card) => {
+    document.querySelectorAll(".event-card").forEach((card) => {
         if (card.dataset.countryHidden) { card.style.display = 'none'; return; }
         const name = normalizeArabic(card.querySelector(".event-name")?.textContent || "");
         const region = card.getAttribute("data-region") || "";
@@ -185,4 +185,51 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
     }
+})();
+
+(async function renderAddedEvents() {
+    const grid = document.querySelector('.events-grid');
+    if (!grid) return;
+    try {
+        const res = await fetch('https://sofrh-1.onrender.com/added-content');
+        if (!res.ok) return;
+        const { events = [] } = await res.json();
+        if (!events.length) return;
+        let names = {};
+        try {
+            const t = await (await fetch('/plan/plan.js')).text();
+            const m = t.match(/const\s+countries\s*=\s*(\[[\s\S]*?\]);/);
+            (m ? JSON.parse(m[1]) : []).forEach(c => { names[c.id] = c.nameAr; });
+        } catch (_) {}
+        const heart = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>';
+        events.forEach(e => {
+            const id = `db-event-${e.id}`;
+            if (document.getElementById(id)) return;
+            const country = names[e.country_slug] || e.country_slug || '';
+            const card = document.createElement('div');
+            card.className = 'event-card';
+            card.id = id;
+            card.setAttribute('data-region', e.category || '');
+            const btn = document.createElement('button');
+            btn.className = 'event-item';
+            btn.addEventListener('click', () => openEventModal(btn));
+            const data = { title: e.title, img: e.image_url, country, date: e.date_info, desc: e.description, location: country, duration: e.duration, weather: e.weather, airport: e.airport, activities: e.activities, 'hotel-price': e.hotel_price, total: e.total_cost };
+            Object.entries(data).forEach(([k, v]) => btn.setAttribute('data-' + k, v || ''));
+            const head = document.createElement('div'); head.className = 'event-head';
+            const img = document.createElement('img'); img.src = e.image_url || ''; img.alt = (e.title || '').split('–')[0].trim();
+            const info = document.createElement('div'); info.className = 'event-info';
+            const nm = document.createElement('span'); nm.className = 'event-name'; nm.textContent = e.title || '';
+            const meta = document.createElement('div'); meta.className = 'event-meta';
+            [country, e.date_info].forEach(v => { if (!v) return; const tg = document.createElement('span'); tg.className = 'event-tag'; tg.textContent = v; meta.append(tg); });
+            info.append(nm, meta); head.append(img, info);
+            const arrow = document.createElement('span'); arrow.className = 'arrow'; arrow.textContent = 'التفاصيل ←';
+            btn.append(head, arrow);
+            const save = document.createElement('button');
+            save.type = 'button'; save.className = 'save-btn'; save.setAttribute('aria-label', 'حفظ في المفضلة'); save.innerHTML = heart;
+            save.addEventListener('click', () => saveItem('event', id, e.title || '', e.image_url || ''));
+            card.append(btn, save);
+            grid.append(card);
+        });
+        if (typeof applySearchAndFilter === 'function') applySearchAndFilter();
+    } catch (_) {}
 })();

@@ -1138,3 +1138,237 @@ def list_users(admin_email: str):
     finally:
         cur.close()
         conn.close()
+
+
+# --- إضافة وحذف المحتوى من لوحة التحكم ---
+class AddCity(BaseModel):
+    admin_email: str
+    country_slug: str
+    name: str
+    slug: Optional[str] = None
+    image_url: Optional[str] = ""
+    description: Optional[str] = ""
+    historic: Optional[str] = ""
+    restaurants: Optional[str] = ""
+    cafes: Optional[str] = ""
+    events_list: Optional[str] = ""
+
+class AddEvent(BaseModel):
+    admin_email: str
+    country_slug: str
+    title: str
+    category: Optional[str] = ""
+    description: Optional[str] = ""
+    date_info: Optional[str] = ""
+    image_url: Optional[str] = ""
+    duration: Optional[str] = ""
+    weather: Optional[str] = ""
+    airport: Optional[str] = ""
+    activities: Optional[str] = ""
+    hotel_price: Optional[str] = ""
+    total_cost: Optional[str] = ""
+
+class AddRecipe(BaseModel):
+    admin_email: str
+    country_slug: str
+    title: str
+    category: Optional[str] = ""
+    image_url: Optional[str] = ""
+    ingredients: Optional[str] = ""
+    spices: Optional[str] = ""
+    sauces: Optional[str] = ""
+    steps: Optional[str] = ""
+
+
+@app.on_event("startup")
+def add_admin_content_columns():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        for table in ("cities", "events", "recipes"):
+            cur.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS added_by_admin BOOLEAN DEFAULT FALSE;")
+        conn.commit()
+    finally:
+        cur.close()
+        conn.close()
+
+
+def _require_admin(cur, email: str):
+    cur.execute("SELECT is_admin FROM users WHERE email = %s", (email,))
+    row = cur.fetchone()
+    if not row or not row[0]:
+        raise HTTPException(status_code=403, detail="ليس لديك صلاحية")
+
+
+def _country_id_for_slug(cur, slug: str) -> int:
+    cur.execute("SELECT id FROM countries WHERE slug = %s", (slug,))
+    row = cur.fetchone()
+    if row:
+        return row[0]
+    cur.execute("SELECT id FROM countries WHERE name = %s", (slug,))
+    row = cur.fetchone()
+    if row:
+        cur.execute("UPDATE countries SET slug = %s WHERE id = %s", (slug, row[0]))
+        return row[0]
+    cur.execute("INSERT INTO countries (name, slug) VALUES (%s, %s) RETURNING id", (slug, slug))
+    return cur.fetchone()[0]
+
+
+@app.post("/admin/add-city")
+def add_city(data: AddCity):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _require_admin(cur, data.admin_email)
+        country_id = _country_id_for_slug(cur, data.country_slug)
+        slug = data.slug or f"{data.country_slug}_{data.name}"
+        cur.execute("SELECT id FROM cities WHERE slug = %s", (slug,))
+        if cur.fetchone():
+            raise HTTPException(status_code=409, detail="المدينة موجودة مسبقاً")
+        cur.execute("""
+            INSERT INTO cities (name, slug, image_url, description, historic,
+                                restaurants, cafes, events_list, country_id, added_by_admin)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE) RETURNING id
+        """, (data.name, slug, data.image_url, data.description, data.historic,
+              data.restaurants, data.cafes, data.events_list, country_id))
+        new_id = cur.fetchone()[0]
+        conn.commit()
+        return {"id": new_id, "slug": slug}
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception as e:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        cur.close()
+        conn.close()
+
+
+@app.post("/admin/add-event")
+def add_event(data: AddEvent):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _require_admin(cur, data.admin_email)
+        country_id = _country_id_for_slug(cur, data.country_slug)
+        cur.execute("""
+            INSERT INTO events (title, category, description, date_info, image_url,
+                                duration, weather, airport, activities, hotel_price,
+                                total_cost, country_id, added_by_admin)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE) RETURNING id
+        """, (data.title, data.category, data.description, data.date_info, data.image_url,
+              data.duration, data.weather, data.airport, data.activities, data.hotel_price,
+              data.total_cost, country_id))
+        new_id = cur.fetchone()[0]
+        conn.commit()
+        return {"id": new_id}
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception as e:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        cur.close()
+        conn.close()
+
+
+@app.post("/admin/add-recipe")
+def add_recipe(data: AddRecipe):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _require_admin(cur, data.admin_email)
+        country_id = _country_id_for_slug(cur, data.country_slug)
+        cur.execute("""
+            INSERT INTO recipes (title, category, image_url, ingredients, spices,
+                                 sauces, steps, country_id, added_by_admin)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, TRUE) RETURNING id
+        """, (data.title, data.category, data.image_url, data.ingredients, data.spices,
+              data.sauces, data.steps, country_id))
+        new_id = cur.fetchone()[0]
+        conn.commit()
+        return {"id": new_id}
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception as e:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        cur.close()
+        conn.close()
+
+
+@app.delete("/admin/delete-{item_type}")
+def delete_content(item_type: str, id: int, admin_email: str):
+    tables = {"city": "cities", "event": "events", "recipe": "recipes"}
+    table = tables.get(item_type)
+    if not table:
+        raise HTTPException(status_code=400, detail="نوع غير صحيح")
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _require_admin(cur, admin_email)
+        cur.execute(f"DELETE FROM {table} WHERE id = %s AND added_by_admin = TRUE RETURNING id", (id,))
+        if not cur.fetchone():
+            raise HTTPException(status_code=404, detail="العنصر غير موجود")
+        conn.commit()
+        return {"deleted": id}
+    except HTTPException:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+@app.get("/added-content")
+def get_added_content():
+    """كل المحتوى المضاف من لوحة التحكم مع slug الدولة"""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT ci.id, ci.slug, ci.name, ci.image_url, ci.description, ci.historic,
+                   ci.restaurants, ci.cafes, ci.events_list, co.slug
+            FROM cities ci LEFT JOIN countries co ON ci.country_id = co.id
+            WHERE ci.added_by_admin = TRUE
+            ORDER BY ci.id
+        """)
+        cities = [{
+            "id": r[0], "slug": r[1], "name": r[2], "image_url": r[3] or "",
+            "description": r[4] or "", "historic": r[5] or "", "restaurants": r[6] or "",
+            "cafes": r[7] or "", "events_list": r[8] or "", "country_slug": r[9] or ""
+        } for r in cur.fetchall()]
+        cur.execute("""
+            SELECT e.id, e.title, e.category, e.description, e.date_info, e.image_url,
+                   e.duration, e.weather, e.airport, e.activities, e.hotel_price,
+                   e.total_cost, co.slug
+            FROM events e LEFT JOIN countries co ON e.country_id = co.id
+            WHERE e.added_by_admin = TRUE
+            ORDER BY e.id
+        """)
+        events = [{
+            "id": r[0], "title": r[1], "category": r[2] or "", "description": r[3] or "",
+            "date_info": r[4] or "", "image_url": r[5] or "", "duration": r[6] or "",
+            "weather": r[7] or "", "airport": r[8] or "", "activities": r[9] or "",
+            "hotel_price": r[10] or "", "total_cost": r[11] or "", "country_slug": r[12] or ""
+        } for r in cur.fetchall()]
+        cur.execute("""
+            SELECT r.id, r.title, r.category, r.image_url, r.ingredients, r.spices,
+                   r.sauces, r.steps, co.slug
+            FROM recipes r LEFT JOIN countries co ON r.country_id = co.id
+            WHERE r.added_by_admin = TRUE
+            ORDER BY r.id
+        """)
+        recipes = [{
+            "id": r[0], "title": r[1], "category": r[2] or "", "image_url": r[3] or "",
+            "ingredients": r[4] or "", "spices": r[5] or "", "sauces": r[6] or "",
+            "steps": r[7] or "", "country_slug": r[8] or ""
+        } for r in cur.fetchall()]
+        return {"cities": cities, "events": events, "recipes": recipes}
+    finally:
+        cur.close()
+        conn.close()

@@ -516,3 +516,79 @@ function setPassName(name) {
     setTimeout(hide, 6000);
     s.addEventListener("click", hide);
 })();
+
+// --- 19. تطبيق تعديلات لوحة التحكم على الكروت ---
+(function () {
+    const KEY = "sfr_card_overrides_v1";
+    const setData = (el, k, v) => { if (el && v != null && v !== "") el.setAttribute("data-" + k, v); };
+    const setImg = (img, v) => { if (img && v) img.src = v; };
+    const setText = (el, v) => { if (el && v) el.textContent = v; };
+    const shortName = (v) => (v || "").split("–")[0].trim();
+
+    function apply(o) {
+        if (!o || typeof o !== "object") return;
+        Object.entries(o.event || {}).forEach(([id, f]) => {
+            const card = document.getElementById(id);
+            const btn = card && card.querySelector(".event-item");
+            if (!btn) return;
+            setData(btn, "title", f.name); setData(btn, "img", f.img); setData(btn, "desc", f.desc);
+            setData(btn, "date", f.date); setData(btn, "location", f.location); setData(btn, "duration", f.duration);
+            setData(btn, "weather", f.weather); setData(btn, "airport", f.airport); setData(btn, "activities", f.activities);
+            setData(btn, "hotel-price", f.hotelPrice); setData(btn, "total", f.total);
+            setImg(btn.querySelector(".event-head img"), f.img);
+            setText(btn.querySelector(".event-name"), f.name);
+            const tags = btn.querySelectorAll(".event-tag");
+            if (f.date && tags[1]) tags[1].textContent = f.date;
+        });
+        Object.entries(o.recipe || {}).forEach(([id, f]) => {
+            const card = document.getElementById(id);
+            const btn = card && card.querySelector(".recipes-item");
+            if (!btn) return;
+            setData(btn, "title", f.name); setData(btn, "img", f.img); setData(btn, "ingredients", f.ingredients);
+            setData(btn, "spices", f.spices); setData(btn, "sauces", f.sauces); setData(btn, "steps", f.steps);
+            if (f.country) card.setAttribute("data-country", f.country);
+            setImg(btn.querySelector(".recipes-head img"), f.img);
+            setText(btn.querySelector(".recipes-head span"), f.name);
+        });
+        const cites = document.querySelectorAll(".cite");
+        if (cites.length && o.city) {
+            const page = (location.pathname.split("/").pop() || "").replace(".html", "");
+            cites.forEach(cite => {
+                const name = (cite.dataset.name || "").replace(/\s+/g, "_");
+                const f = o.city[`${page}__${name}`] || Object.entries(o.city).find(([k]) => k.endsWith(`__${name}`))?.[1];
+                if (!f) return;
+                setData(cite, "name", f.name); setData(cite, "img", f.img); setData(cite, "desc", f.desc);
+                setData(cite, "historic", f.historic); setData(cite, "restaurants", f.restaurants);
+                setData(cite, "cafes", f.cafes); setData(cite, "events", f.events);
+                setImg(cite.querySelector(".cite-img"), f.img);
+                setText(cite.querySelector(".name"), f.name);
+            });
+        }
+        const cards = document.querySelectorAll(".country-card");
+        if (cards.length && o.country) {
+            cards.forEach(card => {
+                const m = (card.getAttribute("onclick") || "").match(/\/([^/]+)\.html/);
+                const f = m && o.country[m[1]];
+                if (!f) return;
+                setImg(card.querySelector("img"), f.img);
+                setText(card.querySelector(".card-content-mag h1"), shortName(f.name));
+                if (f.link) card.setAttribute("onclick", `window.location.href='${f.link.replace(/'/g, "")}'`);
+            });
+        }
+    }
+
+    function run() {
+        if (!document.querySelector(".event-item, .recipes-item, .cite, .country-card")) return;
+        try { apply(JSON.parse(localStorage.getItem(KEY) || "null")); } catch (e) {}
+        fetch("https://sofrh-1.onrender.com/card-overrides")
+            .then(r => (r.ok ? r.json() : null))
+            .then(d => {
+                if (!d) return;
+                try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+                apply(d);
+            })
+            .catch(() => {});
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);
+    else run();
+})();
