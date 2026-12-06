@@ -1,8 +1,7 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'countries_screen.dart' show Country;
-import 'events_screen.dart' show EventItem, EventCard, fetchEvents;
+import 'events_screen.dart' show EventItem, fetchEvents, showEventSheet;
 import 'recipes_screen.dart' show RecipeItem, RecipeCard, fetchRecipes;
 import 'favorites_store.dart';
 import 'user_session.dart';
@@ -20,9 +19,6 @@ class CountryDetailsScreen extends StatefulWidget {
 class _CountryDetailsScreenState extends State<CountryDetailsScreen> {
   late final Future<List<EventItem>> _eventsFuture;
   late final Future<List<RecipeItem>> _recipesFuture;
-  late final ScrollController _scrollController;
-
-  static const double _expandedHeight = 340;
 
   @override
   void initState() {
@@ -32,74 +28,35 @@ class _CountryDetailsScreenState extends State<CountryDetailsScreen> {
         .then((all) => all.where((e) => e.country.trim() == name).toList());
     _recipesFuture = fetchRecipes()
         .then((all) => all.where((r) => r.country.trim() == name).toList());
-    _scrollController = ScrollController();
-    _scrollController.addListener(() {
-      if (mounted) setState(() {});
-    });
   }
 
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  Widget _horizontalSection<T>({
+  Widget _section<T>({
+    required String number,
     required String title,
     required Future<List<T>> future,
-    required Widget Function(T item) builder,
-    required Color textColor,
+    required Widget Function(List<T> items) builder,
   }) {
     return FutureBuilder<List<T>>(
       future: future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-          );
+          return const SfMessage('', loading: true);
         }
-
         if (snapshot.hasError) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-            child: Text(
-              'تعذر تحميل $title',
-              style: TextStyle(color: textColor.withValues(alpha: 0.6)),
-            ),
-          );
+          return SfMessage('تعذر تحميل $title');
         }
-
         final items = snapshot.data ?? [];
         if (items.isEmpty) return const SizedBox.shrink();
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
-              child: Text(
-                '$title (${items.length})',
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            SizedBox(
-              height: 210,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: items.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  return SizedBox(width: 165, child: builder(items[index]));
-                },
-              ),
-            ),
-          ],
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(18, 36, 18, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SfSectionTitle(number: number, title: title, count: '${items.length}'),
+              const SizedBox(height: 20),
+              builder(items),
+            ],
+          ),
         );
       },
     );
@@ -138,207 +95,118 @@ class _CountryDetailsScreenState extends State<CountryDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? AppColors.darkBackground : AppColors.lightBackground;
-    final textColor = isDark ? AppColors.darkText : AppColors.textOnBackground;
     final country = widget.country;
-    final statusBarHeight = MediaQuery.of(context).padding.top;
-    final heroTextTop = statusBarHeight + kToolbarHeight + 8;
-
-    // حساب ظهور اسم الدولة في الشريط الثابت
-    final scrollOffset =
-        _scrollController.hasClients ? _scrollController.offset : 0.0;
-    final titleOpacity =
-        scrollOffset > (_expandedHeight - kToolbarHeight - 20) ? 1.0 : 0.0;
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: bgColor,
-        body: CustomScrollView(
-          controller: _scrollController,
-          slivers: [
-            SliverAppBar(
-              pinned: true,
-              expandedHeight: _expandedHeight,
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              automaticallyImplyLeading: false,
-              centerTitle: true,
-              // الاسم في الشريط الثابت — مخفي في البداية، يظهر عند الطي
-              title: AnimatedOpacity(
-                opacity: titleOpacity,
-                duration: const Duration(milliseconds: 200),
-                child: Text(
-                  country.name,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
-                ),
-              ),
-              actions: [
-                AnimatedBuilder(
-                  animation: FavoritesStore.instance,
-                  builder: (ctx, _) {
-                    final isFav = FavoritesStore.instance.isFavorite(
-                        'country', widget.country.slug);
-                    return IconButton(
-                      icon: Icon(
-                        isFav ? Icons.favorite : Icons.favorite_border,
-                        color: isFav ? AppColors.accent : Colors.white,
-                      ),
-                      onPressed: () => _toggleFavorite(ctx),
-                    );
-                  },
-                ),
-              ],
-              leading: Padding(
-                padding: const EdgeInsets.all(8),
-                child: CircleAvatar(
-                  backgroundColor: Colors.black38,
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.arrow_forward, color: Colors.white),
-                  ),
-                ),
-              ),
-              flexibleSpace: FlexibleSpaceBar(
-                background: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // صورة الدولة
-                    CachedNetworkImage(
-                      imageUrl: country.imageUrl,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) => Container(
-                        color: AppColors.primary.withValues(alpha: 0.3),
-                      ),
-                      errorWidget: (context, url, error) => Container(
-                        color: AppColors.primary.withValues(alpha: 0.5),
-                      ),
-                    ),
-                    // تدرج: غامق من فوق يخف تدريجياً للأسفل لوضوح النص
-                    Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: const [0.0, 0.55, 1.0],
-                          colors: [
-                            Colors.black.withValues(alpha: 0.65),
-                            Colors.black.withValues(alpha: 0.15),
-                            Colors.transparent,
-                          ],
-                        ),
-                      ),
-                    ),
-                    // الاسم والوصف تحت أزرار الرجوع والمفضلة مباشرة
-                    Positioned(
-                      top: heroTextTop,
-                      left: 0,
-                      right: 0,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 28),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              country.name,
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 28,
-                                shadows: [
-                                  Shadow(
-                                    blurRadius: 6,
-                                    color: Colors.black54,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (country.description.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                country.description,
-                                textAlign: TextAlign.center,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontSize: 14,
-                                  height: 1.5,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        body: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            SfPageHero(
+              image: country.imageUrl,
+              underNav: false,
+              eyebrow: country.continent.isEmpty ? 'سفرة' : country.continent,
+              title: country.name,
+              subtitle: country.description,
+              leading: Row(
                 children: [
-                  // شريحة القارة
-                  if (country.continent.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.accent.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.public,
-                              size: 16,
-                              color: AppColors.accent,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              country.continent,
-                              style: const TextStyle(
-                                color: AppColors.accent,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                  const SfBackButton(),
+                  const Spacer(),
+                  AnimatedBuilder(
+                    animation: FavoritesStore.instance,
+                    builder: (ctx, _) => SfSaveButton(
+                      saved: FavoritesStore.instance
+                          .isFavorite('country', country.slug),
+                      onTap: () => _toggleFavorite(ctx),
                     ),
-                  CitiesSection(countrySlug: country.slug),
-                  _horizontalSection<EventItem>(
-                    title: 'فعاليات في ${country.name}',
-                    future: _eventsFuture,
-                    textColor: textColor,
-                    builder: (event) => EventCard(event: event),
                   ),
-                  _horizontalSection<RecipeItem>(
-                    title: 'وصفات من ${country.name}',
-                    future: _recipesFuture,
-                    textColor: textColor,
-                    builder: (recipe) => RecipeCard(recipe: recipe),
-                  ),
-                  const SizedBox(height: 32),
                 ],
               ),
             ),
+            CitiesSection(countrySlug: country.slug),
+            _section<RecipeItem>(
+              number: '02 — الأكلات',
+              title: 'أكلات ${country.name}',
+              future: _recipesFuture,
+              builder: (items) => GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  mainAxisExtent: 222,
+                ),
+                itemCount: items.length,
+                itemBuilder: (context, i) => RecipeCard(recipe: items[i]),
+              ),
+            ),
+            _section<EventItem>(
+              number: '03 — الفعاليات',
+              title: 'فعاليات ${country.name}',
+              future: _eventsFuture,
+              builder: (items) => Column(
+                children: [
+                  for (final event in items)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: _EventPhotoCard(event: event),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 36),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EventPhotoCard extends StatelessWidget {
+  final EventItem event;
+
+  const _EventPhotoCard({required this.event});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: event.title,
+      child: GestureDetector(
+        onTap: () => showEventSheet(context, event),
+        child: SizedBox(
+          height: 220,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                SfPhoto(url: event.imageUrl),
+                const DecoratedBox(decoration: BoxDecoration(gradient: kPhotoShade)),
+                Positioned(
+                  right: 18,
+                  left: 18,
+                  bottom: 16,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (event.dateInfo.isNotEmpty)
+                        Text(event.dateInfo, style: AppText.eyebrow(AppColors.eyebrowOnPhoto)),
+                      Text(
+                        event.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.sans(size: 18, weight: FontWeight.w600, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

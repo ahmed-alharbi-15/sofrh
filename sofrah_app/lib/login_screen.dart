@@ -130,149 +130,66 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? AppColors.darkBackground : AppColors.lightBackground;
-    final cardColor = isDark ? AppColors.darkCard : AppColors.lightCard;
-    final textColor = isDark ? AppColors.darkText : AppColors.textOnBackground;
+    final pal = AppPalette.of(context);
 
     return Scaffold(
-      backgroundColor: bgColor,
       body: Stack(
         children: [
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Align(
-                    alignment: Alignment.topRight,
-                    child: IconButton(
-                      onPressed: () => Navigator.pop(context),
-                      icon: Icon(Icons.arrow_forward, color: textColor),
-                    ),
-                  ),
-                  Center(
-                    child: Container(
-                      width: 110,
-                      height: 110,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Image.network(
-                        'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_auto,q_auto/logo-img.PNG',
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'تسجيل الدخول',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'أهلاً بك مجدداً في سفرة',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppColors.accent,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  TextField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    style: TextStyle(color: textColor),
-                    decoration: InputDecoration(
-                      labelText: 'البريد الإلكتروني',
-                      filled: true,
-                      fillColor: cardColor,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _passwordController,
-                    obscureText: _obscurePassword,
-                    style: TextStyle(color: textColor),
-                    decoration: InputDecoration(
-                      labelText: 'كلمة المرور',
-                      filled: true,
-                      fillColor: cardColor,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_off
-                              : Icons.visibility,
-                          color: textColor,
-                        ),
-                        onPressed: () {
-                          setState(() {
-                            _obscurePassword = !_obscurePassword;
-                          });
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  CheckboxListTile(
-                    value: _rememberMe,
-                    onChanged: (value) {
-                      setState(() {
-                        _rememberMe = value ?? false;
-                      });
-                    },
-                    title: Text('تذكرني', style: TextStyle(color: textColor)),
-                    activeColor: AppColors.accent,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                  const SizedBox(height: 8),
-                  ElevatedButton(
-                    onPressed: _isLoading ? null : _login,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.textOnPrimary,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text('دخول'),
-                  ),
-                  const SizedBox(height: 16),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const SignupScreen(),
-                        ),
-                      );
-                    },
-                    child: Text(
-                      'ما عندك حساب؟ أنشئ حساب جديد',
-                      style: TextStyle(color: AppColors.accent),
-                    ),
-                  ),
-                ],
+          SfAuthLayout(
+            eyebrow: 'حسابك في سفرة',
+            title: 'حيّاك في سفرة',
+            subtitle: 'احفظ وجهاتك ووصفاتك وفعالياتك، وخل خطتك جاهزة قبل التذكرة.',
+            children: [
+              Text('تسجيل الدخول', style: AppText.h2(pal.brand)),
+              const SizedBox(height: 4),
+              Text('أهلاً بك مجدداً', style: AppText.small(pal.ink3)),
+              const SizedBox(height: 20),
+              SfField(
+                label: 'البريد الإلكتروني',
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                hint: 'name@email.com',
               ),
-            ),
+              const SizedBox(height: 14),
+              SfField(
+                label: 'كلمة المرور',
+                controller: _passwordController,
+                obscure: _obscurePassword,
+                onToggleObscure: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+              ),
+              const SizedBox(height: 6),
+              CheckboxListTile(
+                value: _rememberMe,
+                onChanged: (value) =>
+                    setState(() => _rememberMe = value ?? false),
+                title: Text('تذكرني', style: AppText.sans(size: 14, color: pal.ink)),
+                activeColor: AppColors.accent,
+                checkColor: AppColors.ink,
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+              ),
+              const SizedBox(height: 6),
+              SfPrimaryButton(label: 'دخول', onPressed: _isLoading ? null : _login),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const SignupScreen()),
+                  );
+                },
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: 'ما عندك حساب؟ ', style: TextStyle(color: pal.ink3)),
+                      const TextSpan(text: 'أنشئ حساب جديد', style: TextStyle(color: AppColors.accent)),
+                    ],
+                  ),
+                  style: AppText.sans(size: 14, weight: FontWeight.w600),
+                ),
+              ),
+            ],
           ),
           if (_isLoading)
             const Positioned.fill(

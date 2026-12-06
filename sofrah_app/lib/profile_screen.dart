@@ -301,13 +301,11 @@ class _ProfileScreenState extends State<ProfileScreen>
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
               decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFF32127A),
-                    Color(0xFF1a0f2e),
-                  ],
+                color: AppColors.imagePlaceholder,
+                image: DecorationImage(
+                  image: NetworkImage('${kSiteImg}Anse%20Source%20d%27Argent.jpg'),
+                  fit: BoxFit.cover,
+                  colorFilter: ColorFilter.mode(Color(0x8C280C64), BlendMode.srcOver),
                 ),
               ),
               child: Column(
@@ -373,6 +371,10 @@ class _ProfileScreenState extends State<ProfileScreen>
               labelColor: AppColors.accent,
               unselectedLabelColor: textColor,
               indicatorColor: AppColors.accent,
+              dividerColor: AppPalette.of(context).line,
+              tabAlignment: TabAlignment.start,
+              labelStyle: AppText.sans(size: 14, weight: FontWeight.w600),
+              unselectedLabelStyle: AppText.sans(size: 14, weight: FontWeight.w500),
               tabs: _favTabs.map((t) {
                 final count = _favorites[t.type]?.length ?? 0;
                 return Tab(text: count > 0 ? '${t.label} ($count)' : t.label);

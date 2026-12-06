@@ -258,9 +258,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
-        backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.textOnPrimary,
-        title: const Text('الإعدادات'),
+        backgroundColor: bgColor,
+        foregroundColor: AppPalette.of(context).brand,
+        surfaceTintColor: Colors.transparent,
+        title: Text('الإعدادات', style: AppText.h3(AppPalette.of(context).brand)),
+        shape: Border(bottom: BorderSide(color: AppPalette.of(context).line)),
       ),
       body: SafeArea(
         child: SingleChildScrollView(

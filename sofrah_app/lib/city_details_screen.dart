@@ -1,21 +1,7 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'city.dart';
 
-Widget _cityImage(String url) {
-  final fallback = Container(color: AppColors.primary.withValues(alpha: 0.3));
-  if (url.isEmpty) return fallback;
-  return CachedNetworkImage(
-    imageUrl: url,
-    fit: BoxFit.cover,
-    placeholder: (context, url) =>
-        Container(color: AppColors.primary.withValues(alpha: 0.15)),
-    errorWidget: (context, url, error) => fallback,
-  );
-}
-
-/// قسم "المدن" داخل صفحة الدولة
 class CitiesSection extends StatefulWidget {
   final String countrySlug;
 
@@ -41,62 +27,45 @@ class _CitiesSectionState extends State<CitiesSection> {
     final future = _future;
     if (future == null) return const SizedBox.shrink();
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? AppColors.darkText : AppColors.textOnBackground;
-
     return FutureBuilder<List<City>>(
       future: future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-          );
+          return const SfMessage('نجهّز لك المدن…', loading: true);
         }
-
         if (snapshot.hasError) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-            child: Text(
-              'تعذر تحميل المدن',
-              style: TextStyle(color: textColor.withValues(alpha: 0.6)),
-            ),
-          );
+          return const SfMessage('تعذر تحميل المدن');
         }
 
         final cities = snapshot.data ?? [];
         if (cities.isEmpty) return const SizedBox.shrink();
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
-              child: Text(
-                'المدن (${cities.length})',
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SfSectionTitle(
+                number: '01 — المدن',
+                title: 'وين تروح؟',
+                count: '${cities.length}',
+              ),
+              const SizedBox(height: 20),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 14,
+                  crossAxisSpacing: 14,
+                  mainAxisExtent: 226,
                 ),
-              ),
-            ),
-            SizedBox(
-              height: 210,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
                 itemCount: cities.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  return SizedBox(
-                    width: 165,
-                    child: CityCard(city: cities[index]),
-                  );
-                },
+                itemBuilder: (context, i) => CityCard(city: cities[i]),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );
@@ -110,65 +79,67 @@ class CityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => CityDetailsScreen(city: city),
-          ),
-        );
-      },
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            _cityImage(city.imageUrl),
-            Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.7),
-                  ],
-                ),
+    final pal = AppPalette.of(context);
+    return Semantics(
+      button: true,
+      label: city.arabicName,
+      child: Material(
+        color: pal.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: pal.line),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => CityDetailsScreen(city: city),
               ),
-            ),
-            Positioned(
-              bottom: 12,
-              right: 12,
-              left: 12,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    city.arabicName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: 130,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: SfPhoto(url: city.imageUrl),
                   ),
-                  if (city.englishName.isNotEmpty)
-                    Text(
-                      city.englishName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        city.arabicName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.sans(size: 15, weight: FontWeight.w600, color: pal.brand),
                       ),
-                    ),
-                ],
-              ),
+                      if (city.englishName.isNotEmpty)
+                        Text(
+                          city.englishName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.sans(size: 13, color: pal.ink3),
+                        ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'التفاصيل ←',
+                        style: AppText.sans(size: 13, weight: FontWeight.w700, color: pal.accentInk),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -180,65 +151,39 @@ class CityDetailsScreen extends StatelessWidget {
 
   const CityDetailsScreen({super.key, required this.city});
 
-  Widget _section({
-    required IconData icon,
-    required String title,
-    required List<String> items,
-    required Color cardColor,
-    required Color textColor,
-  }) {
+  Widget _section(BuildContext context, String number, String title, List<String> items) {
     if (items.isEmpty) return const SizedBox.shrink();
-
-    final rows = <Widget>[];
-    for (var i = 0; i < items.length; i++) {
-      if (i > 0) {
-        rows.add(Divider(height: 1, color: textColor.withValues(alpha: 0.08)));
-      }
-      rows.add(
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Text(
-            items[i],
-            style: TextStyle(color: textColor, fontSize: 14.5, height: 1.5),
-          ),
-        ),
-      );
-    }
+    final pal = AppPalette.of(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
+      padding: const EdgeInsets.fromLTRB(18, 32, 18, 0),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Icon(icon, color: AppColors.accent, size: 22),
-              const SizedBox(width: 8),
-              Text(
-                title,
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
+          SfSectionTitle(number: number, title: title, count: '${items.length}'),
+          const SizedBox(height: 16),
           Container(
-            width: double.infinity,
             decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
+              color: pal.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: pal.line),
+            ),
+            child: Column(
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  Container(
+                    width: double.infinity,
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      border: i == items.length - 1
+                          ? null
+                          : Border(bottom: BorderSide(color: pal.line)),
+                    ),
+                    child: Text(items[i], style: AppText.body(pal.ink)),
+                  ),
               ],
             ),
-            child: Column(children: rows),
           ),
         ],
       ),
@@ -247,137 +192,34 @@ class CityDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? AppColors.darkBackground : AppColors.lightBackground;
-    final cardColor = isDark ? AppColors.darkCard : AppColors.lightCard;
-    final textColor = isDark ? AppColors.darkText : AppColors.textOnBackground;
+    final pal = AppPalette.of(context);
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: bgColor,
-        body: CustomScrollView(
-          slivers: [
-            SliverAppBar(
-              pinned: true,
-              expandedHeight: 260,
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              automaticallyImplyLeading: false,
-              leading: Padding(
-                padding: const EdgeInsets.all(8),
-                child: CircleAvatar(
-                  backgroundColor: Colors.black38,
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.arrow_forward, color: Colors.white),
-                  ),
-                ),
-              ),
-              flexibleSpace: FlexibleSpaceBar(
-                titlePadding: const EdgeInsetsDirectional.only(
-                  start: 64,
-                  end: 16,
-                  bottom: 16,
-                ),
-                title: Text(
-                  city.arabicName,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
-                  ),
-                ),
-                background: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _cityImage(city.imageUrl),
-                    Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.black.withValues(alpha: 0.25),
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: 0.7),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+        body: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            SfPageHero(
+              image: city.imageUrl,
+              underNav: false,
+              eyebrow: city.englishName.isEmpty ? 'مدينة' : city.englishName,
+              title: city.arabicName,
+              leading: const Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SfBackButton(),
               ),
             ),
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (city.englishName.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                      child: Text(
-                        city.englishName,
-                        style: const TextStyle(
-                          color: AppColors.accent,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  if (city.description.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: cardColor,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Text(
-                          city.description,
-                          style: TextStyle(
-                            color: textColor,
-                            fontSize: 15,
-                            height: 1.7,
-                          ),
-                        ),
-                      ),
-                    ),
-                  _section(
-                    icon: Icons.account_balance,
-                    title: 'المعالم التاريخية',
-                    items: city.historic,
-                    cardColor: cardColor,
-                    textColor: textColor,
-                  ),
-                  _section(
-                    icon: Icons.restaurant,
-                    title: 'المطاعم',
-                    items: city.restaurants,
-                    cardColor: cardColor,
-                    textColor: textColor,
-                  ),
-                  _section(
-                    icon: Icons.local_cafe,
-                    title: 'المقاهي',
-                    items: city.cafes,
-                    cardColor: cardColor,
-                    textColor: textColor,
-                  ),
-                  _section(
-                    icon: Icons.local_activity,
-                    title: 'الأنشطة والفعاليات',
-                    items: city.activities,
-                    cardColor: cardColor,
-                    textColor: textColor,
-                  ),
-                  const SizedBox(height: 32),
-                ],
+            if (city.description.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 0),
+                child: Text(city.description, style: AppText.sans(size: 15, color: pal.ink2, height: 1.8)),
               ),
-            ),
+            _section(context, '01 — المعالم', 'المعالم التاريخية', city.historic),
+            _section(context, '02 — المطاعم', 'وين تاكل', city.restaurants),
+            _section(context, '03 — المقاهي', 'وين تتقهوى', city.cafes),
+            _section(context, '04 — الفعاليات', 'وش تسوي', city.activities),
+            const SizedBox(height: 36),
           ],
         ),
       ),

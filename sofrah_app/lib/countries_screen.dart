@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'app_colors.dart';
@@ -99,183 +98,86 @@ class _CountriesScreenState extends State<CountriesScreen> {
     _countriesFuture = fetchCountries();
   }
 
+  void _openCountry(Country country) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CountryDetailsScreen(country: country),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? AppColors.darkBackground : AppColors.lightBackground;
-    final cardColor = isDark ? AppColors.darkCard : AppColors.lightCard;
-    final textColor = isDark ? AppColors.darkText : AppColors.textOnBackground;
-
     return Scaffold(
-      backgroundColor: bgColor,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0xFF32127A),
-                  Color(0xFF1a0f2e),
-                ],
+      body: FutureBuilder<List<Country>>(
+        future: _countriesFuture,
+        builder: (context, snapshot) {
+          final all = snapshot.data ?? [];
+          final filtered = all.where((country) {
+            final matchesSearch = normalizeArabic(country.name)
+                .contains(normalizeArabic(_searchQuery));
+            final matchesContinent = _selectedContinent == 'الكل' ||
+                country.continent == _selectedContinent;
+            return matchesSearch && matchesContinent;
+          }).toList();
+
+          Widget? message;
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            message = const SfMessage('نجهّز لك الدول…', loading: true);
+          } else if (snapshot.hasError) {
+            message = const SfMessage('تعذر تحميل الدول. تأكد من الإنترنت وجرّب مرة ثانية.');
+          } else if (filtered.isEmpty) {
+            message = const SfMessage('ما لقينا دولة بهالاسم. جرّب اسم ثاني أو قارة ثانية.');
+          }
+
+          return CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: SfPageHero(
+                  image: '${kSiteImg}Socotra_Island.jpeg',
+                  eyebrow: 'الدول / ${all.isEmpty ? 194 : all.length}',
+                  title: 'اكتشف العالم، دولة دولة',
+                  subtitle: 'اختر قارة، أو ابحث باسم الدولة.',
+                  searchHint: 'ابحث عن دولة',
+                  onSearch: (value) => setState(() => _searchQuery = value),
+                ),
               ),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  RichText(
-                    text: const TextSpan(
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      children: [
-                        TextSpan(
-                          text: 'رحلات ',
-                          style: TextStyle(color: Colors.white),
-                        ),
-                        TextSpan(
-                          text: 'بلا حدود',
-                          style: TextStyle(color: AppColors.accent),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'اكتشف أجمل الوجهات السياحية حول العالم',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
+              SliverToBoxAdapter(
+                child: SfFilterChips(
+                  labels: _continents,
+                  selected: _continents.indexOf(_selectedContinent),
+                  onSelect: (i) => setState(() => _selectedContinent = _continents[i]),
+                ),
               ),
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    onChanged: (value) {
-                      setState(() {
-                        _searchQuery = value;
-                      });
-                    },
-                    style: TextStyle(color: textColor),
-                    decoration: InputDecoration(
-                      hintText: 'ابحث عن دولة...',
-                      prefixIcon: const Icon(Icons.search),
-                      filled: true,
-                      fillColor: cardColor,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
+              const SliverToBoxAdapter(child: SizedBox(height: 20)),
+              if (message != null)
+                SliverToBoxAdapter(child: message)
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 36),
+                  sliver: SliverGrid(
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      mainAxisExtent: 240,
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 40,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _continents.length,
-                      separatorBuilder: (context, index) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        final continent = _continents[index];
-                        final isSelected = continent == _selectedContinent;
-                        return ChoiceChip(
-                          label: Text(continent),
-                          selected: isSelected,
-                          onSelected: (_) {
-                            setState(() {
-                              _selectedContinent = continent;
-                            });
-                          },
-                          selectedColor: AppColors.accent,
-                          backgroundColor: cardColor,
-                          labelStyle: TextStyle(
-                            color: isSelected ? Colors.white : textColor,
-                          ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        final country = filtered[index];
+                        return CountryCard(
+                          country: country,
+                          onTap: () => _openCountry(country),
                         );
                       },
+                      childCount: filtered.length,
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Expanded(
-                    child: FutureBuilder<List<Country>>(
-                      future: _countriesFuture,
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState == ConnectionState.waiting) {
-                          return const Center(child: CircularProgressIndicator());
-                        }
-                        if (snapshot.hasError) {
-                          return Center(
-                            child: Text(
-                              'حدث خطأ بتحميل الدول',
-                              style: TextStyle(color: textColor),
-                            ),
-                          );
-                        }
-
-                        final allCountries = snapshot.data ?? [];
-                        final filteredCountries = allCountries.where((country) {
-                          final matchesSearch = normalizeArabic(country.name)
-                              .contains(normalizeArabic(_searchQuery));
-                          final matchesContinent = _selectedContinent == 'الكل' ||
-                              country.continent == _selectedContinent;
-                          return matchesSearch && matchesContinent;
-                        }).toList();
-
-                        if (filteredCountries.isEmpty) {
-                          return Center(
-                            child: Text(
-                              'لا توجد نتائج',
-                              style: TextStyle(color: textColor),
-                            ),
-                          );
-                        }
-
-                        return GridView.builder(
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 16,
-                            crossAxisSpacing: 16,
-                            childAspectRatio: 0.8,
-                          ),
-                          itemCount: filteredCountries.length,
-                          itemBuilder: (context, index) {
-                            final country = filteredCountries[index];
-                            return CountryCard(
-                              country: country,
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        CountryDetailsScreen(country: country),
-                                  ),
-                                );
-                              },
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -324,65 +226,64 @@ class CountryCard extends StatelessWidget {
       builder: (ctx, _) {
         final isFav =
             FavoritesStore.instance.isFavorite('country', country.slug);
-        return GestureDetector(
-          onTap: onTap,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CachedNetworkImage(
-                  imageUrl: country.imageUrl,
-                  fit: BoxFit.cover,
-                  placeholder: (context, url) => Container(
-                    color: AppColors.primary.withValues(alpha: 0.15),
-                    child: const Center(
-                      child: CircularProgressIndicator(strokeWidth: 2),
+        return Semantics(
+          button: true,
+          label: country.name,
+          child: GestureDetector(
+            onTap: onTap,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  SfPhoto(url: country.imageUrl),
+                  const DecoratedBox(decoration: BoxDecoration(gradient: kPhotoShade)),
+                  Positioned(
+                    top: 10,
+                    left: 10,
+                    child: SfSaveButton(
+                      saved: isFav,
+                      size: 40,
+                      onTap: () => _toggleFavorite(ctx),
                     ),
                   ),
-                  errorWidget: (context, url, error) {
-                    return Container(
-                        color: AppColors.primary.withValues(alpha: 0.3));
-                  },
-                ),
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.6),
+                  Positioned(
+                    bottom: 14,
+                    right: 14,
+                    left: 14,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          country.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.h3(Colors.white),
+                        ),
+                        if (country.continent.isNotEmpty)
+                          Text(
+                            country.continent,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.sans(
+                              size: 12,
+                              color: Colors.white.withValues(alpha: 0.8),
+                            ),
+                          ),
+                        Text(
+                          'استكشف ←',
+                          style: AppText.sans(
+                            size: 12,
+                            weight: FontWeight.w700,
+                            color: AppColors.accentOnPurple,
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                ),
-                Positioned(
-                  top: 4,
-                  left: 4,
-                  child: IconButton(
-                    onPressed: () => _toggleFavorite(ctx),
-                    icon: Icon(
-                      isFav ? Icons.favorite : Icons.favorite_border,
-                      color: isFav ? AppColors.accent : Colors.white,
-                    ),
-                  ),
-                ),
-                Positioned(
-                  bottom: 12,
-                  right: 12,
-                  left: 12,
-                  child: Text(
-                    country.name,
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );

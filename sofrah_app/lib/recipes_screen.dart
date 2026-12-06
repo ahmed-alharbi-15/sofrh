@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:cached_network_image/cached_network_image.dart';
 import 'app_colors.dart';
 import 'image_url.dart';
 
@@ -78,170 +77,73 @@ class _RecipesScreenState extends State<RecipesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? AppColors.darkBackground : AppColors.lightBackground;
-    final cardColor = isDark ? AppColors.darkCard : AppColors.lightCard;
-    final textColor = isDark ? AppColors.darkText : AppColors.textOnBackground;
+    final labels = _categories.keys.toList();
+    final values = _categories.values.toList();
 
     return Scaffold(
-      backgroundColor: bgColor,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0xFF32127A),
-                  Color(0xFF1a0f2e),
-                ],
-              ),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  RichText(
-                    text: const TextSpan(
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      children: [
-                        TextSpan(
-                          text: 'وصفات ',
-                          style: TextStyle(color: Colors.white),
-                        ),
-                        TextSpan(
-                          text: 'كل العالم',
-                          style: TextStyle(color: AppColors.accent),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'استمتع بنكهات ووصفات متنوعة من مختلف دول العالم',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    onChanged: (value) {
-                      setState(() {
-                        _searchQuery = value;
-                      });
-                    },
-                    style: TextStyle(color: textColor),
-                    decoration: InputDecoration(
-                      hintText: 'ابحث عن وصفة...',
-                      prefixIcon: const Icon(Icons.search),
-                      filled: true,
-                      fillColor: cardColor,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 40,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _categories.length,
-                      separatorBuilder: (context, index) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        final label = _categories.keys.elementAt(index);
-                        final value = _categories.values.elementAt(index);
-                        final isSelected = value == _selectedCategory;
-                        return ChoiceChip(
-                          label: Text(label),
-                          selected: isSelected,
-                          onSelected: (_) {
-                            setState(() {
-                              _selectedCategory = value;
-                            });
-                          },
-                          selectedColor: AppColors.accent,
-                          backgroundColor: cardColor,
-                          labelStyle: TextStyle(
-                            color: isSelected ? Colors.white : textColor,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Expanded(
-                    child: FutureBuilder<List<RecipeItem>>(
-                      future: _recipesFuture,
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState == ConnectionState.waiting) {
-                          return const Center(child: CircularProgressIndicator());
-                        }
-                        if (snapshot.hasError) {
-                          return Center(
-                            child: Text(
-                              'حدث خطأ بتحميل الوصفات',
-                              style: TextStyle(color: textColor),
-                            ),
-                          );
-                        }
+      body: FutureBuilder<List<RecipeItem>>(
+        future: _recipesFuture,
+        builder: (context, snapshot) {
+          final all = snapshot.data ?? [];
+          final filtered = all.where((recipe) {
+            final query = normalizeArabicText(_searchQuery);
+            final matchesSearch = normalizeArabicText(recipe.title).contains(query) ||
+                normalizeArabicText(recipe.country).contains(query);
+            final matchesCategory = _selectedCategory == 'الكل' ||
+                recipe.category == _selectedCategory;
+            return matchesSearch && matchesCategory;
+          }).toList();
 
-                        final allRecipes = snapshot.data ?? [];
-                        final filteredRecipes = allRecipes.where((recipe) {
-                          final matchesSearch = normalizeArabicText(recipe.title)
-                              .contains(normalizeArabicText(_searchQuery));
-                          final matchesCategory = _selectedCategory == 'الكل' ||
-                              recipe.category == _selectedCategory;
-                          return matchesSearch && matchesCategory;
-                        }).toList();
+          Widget? message;
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            message = const SfMessage('نجهّز لك الوصفات…', loading: true);
+          } else if (snapshot.hasError) {
+            message = const SfMessage('تعذر تحميل الوصفات. تأكد من الإنترنت وجرّب مرة ثانية.');
+          } else if (filtered.isEmpty) {
+            message = const SfMessage('ما لقينا وصفة بهالاسم. جرّب كلمة ثانية.');
+          }
 
-                        if (filteredRecipes.isEmpty) {
-                          return Center(
-                            child: Text(
-                              'لا توجد نتائج',
-                              style: TextStyle(color: textColor),
-                            ),
-                          );
-                        }
-
-                        return GridView.builder(
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 16,
-                            crossAxisSpacing: 16,
-                            childAspectRatio: 0.8,
-                          ),
-                          itemCount: filteredRecipes.length,
-                          itemBuilder: (context, index) {
-                            return RecipeCard(recipe: filteredRecipes[index]);
-                          },
-                        );
-                      },
+          return CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: SfPageHero(
+                  image: '${kSiteImg}Yemeni%20Mandi.jpeg',
+                  eyebrow: 'الوصفات / ${all.isEmpty ? '1,150+' : all.length}',
+                  title: 'نكهات من مطابخ العالم',
+                  subtitle: 'وصفات من كل الدول، بمقادير شخص واحد وخطوات واضحة.',
+                  searchHint: 'ابحث عن وصفة أو دولة',
+                  onSearch: (value) => setState(() => _searchQuery = value),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: SfFilterChips(
+                  labels: labels,
+                  selected: values.indexOf(_selectedCategory),
+                  onSelect: (i) => setState(() => _selectedCategory = values[i]),
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 20)),
+              if (message != null)
+                SliverToBoxAdapter(child: message)
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 36),
+                  sliver: SliverGrid(
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      mainAxisExtent: 222,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => RecipeCard(recipe: filtered[index]),
+                      childCount: filtered.length,
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
-        ],
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -254,69 +156,44 @@ class RecipeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: Stack(
-        fit: StackFit.expand,
+    final pal = AppPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: pal.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: pal.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CachedNetworkImage(
-            imageUrl: recipe.imageUrl,
-            fit: BoxFit.cover,
-            placeholder: (context, url) => Container(
-              color: AppColors.primary.withValues(alpha: 0.15),
-              child: const Center(
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-            errorWidget: (context, url, error) {
-              return Container(color: AppColors.primary.withValues(alpha: 0.3));
-            },
-          ),
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.transparent,
-                  Colors.black.withValues(alpha: 0.6),
-                ],
-              ),
+          SizedBox(
+            height: 110,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: SfPhoto(url: recipe.imageUrl),
             ),
           ),
-          Positioned(
-            top: 8,
-            left: 8,
-            child: IconButton(
-              onPressed: () {},
-              icon: const Icon(Icons.restaurant_outlined, color: Colors.white),
-            ),
-          ),
-          Positioned(
-            bottom: 12,
-            right: 12,
-            left: 12,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (recipe.country.isNotEmpty) ...[
+                  SfTag(recipe.country),
+                  const SizedBox(height: 6),
+                ],
                 Text(
                   recipe.title,
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.sans(
+                    size: 14,
+                    weight: FontWeight.w600,
+                    color: pal.brand,
+                    height: 1.45,
                   ),
                 ),
-                if (recipe.country.isNotEmpty)
-                  Text(
-                    recipe.country,
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                    ),
-                  ),
               ],
             ),
           ),

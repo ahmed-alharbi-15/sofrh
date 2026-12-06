@@ -32,6 +32,7 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation>
     with WidgetsBindingObserver {
   int _currentIndex = 0;
+  bool _scrolled = false;
   _Account? _account;
 
   static const List<String> _labels = [
@@ -51,7 +52,17 @@ class _MainNavigationState extends State<MainNavigation>
       ];
 
   void _goTo(int index) {
-    setState(() => _currentIndex = index);
+    setState(() {
+      _currentIndex = index;
+      _scrolled = false;
+    });
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    final scrolled = n.metrics.pixels > 40;
+    if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
+    return false;
   }
 
   @override
@@ -336,14 +347,19 @@ class _MainNavigationState extends State<MainNavigation>
   Widget build(BuildContext context) {
     final pal = AppPalette.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final overHero = _currentIndex == 0;
+    final overHero = !_scrolled;
 
     return Scaffold(
-      extendBodyBehindAppBar: overHero,
+      extendBodyBehindAppBar: true,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(64),
         child: Container(
-          color: overHero ? Colors.transparent : pal.bg,
+          decoration: BoxDecoration(
+            color: overHero ? Colors.transparent : pal.bg.withValues(alpha: 0.96),
+            border: Border(
+              bottom: BorderSide(color: overHero ? Colors.transparent : pal.line),
+            ),
+          ),
           child: SafeArea(
             bottom: false,
             child: SizedBox(
@@ -384,7 +400,10 @@ class _MainNavigationState extends State<MainNavigation>
           ),
         ),
       ),
-      body: _screens[_currentIndex],
+      body: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: _screens[_currentIndex],
+      ),
       bottomNavigationBar: _bottomBar(),
     );
   }
