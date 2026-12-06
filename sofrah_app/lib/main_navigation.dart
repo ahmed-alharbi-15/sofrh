@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 import 'app_colors.dart';
 import 'home_screen.dart';
 import 'login_screen.dart';
@@ -20,6 +23,98 @@ class _Account {
   const _Account(this.name, this.email, this.avatarUrl);
 }
 
+
+const String kAppVersion = '1.0.0';
+
+class AppConfig {
+  final bool bannerEnabled;
+  final String bannerTitle;
+  final String bannerText;
+  final String bannerImage;
+  final int bannerTab;
+  final List<String> featured;
+  final bool maintenance;
+  final String maintenanceMessage;
+  final String minVersion;
+  final String iosUrl;
+  final String androidUrl;
+  final Map<String, bool> sections;
+
+  const AppConfig({
+    this.bannerEnabled = false,
+    this.bannerTitle = '',
+    this.bannerText = '',
+    this.bannerImage = '',
+    this.bannerTab = -1,
+    this.featured = const [],
+    this.maintenance = false,
+    this.maintenanceMessage = '',
+    this.minVersion = '1.0.0',
+    this.iosUrl = '',
+    this.androidUrl = '',
+    this.sections = const {},
+  });
+
+  factory AppConfig.fromJson(Map<String, dynamic> json) {
+    Map<String, dynamic> part(String key) {
+      final v = json[key];
+      return v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+    }
+
+    final banner = part('banner');
+    final maintenance = part('maintenance');
+    final update = part('update');
+    final sections = part('sections');
+    return AppConfig(
+      bannerEnabled: banner['enabled'] == true,
+      bannerTitle: (banner['title'] ?? '').toString(),
+      bannerText: (banner['text'] ?? '').toString(),
+      bannerImage: (banner['image'] ?? '').toString(),
+      bannerTab: int.tryParse('${banner['tab']}') ?? -1,
+      featured: (json['featured'] is List)
+          ? (json['featured'] as List).map((e) => e.toString()).toList()
+          : const [],
+      maintenance: maintenance['enabled'] == true,
+      maintenanceMessage: (maintenance['message'] ?? '').toString(),
+      minVersion: (update['min_version'] ?? '1.0.0').toString(),
+      iosUrl: (update['ios_url'] ?? '').toString(),
+      androidUrl: (update['android_url'] ?? '').toString(),
+      sections: sections.map((k, v) => MapEntry(k, v != false)),
+    );
+  }
+
+  bool sectionOn(String key) => sections[key] ?? true;
+
+  bool get needsUpdate => _compareVersions(kAppVersion, minVersion) < 0;
+
+  static int _compareVersions(String a, String b) {
+    List<int> parts(String v) =>
+        v.split('.').map((p) => int.tryParse(p.trim()) ?? 0).toList();
+    final pa = parts(a);
+    final pb = parts(b);
+    for (var i = 0; i < 3; i++) {
+      final x = i < pa.length ? pa[i] : 0;
+      final y = i < pb.length ? pb[i] : 0;
+      if (x != y) return x.compareTo(y);
+    }
+    return 0;
+  }
+}
+
+Future<AppConfig?> fetchAppConfig() async {
+  try {
+    final response = await http
+        .get(Uri.parse('https://sofrh-1.onrender.com/app-config'))
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) return null;
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    if (data is! Map) return null;
+    return AppConfig.fromJson(Map<String, dynamic>.from(data));
+  } catch (_) {
+    return null;
+  }
+}
+
 class MainNavigation extends StatefulWidget {
   final VoidCallback onToggleTheme;
 
@@ -34,6 +129,29 @@ class _MainNavigationState extends State<MainNavigation>
   int _currentIndex = 0;
   bool _scrolled = false;
   _Account? _account;
+  AppConfig _config = const AppConfig();
+
+  static const List<String> _sectionKeys = [
+    'home',
+    'countries',
+    'events',
+    'recipes',
+    'plan',
+  ];
+
+  List<int> get _visibleTabs => [
+        for (var i = 0; i < _sectionKeys.length; i++)
+          if (i == 0 || _config.sectionOn(_sectionKeys[i])) i,
+      ];
+
+  Future<void> _loadConfig() async {
+    final config = await fetchAppConfig();
+    if (config == null || !mounted) return;
+    setState(() {
+      _config = config;
+      if (!_visibleTabs.contains(_currentIndex)) _currentIndex = 0;
+    });
+  }
 
   static const List<String> _labels = [
     'الرئيسية',
@@ -44,7 +162,7 @@ class _MainNavigationState extends State<MainNavigation>
   ];
 
   List<Widget> get _screens => [
-        HomeScreen(onNavigate: _goTo),
+        HomeScreen(onNavigate: _goTo, config: _config),
         const CountriesScreen(),
         const EventsScreen(),
         const RecipesScreen(),
@@ -52,6 +170,7 @@ class _MainNavigationState extends State<MainNavigation>
       ];
 
   void _goTo(int index) {
+    if (!_visibleTabs.contains(index)) return;
     setState(() {
       _currentIndex = index;
       _scrolled = false;
@@ -70,6 +189,7 @@ class _MainNavigationState extends State<MainNavigation>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadAccount();
+    _loadConfig();
   }
 
   @override
@@ -81,7 +201,9 @@ class _MainNavigationState extends State<MainNavigation>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      clearCountriesCache();
       _loadAccount();
+      _loadConfig();
     }
   }
 
@@ -298,7 +420,7 @@ class _MainNavigationState extends State<MainNavigation>
           ),
           child: Row(
             children: [
-              for (var i = 0; i < _labels.length; i++)
+              for (final i in _visibleTabs)
                 Expanded(
                   child: Semantics(
                     button: true,
@@ -345,6 +467,32 @@ class _MainNavigationState extends State<MainNavigation>
 
   @override
   Widget build(BuildContext context) {
+    if (_config.maintenance) {
+      return _BlockScreen(
+        eyebrow: 'صيانة',
+        title: 'سفرة تتجدّد',
+        message: _config.maintenanceMessage.isEmpty
+            ? 'نسوي تحديثات على سفرة، نرجع لكم قريب'
+            : _config.maintenanceMessage,
+        buttonLabel: 'جرّب مرة ثانية',
+        onPressed: _loadConfig,
+      );
+    }
+    if (_config.needsUpdate) {
+      final url = Theme.of(context).platform == TargetPlatform.iOS
+          ? _config.iosUrl
+          : _config.androidUrl;
+      return _BlockScreen(
+        eyebrow: 'تحديث جديد',
+        title: 'حدّث سفرة',
+        message: 'فيه نسخة جديدة من التطبيق، حدّثها عشان تكمل.',
+        buttonLabel: 'حدّث الحين',
+        onPressed: url.isEmpty
+            ? null
+            : () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+      );
+    }
+
     final pal = AppPalette.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final overHero = !_scrolled;
@@ -443,6 +591,64 @@ class _MenuButton extends StatelessWidget {
                 weight: filled ? FontWeight.w700 : FontWeight.w600,
                 color: filled ? AppColors.ink : Colors.white,
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BlockScreen extends StatelessWidget {
+  final String eyebrow;
+  final String title;
+  final String message;
+  final String buttonLabel;
+  final VoidCallback? onPressed;
+
+  const _BlockScreen({
+    required this.eyebrow,
+    required this.title,
+    required this.message,
+    required this.buttonLabel,
+    this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0.6, -1),
+            radius: 1.4,
+            colors: [Color(0xFF4A1FA8), Color(0xFF32127A), Color(0xFF1A0846), Color(0xFF110A22)],
+            stops: [0, 0.38, 0.75, 1],
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Image.network(kLogoUrl, height: 90),
+                const SizedBox(height: 32),
+                Text(eyebrow, style: AppText.eyebrow(AppColors.eyebrowOnPhoto)),
+                const SizedBox(height: 10),
+                Text(title, textAlign: TextAlign.center, style: AppText.h1()),
+                const SizedBox(height: 12),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: AppText.body(Colors.white.withValues(alpha: 0.85)),
+                ),
+                if (onPressed != null) ...[
+                  const SizedBox(height: 28),
+                  SfPrimaryButton(label: buttonLabel, onPressed: onPressed),
+                ],
+              ],
             ),
           ),
         ),

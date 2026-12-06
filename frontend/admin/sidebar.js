@@ -13,6 +13,12 @@
             ]
         },
         {
+            group: 'التطبيق',
+            items: [
+                { id: 'nav-app', label: 'التحكم بالتطبيق', icon: '📱', section: 'section-app' },
+            ]
+        },
+        {
             group: 'الإدارة',
             items: [
                 { id: 'nav-users',  label: 'المستخدمون', icon: '👥', section: 'section-users'  },
@@ -21,7 +27,7 @@
         }
     ];
 
-    const ALL_SECTIONS = ['section-countries', 'section-site-images', 'section-editor', 'section-add-content', 'section-admins', 'section-users'];
+    const ALL_SECTIONS = ['section-countries', 'section-site-images', 'section-editor', 'section-add-content', 'section-app', 'section-admins', 'section-users'];
 
     function buildSidebar() {
         const wrap = document.getElementById('admin-sidebar-wrap');

@@ -278,6 +278,63 @@
         </div>
     </section>
 
+    <!-- ── قسم 2.6: التطبيق ── -->
+    <section class="panel-section" id="section-app" style="display:none">
+        <h2 class="section-title">📱 التطبيق</h2>
+        <p class="section-desc" style="margin:0 0 20px;opacity:.6;font-size:.9rem">أي تغيير هنا يطلع في تطبيق سفرة أول ما المستخدم يفتحه، بدون تحديث من المتجر.</p>
+
+        <div class="app-grid">
+            <div class="app-card">
+                <h3 class="sub-title">📣 إعلان الرئيسية</h3>
+                <label class="app-switch"><input type="checkbox" id="app-banner-enabled"> <span>إظهار الإعلان</span></label>
+                <div class="ac-field"><label class="ac-label" for="app-banner-title">العنوان</label><input class="ac-input" id="app-banner-title" type="text" placeholder="موسم الرياض بدأ"></div>
+                <div class="ac-field"><label class="ac-label" for="app-banner-text">النص</label><textarea class="ac-input" id="app-banner-text" rows="2" placeholder="شوف فعاليات الموسم وخطط رحلتك"></textarea></div>
+                <div class="ac-field"><label class="ac-label" for="app-banner-image">رابط الصورة (اختياري)</label><input class="ac-input" id="app-banner-image" type="url" dir="ltr" placeholder="https://res.cloudinary.com/..."></div>
+                <div class="ac-field"><label class="ac-label" for="app-banner-tab">لما يضغطه يروح لـ</label>
+                    <select class="ac-input" id="app-banner-tab">
+                        <option value="-1">ما يروح لمكان</option>
+                        <option value="1">الدول</option>
+                        <option value="2">الفعاليات</option>
+                        <option value="3">الوصفات</option>
+                        <option value="4">خطتي</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="app-card">
+                <h3 class="sub-title">🌍 وجهات الرئيسية</h3>
+                <p class="app-hint">الدول الأربع اللي تطلع في «وين السفرة الجاية؟»</p>
+                <div class="ac-field"><label class="ac-label" for="app-featured-0">الوجهة 1</label><select class="ac-input" id="app-featured-0"></select></div>
+                <div class="ac-field"><label class="ac-label" for="app-featured-1">الوجهة 2</label><select class="ac-input" id="app-featured-1"></select></div>
+                <div class="ac-field"><label class="ac-label" for="app-featured-2">الوجهة 3</label><select class="ac-input" id="app-featured-2"></select></div>
+                <div class="ac-field"><label class="ac-label" for="app-featured-3">الوجهة 4</label><select class="ac-input" id="app-featured-3"></select></div>
+            </div>
+
+            <div class="app-card">
+                <h3 class="sub-title">🧩 أقسام التطبيق</h3>
+                <p class="app-hint">القسم المطفي يختفي من الشريط اللي تحت</p>
+                <label class="app-switch"><input type="checkbox" id="app-sec-countries"> <span>الدول</span></label>
+                <label class="app-switch"><input type="checkbox" id="app-sec-events"> <span>الفعاليات</span></label>
+                <label class="app-switch"><input type="checkbox" id="app-sec-recipes"> <span>الوصفات</span></label>
+                <label class="app-switch"><input type="checkbox" id="app-sec-plan"> <span>خطتي</span></label>
+            </div>
+
+            <div class="app-card app-card-warn">
+                <h3 class="sub-title">🛠️ الصيانة والتحديث</h3>
+                <label class="app-switch"><input type="checkbox" id="app-maint-enabled"> <span>قفل التطبيق للصيانة</span></label>
+                <div class="ac-field"><label class="ac-label" for="app-maint-message">رسالة الصيانة</label><textarea class="ac-input" id="app-maint-message" rows="2"></textarea></div>
+                <div class="ac-field"><label class="ac-label" for="app-min-version">أقل نسخة مسموحة</label><input class="ac-input" id="app-min-version" type="text" dir="ltr" placeholder="1.0.0"></div>
+                <p class="app-hint">أي نسخة أقدم من هذي يطلع لها «حدّث التطبيق». النسخة الحالية للتطبيق: 1.0.0</p>
+                <div class="ac-field"><label class="ac-label" for="app-ios-url">رابط App Store</label><input class="ac-input" id="app-ios-url" type="url" dir="ltr"></div>
+                <div class="ac-field"><label class="ac-label" for="app-android-url">رابط Google Play</label><input class="ac-input" id="app-android-url" type="url" dir="ltr"></div>
+            </div>
+        </div>
+
+        <div class="ac-actions" style="margin-top:20px">
+            <button class="ac-save-btn" id="app-save-btn" onclick="saveAppConfig()">💾 حفظ إعدادات التطبيق</button>
+        </div>
+    </section>
+
     <!-- ── قسم 3: الأدمنز ── -->
     <section class="panel-section user-mgmt-section" id="section-admins" style="display:none">
         <h2 class="section-title">🛡️ إدارة الأدمنز</h2>

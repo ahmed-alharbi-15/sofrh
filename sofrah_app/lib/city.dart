@@ -6,7 +6,9 @@ import 'package:http/http.dart' as http;
 String cityImageUrl(String raw) {
   final path = raw.trim();
   if (path.isEmpty) return '';
-  if (path.startsWith('http')) return Uri.encodeFull(path);
+  if (path.startsWith('http')) {
+    return path.contains('%') ? path : Uri.encodeFull(path);
+  }
   final normalized = path.startsWith('/') ? path : '/$path';
   return Uri.encodeFull('https://sofrh.vercel.app$normalized');
 }

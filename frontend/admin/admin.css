@@ -183,3 +183,12 @@ html[data-theme="dark"] .status-btn.active-btn{background:#F28500;border-color:#
   .editor-list{grid-template-columns:1fr}
   .set-admin-row{flex-direction:column}
 }
+
+.app-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.app-card{display:flex;flex-direction:column;gap:14px;padding:20px;border-radius:18px;background:var(--surface2);border:1px solid var(--line)}
+.app-card .sub-title{margin:0}
+.app-card-warn{border-color:rgba(194,65,12,.35)}
+.app-hint{margin:0;font-size:13px;color:var(--ink2)}
+.app-switch{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer}
+.app-switch input{width:20px;height:20px;accent-color:#F28500}
+@media (max-width:900px){.app-grid{grid-template-columns:1fr}}

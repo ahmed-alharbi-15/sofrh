@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'app_colors.dart';
 import 'image_url.dart';
+import 'countries_screen.dart' show hiddenCountryNames;
 
 String normalizeArabic(String text) {
   return text
@@ -81,7 +82,17 @@ class _EventsScreenState extends State<EventsScreen> {
   @override
   void initState() {
     super.initState();
-    _eventsFuture = fetchEvents();
+    _eventsFuture = Future.wait([
+      fetchEvents(),
+      hiddenCountryNames(),
+    ]).then((results) {
+      final items = results[0] as List<EventItem>;
+      final hidden = results[1] as Set<String>;
+      if (hidden.isEmpty) return items;
+      return items
+          .where((item) => !hidden.contains(normalizeArabic(item.country.trim())))
+          .toList();
+    });
   }
 
   @override

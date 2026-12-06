@@ -1,6 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
+import 'countries_screen.dart' show Country, cachedCountries;
+import 'country_details_screen.dart';
+import 'main_navigation.dart' show AppConfig;
 
 const String _heroImage =
     'https://sofrh.vercel.app/img/Anse%20Royale%20Seychelles.jpg';
@@ -9,8 +12,9 @@ const String _cdn =
 
 class HomeScreen extends StatefulWidget {
   final ValueChanged<int>? onNavigate;
+  final AppConfig config;
 
-  const HomeScreen({super.key, this.onNavigate});
+  const HomeScreen({super.key, this.onNavigate, this.config = const AppConfig()});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -18,6 +22,63 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   void _go(int index) => widget.onNavigate?.call(index);
+
+  static String _key(String slug) =>
+      slug.toLowerCase().replaceAll('-', '').replaceAll('morocco', 'moroco');
+
+  Future<List<Country>> _featured() async {
+    final ids = widget.config.featured.map(_key).toList();
+    if (ids.isEmpty) return [];
+    try {
+      final all = await cachedCountries();
+      final picked = <Country>[];
+      for (final id in ids) {
+        for (final c in all) {
+          if (c.isActive && _key(c.slug) == id) {
+            picked.add(c);
+            break;
+          }
+        }
+      }
+      return picked;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<List<Country>>? _featuredFuture;
+  String _featuredKey = '';
+
+  Future<List<Country>> _featuredCached() {
+    final key = widget.config.featured.join(',');
+    if (_featuredFuture == null || key != _featuredKey) {
+      _featuredKey = key;
+      _featuredFuture = _featured();
+    }
+    return _featuredFuture!;
+  }
+
+  void _openCountry(Country country) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => CountryDetailsScreen(country: country)),
+    );
+  }
+
+  Widget _destGrid(List<Widget> cards) {
+    return GridView(
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        mainAxisExtent: 240,
+      ),
+      shrinkWrap: true,
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      children: cards,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +94,14 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (widget.config.bannerEnabled &&
+                    (widget.config.bannerTitle.isNotEmpty || widget.config.bannerText.isNotEmpty)) ...[
+                  _Banner(
+                    config: widget.config,
+                    onTap: widget.config.bannerTab >= 0 ? () => _go(widget.config.bannerTab) : null,
+                  ),
+                  const SizedBox(height: 24),
+                ],
                 const SizedBox(height: 20),
                 _Stats(pal: pal),
                 const SizedBox(height: 14),
@@ -49,21 +118,23 @@ class _HomeScreenState extends State<HomeScreen> {
                   onLink: () => _go(1),
                 ),
                 const SizedBox(height: 20),
-                GridView(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    mainAxisExtent: 240,
-                  ),
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: [
-                    _DestCard(name: 'تركيا', image: '$_cdn/Istanbul.jpg', onTap: () => _go(1)),
-                    _DestCard(name: 'اليابان', image: '$_cdn/japan-logo.jpg', onTap: () => _go(1)),
-                    _DestCard(name: 'المالديف', image: '$_cdn/Maldives.jpg', onTap: () => _go(1)),
-                    _DestCard(name: 'فرنسا', image: '$_cdn/v1794778648/france.jpg', onTap: () => _go(1)),
-                  ],
+                FutureBuilder<List<Country>>(
+                  future: _featuredCached(),
+                  builder: (context, snapshot) {
+                    final picked = snapshot.data ?? const <Country>[];
+                    if (picked.isNotEmpty) {
+                      return _destGrid([
+                        for (final c in picked)
+                          _DestCard(name: c.name, image: c.imageUrl, onTap: () => _openCountry(c)),
+                      ]);
+                    }
+                    return _destGrid([
+                      _DestCard(name: 'تركيا', image: '$_cdn/Istanbul.jpg', onTap: () => _go(1)),
+                      _DestCard(name: 'اليابان', image: '$_cdn/japan-logo.jpg', onTap: () => _go(1)),
+                      _DestCard(name: 'المالديف', image: '$_cdn/Maldives.jpg', onTap: () => _go(1)),
+                      _DestCard(name: 'فرنسا', image: '$_cdn/v1794778648/france.jpg', onTap: () => _go(1)),
+                    ]);
+                  },
                 ),
                 const SizedBox(height: 36),
                 _Feature(
@@ -750,6 +821,80 @@ class _CtaBand extends StatelessWidget {
           const SizedBox(height: 18),
           _PillButton(label: 'خطط رحلتك', filled: true, onTap: onPlan),
         ],
+      ),
+    );
+  }
+}
+
+class _Banner extends StatelessWidget {
+  final AppConfig config;
+  final VoidCallback? onTap;
+
+  const _Banner({required this.config, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final hasImage = config.bannerImage.startsWith('http');
+    return Semantics(
+      button: onTap != null,
+      label: config.bannerTitle,
+      child: GestureDetector(
+        onTap: onTap,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 120),
+            decoration: const BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment(-0.7, -1),
+                radius: 1.6,
+                colors: [Color(0xFF5A2BC4), Color(0xFF32127A), Color(0xFF1A0846)],
+                stops: [0, 0.45, 1],
+              ),
+            ),
+            child: Stack(
+              children: [
+                if (hasImage) ...[
+                  Positioned.fill(child: SfPhoto(url: config.bannerImage)),
+                  const Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: AlignmentDirectional.centerStart,
+                          end: AlignmentDirectional.centerEnd,
+                          colors: [Color(0xE61A0846), Color(0x331A0846)],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('إعلان', style: AppText.eyebrow(AppColors.eyebrowOnPhoto)),
+                      const SizedBox(height: 6),
+                      if (config.bannerTitle.isNotEmpty)
+                        Text(config.bannerTitle, style: AppText.h3(Colors.white)),
+                      if (config.bannerText.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(config.bannerText, style: AppText.small(Colors.white.withValues(alpha: 0.85))),
+                      ],
+                      if (onTap != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'شوف ←',
+                          style: AppText.sans(size: 13, weight: FontWeight.w700, color: AppColors.accentOnPurple),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

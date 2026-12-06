@@ -1372,3 +1372,73 @@ def get_added_content():
     finally:
         cur.close()
         conn.close()
+
+
+# --- إعدادات التطبيق (يتحكم فيها الأدمن) ---
+APP_CONFIG_DEFAULT = {
+    "banner": {"enabled": False, "title": "", "text": "", "image": "", "tab": -1},
+    "featured": ["turkey", "japan", "maldives", "france"],
+    "maintenance": {"enabled": False, "message": "نسوي تحديثات على سفرة، نرجع لكم قريب"},
+    "update": {"min_version": "1.0.0", "ios_url": "", "android_url": ""},
+    "sections": {"countries": True, "events": True, "recipes": True, "plan": True},
+}
+
+
+class SaveAppConfig(BaseModel):
+    admin_email: str
+    config: dict
+
+
+@app.on_event("startup")
+def create_app_config_table():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value JSONB NOT NULL, updated_at TIMESTAMP DEFAULT NOW());")
+        conn.commit()
+    finally:
+        cur.close()
+        conn.close()
+
+
+def _merge_app_config(saved):
+    merged = {}
+    for key, default in APP_CONFIG_DEFAULT.items():
+        value = (saved or {}).get(key, default)
+        if isinstance(default, dict) and isinstance(value, dict):
+            merged[key] = {**default, **value}
+        else:
+            merged[key] = value
+    return merged
+
+
+@app.get("/app-config")
+def get_app_config():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT value FROM app_config WHERE key = 'app'")
+        row = cur.fetchone()
+        return _merge_app_config(row[0] if row else None)
+    finally:
+        cur.close()
+        conn.close()
+
+
+@app.post("/admin/app-config")
+def save_app_config(data: SaveAppConfig):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _require_admin(cur, data.admin_email)
+        merged = _merge_app_config(data.config)
+        cur.execute(
+            """INSERT INTO app_config (key, value, updated_at) VALUES ('app', %s, NOW())
+               ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()""",
+            (_json.dumps(merged, ensure_ascii=False),),
+        )
+        conn.commit()
+        return merged
+    finally:
+        cur.close()
+        conn.close()

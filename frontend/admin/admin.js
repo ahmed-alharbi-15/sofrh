@@ -60,6 +60,7 @@ async function loadPanel() {
         initEditor();
         initAddContent();
         loadSiteImages();
+        loadAppConfig();
 
     } catch (e) {
         showToast('خطأ في تحميل البيانات', 'error');
@@ -1088,4 +1089,118 @@ async function deleteAcItem(id, type) {
         localStorage.setItem('sfr_added_content', JSON.stringify(list));
         renderAcAdded();
     } catch (_) {}
+}
+
+
+// ── التحكم بالتطبيق ──────────────────────────────────────────────────────────
+let appConfig = null;
+
+function appEl(id) { return document.getElementById(id); }
+
+async function loadAppConfig() {
+    try {
+        const res = await fetch(`${API}/app-config`);
+        if (!res.ok) throw new Error();
+        appConfig = await res.json();
+        renderAppConfig();
+    } catch {
+        showToast('تعذر تحميل إعدادات التطبيق', 'error');
+    }
+}
+
+function renderAppConfig() {
+    const c = appConfig;
+    if (!c) return;
+    appEl('app-banner-enabled').checked = !!c.banner.enabled;
+    appEl('app-banner-title').value = c.banner.title || '';
+    appEl('app-banner-text').value = c.banner.text || '';
+    appEl('app-banner-image').value = c.banner.image || '';
+    appEl('app-banner-tab').value = String(c.banner.tab ?? -1);
+
+    const options = allCountries
+        .slice()
+        .sort((a, b) => (a.nameAr || '').localeCompare(b.nameAr || '', 'ar'))
+        .map(country => {
+            const opt = document.createElement('option');
+            opt.value = country.id;
+            opt.textContent = country.nameAr || country.id;
+            return opt;
+        });
+    for (let i = 0; i < 4; i++) {
+        const sel = appEl(`app-featured-${i}`);
+        sel.replaceChildren(...options.map(o => o.cloneNode(true)));
+        sel.value = (c.featured || [])[i] || '';
+    }
+
+    ['countries', 'events', 'recipes', 'plan'].forEach(key => {
+        appEl(`app-sec-${key}`).checked = c.sections[key] !== false;
+    });
+
+    appEl('app-maint-enabled').checked = !!c.maintenance.enabled;
+    appEl('app-maint-message').value = c.maintenance.message || '';
+    appEl('app-min-version').value = c.update.min_version || '1.0.0';
+    appEl('app-ios-url').value = c.update.ios_url || '';
+    appEl('app-android-url').value = c.update.android_url || '';
+}
+
+async function saveAppConfig() {
+    const image = appEl('app-banner-image').value.trim();
+    if (image && !image.startsWith('https://')) {
+        showToast('رابط الصورة لازم يبدأ بـ https://', 'error');
+        return;
+    }
+    const version = appEl('app-min-version').value.trim() || '1.0.0';
+    if (!/^\d+(\.\d+){0,2}$/.test(version)) {
+        showToast('اكتب النسخة كذا: 1.0.0', 'error');
+        return;
+    }
+    const maintenanceOn = appEl('app-maint-enabled').checked;
+    if (maintenanceOn && !(appConfig?.maintenance?.enabled)) {
+        if (!confirm('متأكد تبي تقفل التطبيق للصيانة؟ كل المستخدمين ما بيقدرون يستخدمونه لين تطفيها.')) return;
+    }
+
+    const config = {
+        banner: {
+            enabled: appEl('app-banner-enabled').checked,
+            title: appEl('app-banner-title').value.trim(),
+            text: appEl('app-banner-text').value.trim(),
+            image,
+            tab: Number(appEl('app-banner-tab').value),
+        },
+        featured: [0, 1, 2, 3].map(i => appEl(`app-featured-${i}`).value).filter(Boolean),
+        sections: {
+            countries: appEl('app-sec-countries').checked,
+            events: appEl('app-sec-events').checked,
+            recipes: appEl('app-sec-recipes').checked,
+            plan: appEl('app-sec-plan').checked,
+        },
+        maintenance: {
+            enabled: maintenanceOn,
+            message: appEl('app-maint-message').value.trim(),
+        },
+        update: {
+            min_version: version,
+            ios_url: appEl('app-ios-url').value.trim(),
+            android_url: appEl('app-android-url').value.trim(),
+        },
+    };
+
+    const btn = appEl('app-save-btn');
+    btn.disabled = true;
+    try {
+        const res = await fetch(`${API}/admin/app-config`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ admin_email: adminEmail, config }),
+        });
+        if (res.status === 404) throw new Error('السيرفر ما تحدّث للحين، ارفع الباك إند على راندر');
+        if (!res.ok) throw new Error('فشل الحفظ');
+        appConfig = await res.json();
+        renderAppConfig();
+        showToast('تم حفظ إعدادات التطبيق', 'success');
+    } catch (e) {
+        showToast(e.message, 'error');
+    } finally {
+        btn.disabled = false;
+    }
 }
