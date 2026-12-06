@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 import 'main_navigation.dart';
 import 'splash_screen.dart';
@@ -15,7 +16,7 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  ThemeMode _themeMode = ThemeMode.system;
+  ThemeMode _themeMode = ThemeMode.dark;
 
   void _toggleTheme() {
     setState(() {
@@ -25,38 +26,80 @@ class _MyAppState extends State<MyApp> {
     });
   }
 
+  ThemeData _buildTheme(Brightness brightness) {
+    final pal = AppPalette(brightness == Brightness.dark);
+    final scheme = ColorScheme(
+      brightness: brightness,
+      primary: pal.brand,
+      onPrimary: brightness == Brightness.dark ? AppColors.ink : Colors.white,
+      secondary: AppColors.accent,
+      onSecondary: AppColors.ink,
+      error: AppColors.danger,
+      onError: Colors.white,
+      surface: pal.surface,
+      onSurface: pal.ink,
+      outline: pal.line,
+    );
+    final base = ThemeData(
+      brightness: brightness,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: pal.bg,
+      useMaterial3: true,
+    );
+    return base.copyWith(
+      textTheme: GoogleFonts.ibmPlexSansArabicTextTheme(base.textTheme).apply(
+        bodyColor: pal.ink,
+        displayColor: pal.brand,
+      ),
+      dividerColor: pal.line,
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: pal.brand,
+        contentTextStyle: AppText.sans(
+          size: 14,
+          color: brightness == Brightness.dark ? AppColors.ink : Colors.white,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: pal.surface2,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        hintStyle: AppText.sans(size: 15, color: pal.ink3),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: pal.line, width: 1.5),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: pal.line, width: 1.5),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.accent,
+          foregroundColor: AppColors.ink,
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          textStyle: AppText.button(AppColors.ink),
+          elevation: 0,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'سفرة',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.primary,
-          brightness: Brightness.light,
-          primary: AppColors.primary,
-          onPrimary: AppColors.textOnPrimary,
-          secondary: AppColors.accent,
-          onSecondary: AppColors.textOnAccent,
-          surface: AppColors.lightCard,
-          onSurface: AppColors.textOnBackground,
-        ),
-        scaffoldBackgroundColor: AppColors.lightBackground,
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.primary,
-          brightness: Brightness.dark,
-          primary: AppColors.primary,
-          onPrimary: AppColors.textOnPrimary,
-          secondary: AppColors.accent,
-          onSecondary: AppColors.textOnAccent,
-          surface: AppColors.darkCard,
-          onSurface: AppColors.darkText,
-        ),
-        scaffoldBackgroundColor: AppColors.darkBackground,
-        useMaterial3: true,
-      ),
+      debugShowCheckedModeBanner: false,
+      theme: _buildTheme(Brightness.light),
+      darkTheme: _buildTheme(Brightness.dark),
       themeMode: _themeMode,
       home: Directionality(
         textDirection: TextDirection.rtl,
