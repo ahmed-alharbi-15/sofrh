@@ -24,6 +24,39 @@
     }
 })();
 
+// --- مزامنة الاسم وصورة البروفايل مع السيرفر (لو تغيّرت من التطبيق) ---
+(async function syncAvatar() {
+    try {
+        const user = JSON.parse(localStorage.getItem('safraUser') || 'null');
+        if (!user || !user.email) return;
+        const res = await fetch(`https://sofrh-1.onrender.com/avatar/${encodeURIComponent(user.email)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const remote = (data.avatar || '').trim();
+        const remoteName = (data.name || '').trim();
+        let changed = false;
+        if (remoteName && remoteName !== user.name) {
+            user.name = remoteName;
+            changed = true;
+            const nameEl = document.getElementById('userName');
+            if (nameEl) nameEl.textContent = remoteName;
+            const profileName = document.getElementById('profileName');
+            if (profileName) profileName.textContent = remoteName;
+        }
+        const local = user.avatar || localStorage.getItem('safraAvatar') || '';
+        if (remote && remote !== local) {
+            user.avatar = remote;
+            changed = true;
+            localStorage.setItem('safraAvatar', remote);
+            ['userAvatar', 'profileAvatar'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.src = remote;
+            });
+        }
+        if (changed) localStorage.setItem('safraUser', JSON.stringify(user));
+    } catch (e) {}
+})();
+
 // --- 1. وظيفة إنشاء الحساب ---
 
 const signupBtn = document.getElementById('signupBtn');

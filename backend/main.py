@@ -354,9 +354,13 @@ def get_avatar(email: str):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT avatar_url FROM users WHERE email = %s", (email,))
+        cur.execute("SELECT avatar_url, username FROM users WHERE email = %s", (email,))
         row = cur.fetchone()
-        return {"avatar": row[0] if row and row[0] else ""}
+        # name: عشان الموقع والتطبيق يتزامنون لو تغيّر الاسم من واحد منهم
+        return {
+            "avatar": row[0] if row and row[0] else "",
+            "name": row[1] if row and row[1] else "",
+        }
     finally:
         cur.close()
         conn.close()

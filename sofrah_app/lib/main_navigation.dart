@@ -273,13 +273,17 @@ class _MainNavigationState extends State<MainNavigation>
 
     if (email.isEmpty) return;
     FavoritesStore.instance.load(email); // ignore: discarded_futures
-    final remoteAvatar = await AvatarService.fetchAvatar(email);
-    if (remoteAvatar == null || !mounted) return;
+    // الاسم والصورة من السيرفر — لو تغيّروا من الموقع يتحدّثون هنا
+    final remote = await AvatarService.fetchProfile(email);
+    if (remote == null || !mounted) return;
     if (_account?.email != email) return;
-    if (remoteAvatar != cachedAvatar) {
-      await UserSession.saveAvatar(remoteAvatar);
-      if (!mounted) return;
-      setState(() => _account = _Account(name, email, remoteAvatar));
+    final newName = remote.name.isNotEmpty ? remote.name : name;
+    final newAvatar = remote.avatar.isNotEmpty ? remote.avatar : cachedAvatar;
+    if (newName != name) await UserSession.saveUser(name: newName, email: email);
+    if (newAvatar != cachedAvatar) await UserSession.saveAvatar(newAvatar);
+    if (!mounted) return;
+    if (newName != name || newAvatar != cachedAvatar) {
+      setState(() => _account = _Account(newName, email, newAvatar));
     }
   }
 
