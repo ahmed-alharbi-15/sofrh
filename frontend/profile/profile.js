@@ -349,4 +349,37 @@ if (changePasswordBtn) {
     });
 }
 
+// حذف الحساب
+const deleteAccountBtn = document.getElementById("deleteAccountBtn");
+if (deleteAccountBtn) {
+    deleteAccountBtn.addEventListener("click", async () => {
+        const user = JSON.parse(localStorage.getItem("safraUser") || "null");
+        if (!user || !user.email) { showToast("سجّل دخولك أول", "error"); return; }
+        if (!confirm("متأكد تبي تحذف حسابك؟ بيتحذف حسابك ومفضلتك نهائياً وما تقدر ترجعه.")) return;
+        deleteAccountBtn.disabled = true;
+        try {
+            const response = await fetch("https://sofrh-1.onrender.com/delete-account", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: user.email })
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                showToast("خطأ: " + (data.detail || "تعذر حذف الحساب"), "error");
+                deleteAccountBtn.disabled = false;
+                return;
+            }
+            localStorage.removeItem("safraUser");
+            localStorage.removeItem("safraAvatar");
+            localStorage.removeItem("safraSessionOnly");
+            localStorage.removeItem("safraRememberEmail");
+            showToast("تم حذف حسابك", "success");
+            setTimeout(() => { window.location.href = "/index/index.html"; }, 1200);
+        } catch (err) {
+            showToast("السيرفر طافي!", "error");
+            deleteAccountBtn.disabled = false;
+        }
+    });
+}
+
 renderFavorites();

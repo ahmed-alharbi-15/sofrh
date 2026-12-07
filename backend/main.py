@@ -1442,3 +1442,37 @@ def save_app_config(data: SaveAppConfig):
     finally:
         cur.close()
         conn.close()
+
+
+# --- حذف الحساب (الموقع والتطبيق) ---
+class DeleteAccount(BaseModel):
+    email: str
+
+
+@app.post("/delete-account")
+def delete_account(data: DeleteAccount):
+    """يحذف المستخدم ومفضلته نهائياً"""
+    email = (data.email or "").strip()
+    if not email:
+        raise HTTPException(status_code=400, detail="الإيميل مطلوب")
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id, is_admin FROM users WHERE email = %s", (email,))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="الحساب غير موجود")
+        if row[1]:
+            cur.execute("SELECT COUNT(*) FROM users WHERE is_admin = TRUE")
+            if cur.fetchone()[0] <= 1:
+                raise HTTPException(status_code=400, detail="أنت آخر أدمن، أضف أدمن ثاني قبل ما تحذف حسابك")
+        cur.execute("DELETE FROM favorites WHERE email = %s", (email,))
+        cur.execute("DELETE FROM users WHERE email = %s", (email,))
+        conn.commit()
+        return {"status": "success", "message": "تم حذف الحساب"}
+    except HTTPException:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()

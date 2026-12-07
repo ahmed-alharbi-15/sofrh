@@ -380,6 +380,18 @@ class _MainNavigationState extends State<MainNavigation>
                       ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => Navigator.pop(sheetContext, 'delete'),
+                    child: Text(
+                      'حذف الحساب',
+                      style: AppText.sans(
+                        size: 13,
+                        weight: FontWeight.w600,
+                        color: const Color(0xFFFF8A5C),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -393,7 +405,71 @@ class _MainNavigationState extends State<MainNavigation>
       _openProfile();
     } else if (value == 'logout') {
       _logout();
+    } else if (value == 'delete') {
+      _deleteAccount();
     }
+  }
+
+  /// حذف الحساب نهائياً — بعد تأكيد بزر
+  Future<void> _deleteAccount() async {
+    final account = _account;
+    if (account == null || account.email.isEmpty) return;
+    final messenger = ScaffoldMessenger.of(context);
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('حذف الحساب'),
+          content: const Text(
+            'متأكد تبي تحذف حسابك؟ بيتحذف حسابك ومفضلتك نهائياً وما تقدر ترجعه.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('إلغاء'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              style: TextButton.styleFrom(foregroundColor: const Color(0xFFC2410C)),
+              child: const Text('احذف حسابي'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    try {
+      final res = await http
+          .post(
+            Uri.parse('https://sofrh-1.onrender.com/delete-account'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'email': account.email}),
+          )
+          .timeout(const Duration(seconds: 20));
+      if (res.statusCode != 200) {
+        String msg = 'تعذر حذف الحساب';
+        try {
+          final detail = jsonDecode(utf8.decode(res.bodyBytes))['detail'];
+          if (detail is String && detail.isNotEmpty) msg = detail;
+        } catch (_) {}
+        messenger.showSnackBar(SnackBar(content: Text(msg)));
+        return;
+      }
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('تعذر الاتصال بالسيرفر، حاول بعدين')),
+      );
+      return;
+    }
+
+    await UserSession.clearUser();
+    FavoritesStore.instance.clear();
+    if (!mounted) return;
+    setState(() => _account = null);
+    messenger.showSnackBar(const SnackBar(content: Text('تم حذف حسابك')));
   }
 
   Widget _glassButton({
