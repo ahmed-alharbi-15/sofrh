@@ -202,13 +202,8 @@ class CityDetailsScreen extends StatelessWidget {
           children: [
             SfPageHero(
               image: city.imageUrl,
-              underNav: false,
               eyebrow: city.englishName.isEmpty ? 'مدينة' : city.englishName,
               title: city.arabicName,
-              leading: const Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: SfBackButton(),
-              ),
             ),
             if (city.description.isNotEmpty)
               Padding(

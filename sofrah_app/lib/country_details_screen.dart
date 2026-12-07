@@ -105,13 +105,12 @@ class _CountryDetailsScreenState extends State<CountryDetailsScreen> {
           children: [
             SfPageHero(
               image: country.imageUrl,
-              underNav: false,
               eyebrow: country.continent.isEmpty ? 'سفرة' : country.continent,
               title: country.name,
               subtitle: country.description,
+              // زر الرجوع صار في الشريط العلوي الثابت
               leading: Row(
                 children: [
-                  const SfBackButton(),
                   const Spacer(),
                   AnimatedBuilder(
                     animation: FavoritesStore.instance,

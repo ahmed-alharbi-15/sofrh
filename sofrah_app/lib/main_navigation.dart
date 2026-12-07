@@ -128,6 +128,34 @@ class _MainNavigationState extends State<MainNavigation>
     with WidgetsBindingObserver {
   int _currentIndex = 0;
   bool _scrolled = false;
+
+  // لكل تبويب Navigator خاص فيه، عشان الشريط العلوي والسفلي يبقون ثابتين
+  // حتى لو دخلت دولة أو مدينة أو أي صفحة داخلية
+  final List<GlobalKey<NavigatorState>> _navKeys =
+      List.generate(5, (_) => GlobalKey<NavigatorState>());
+  late final List<_TabObserver> _observers =
+      List.generate(5, (_) => _TabObserver(_onTabRouteChanged));
+  final ValueNotifier<AppConfig> _configVN = ValueNotifier(const AppConfig());
+  bool _canPop = false;
+  final Set<int> _built = {0};
+
+  NavigatorState? get _tabNav => _navKeys[_currentIndex].currentState;
+
+  void _onTabRouteChanged() {
+    // نأجّلها لبعد الفريم لأن الـ observer ينادى وسط بناء الـ Navigator
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final can = _tabNav?.canPop() ?? false;
+      if (can != _canPop || _scrolled) {
+        setState(() {
+          _canPop = can;
+          _scrolled = false;
+        });
+      }
+    });
+  }
+
+  void _goBack() => _tabNav?.maybePop();
   _Account? _account;
   AppConfig _config = const AppConfig();
 
@@ -147,6 +175,7 @@ class _MainNavigationState extends State<MainNavigation>
   Future<void> _loadConfig() async {
     final config = await fetchAppConfig();
     if (config == null || !mounted) return;
+    _configVN.value = config;
     setState(() {
       _config = config;
       if (!_visibleTabs.contains(_currentIndex)) _currentIndex = 0;
@@ -162,7 +191,10 @@ class _MainNavigationState extends State<MainNavigation>
   ];
 
   List<Widget> get _screens => [
-        HomeScreen(onNavigate: _goTo, config: _config),
+        ValueListenableBuilder<AppConfig>(
+          valueListenable: _configVN,
+          builder: (_, config, _) => HomeScreen(onNavigate: _goTo, config: config),
+        ),
         const CountriesScreen(),
         const EventsScreen(),
         const RecipesScreen(),
@@ -171,10 +203,28 @@ class _MainNavigationState extends State<MainNavigation>
 
   void _goTo(int index) {
     if (!_visibleTabs.contains(index)) return;
+    if (index == _currentIndex) {
+      // ضغطة ثانية على نفس التبويب ترجّعك لأول صفحة فيه
+      _tabNav?.popUntil((r) => r.isFirst);
+      return;
+    }
     setState(() {
       _currentIndex = index;
+      _built.add(index);
       _scrolled = false;
+      _canPop = _navKeys[index].currentState?.canPop() ?? false;
     });
+  }
+
+  Widget _tabNavigator(int i) {
+    return Navigator(
+      key: _navKeys[i],
+      observers: [_observers[i]],
+      onGenerateRoute: (settings) => MaterialPageRoute(
+        settings: settings,
+        builder: (_) => _screens[i],
+      ),
+    );
   }
 
   bool _onScroll(ScrollNotification n) {
@@ -195,6 +245,7 @@ class _MainNavigationState extends State<MainNavigation>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _configVN.dispose();
     super.dispose();
   }
 
@@ -541,6 +592,19 @@ class _MainNavigationState extends State<MainNavigation>
                       overHero: overHero,
                       child: _accountIcon(overHero),
                     ),
+                    if (_canPop) ...[
+                      const SizedBox(width: 8),
+                      _glassButton(
+                        label: 'رجوع',
+                        onTap: _goBack,
+                        overHero: overHero,
+                        child: Icon(
+                          Icons.arrow_forward,
+                          size: 20,
+                          color: overHero ? Colors.white : pal.brand,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -550,7 +614,20 @@ class _MainNavigationState extends State<MainNavigation>
       ),
       body: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
-        child: _screens[_currentIndex],
+        child: NavigatorPopHandler(
+          enabled: _canPop,
+          onPopWithResult: (_) => _tabNav?.maybePop(),
+          child: IndexedStack(
+            index: _currentIndex,
+            children: [
+              for (var i = 0; i < 5; i++)
+                // نبني التبويب أول ما ينفتح بس
+                _visibleTabs.contains(i) && (i == _currentIndex || _built.contains(i))
+                    ? _tabNavigator(i)
+                    : const SizedBox.shrink(),
+            ],
+          ),
+        ),
       ),
       bottomNavigationBar: _bottomBar(),
     );
@@ -655,4 +732,19 @@ class _BlockScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// يبلّغ الشاشة الرئيسية لما تنفتح أو تتسكّر صفحة داخل تبويب
+class _TabObserver extends NavigatorObserver {
+  final VoidCallback onChange;
+  _TabObserver(this.onChange);
+
+  @override
+  void didPush(Route route, Route? previousRoute) => onChange();
+  @override
+  void didPop(Route route, Route? previousRoute) => onChange();
+  @override
+  void didRemove(Route route, Route? previousRoute) => onChange();
+  @override
+  void didReplace({Route? newRoute, Route? oldRoute}) => onChange();
 }

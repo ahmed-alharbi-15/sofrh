@@ -256,6 +256,11 @@ html[data-theme="dark"] .sf-chip.active,html[data-theme="dark"] .sf-chip.on,html
 .sf-foot-cols a.mono{font-size:13px}
 .sf-foot-bottom{border-top:1px solid rgba(255,255,255,.12);padding-top:22px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:13px;opacity:.7}
 
+/* رابط شفرة في الفوتر */
+.sf-shafra{display:inline-flex;align-items:center;gap:6px;color:inherit;font-weight:600;text-decoration:none;vertical-align:middle;transition:color .2s}
+.sf-shafra img{width:18px;height:18px;border-radius:5px;display:block;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
+.sf-shafra:hover{color:var(--accent,#F28500)}
+
 /* ---------- 8. الجوال ---------- */
 @media (max-width:900px){
   :root{--nav-h:64px}
