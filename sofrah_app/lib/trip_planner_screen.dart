@@ -1,77 +1,1082 @@
+import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'app_colors.dart';
+import 'countries_screen.dart'
+    show
+        Country,
+        CountryStatus,
+        cachedCountries,
+        fetchCountryStatuses,
+        kSoonImage,
+        kUpgradeImage,
+        normalizeArabic;
+import 'country_details_screen.dart';
+import 'favorites_store.dart';
+import 'image_url.dart';
+import 'user_session.dart';
 
-class TripPlannerScreen extends StatelessWidget {
+// ═══════════════════════════════════════════════════════════════════════
+// خطتي — نفس معالج الموقع (plan/plan.js) ونفس البيانات:
+// • بيانات الدول تنقرأ من مصفوفة countries في plan.js على الموقع
+// • الحالة والصور من /countries/status (نفس الأدمن وصفحة الدول)
+// ═══════════════════════════════════════════════════════════════════════
+
+const _kPlanJs = 'https://sofrh.vercel.app/plan/plan.js';
+
+class PlanCountry {
+  final String id;
+  final String nameAr;
+  final String nameEn;
+  final String continent;
+  final String baseImg;
+  final int dailyCost;
+  final int durationMin;
+  final int durationMax;
+  final List<String> tripTypes;
+  final List<String> activities;
+  final String bestTime;
+  final bool ready;
+  final bool advisory;
+
+  String img;
+  String status; // '' = ما فيه حالة من الأدمن
+
+  PlanCountry({
+    required this.id,
+    required this.nameAr,
+    required this.nameEn,
+    required this.continent,
+    required this.baseImg,
+    required this.dailyCost,
+    required this.durationMin,
+    required this.durationMax,
+    required this.tripTypes,
+    required this.activities,
+    required this.bestTime,
+    required this.ready,
+    required this.advisory,
+  })  : img = baseImg,
+        status = '';
+
+  /// معرّف الدولة في الأدمن/الصفحات (المغرب: moroco)
+  String get statusId => id == 'morocco' ? 'moroco' : id;
+
+  /// حالة الأدمن أولاً، وإلا علامة ready في البيانات
+  bool get isActive => status.isNotEmpty ? status == 'active' : ready;
+
+  factory PlanCountry.fromJson(Map<String, dynamic> j) {
+    int n(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
+    List<String> l(dynamic v) => v is List ? v.map((e) => '$e').toList() : <String>[];
+    return PlanCountry(
+      id: '${j['id'] ?? ''}',
+      nameAr: '${j['nameAr'] ?? ''}',
+      nameEn: '${j['nameEn'] ?? ''}',
+      continent: '${j['continent'] ?? ''}',
+      baseImg: resolveImageUrl('${j['img'] ?? ''}'),
+      dailyCost: max(1, n(j['dailyCost'])),
+      durationMin: n(j['durationMin']),
+      durationMax: n(j['durationMax']),
+      tripTypes: l(j['tripTypes']),
+      activities: l(j['activities']),
+      bestTime: '${j['bestTime'] ?? ''}',
+      ready: j['ready'] != false,
+      advisory: j['advisory'] != null && j['advisory'] != false,
+    );
+  }
+
+  void applyStatus(CountryStatus? s) {
+    if (s == null) return;
+    status = s.status;
+    if (s.status == 'coming_soon') {
+      img = kSoonImage;
+    } else if (s.status == 'in_development') {
+      img = kUpgradeImage;
+    } else {
+      img = s.imageUrl.isNotEmpty ? s.imageUrl : baseImg;
+    }
+  }
+}
+
+Future<List<PlanCountry>>? _planCache;
+
+/// يقرأ مصفوفة الدول من plan.js + يطبّق حالات الأدمن وصورها
+Future<List<PlanCountry>> fetchPlanCountries({bool refresh = false}) {
+  if (refresh) _planCache = null;
+  return _planCache ??= Future.wait([
+    http.get(Uri.parse(_kPlanJs)),
+    fetchCountryStatuses(),
+  ]).then((r) {
+    final res = r[0] as http.Response;
+    final statuses = r[1] as Map<String, CountryStatus>;
+    if (res.statusCode != 200) throw Exception('plan.js ${res.statusCode}');
+    final js = utf8.decode(res.bodyBytes);
+    final at = js.indexOf('const countries =');
+    if (at < 0) throw Exception('no countries array');
+    final start = js.indexOf('[', at);
+    final end = js.indexOf('];', start);
+    final list = (jsonDecode(js.substring(start, end + 1)) as List)
+        .whereType<Map>()
+        .map((m) => PlanCountry.fromJson(Map<String, dynamic>.from(m)))
+        .where((c) => c.id.isNotEmpty)
+        .toList();
+    for (final c in list) {
+      c.applyStatus(statuses[c.statusId]);
+    }
+    return list;
+  }).catchError((Object e) {
+    _planCache = null;
+    throw e;
+  });
+}
+
+// ── نصوص ثابتة (نفس plan.html) ────────────────────────────────────────
+const _continentNames = {
+  'asia': 'آسيا',
+  'europe': 'أوروبا',
+  'africa': 'أفريقيا',
+  'north_america': 'أمريكا الشمالية',
+  'south_america': 'أمريكا الجنوبية',
+  'oceania': 'أوقيانوسيا',
+};
+
+const _tripTypes = [
+  ['youth', '🎉', 'شبابية', 'YOUTH'],
+  ['family', '👨‍👩‍👧‍👦', 'عائلية', 'FAMILY'],
+  ['honeymoon', '💍', 'شهر عسل', 'HONEYMOON'],
+];
+
+const _hotels = [
+  [3, '★★★', '٣ نجوم', '٢٥٠ – ٥٥٠ ﷼ / ليلة'],
+  [4, '★★★★', '٤ نجوم', '٥٥٠ – ١٣٠٠ ﷼ / ليلة'],
+  [5, '★★★★★', '٥ نجوم', '١٣٠٠ – ٤٠٠٠+ ﷼ / ليلة'],
+];
+
+const _activities = [
+  ['beaches', '🏖️', 'شواطئ', 'استرخاء وشمس'],
+  ['sea', '🌊', 'بحر', 'غطس ورياضات مائية'],
+  ['safari', '🦁', 'سفاري', 'مغامرات طبيعية'],
+  ['mountains', '⛰️', 'جبال', 'هواء نقي ومناظر'],
+  ['amusement', '🎡', 'ملاهي', 'مرح وترفيه'],
+  ['resorts', '🏨', 'منتجعات', 'راحة ورفاهية'],
+  ['museums', '🏛️', 'متاحف', 'تاريخ وثقافة'],
+  ['landmarks', '📍', 'معالم', 'سياحة وذكريات'],
+];
+
+const _stepsMeta = [
+  ['الميزانية', 'BUDGET'],
+  ['نوع الرحلة', 'TRIP TYPE'],
+  ['المسافرين والمدة', 'TRAVELERS'],
+  ['الفندق', 'HOTEL'],
+  ['الوجهة', 'DESTINATION'],
+  ['الفعاليات', 'ACTIVITIES'],
+];
+
+String _ar(num n) {
+  const d = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  return '$n'.split('').map((c) => int.tryParse(c) != null ? d[int.parse(c)] : c).join();
+}
+
+String _fmt(num n) {
+  final s = n.round().toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return b.toString();
+}
+
+String _tripLabel(String? t) =>
+    t == 'youth' ? 'شبابية' : t == 'family' ? 'عائلية' : t == 'honeymoon' ? 'شهر عسل' : '—';
+
+String _days(int n) => n == 1 ? 'يوم' : 'أيام';
+
+// ═══════════════════════════════════════════════════════════════════════
+
+class TripPlannerScreen extends StatefulWidget {
   const TripPlannerScreen({super.key});
+
+  @override
+  State<TripPlannerScreen> createState() => _TripPlannerScreenState();
+}
+
+enum _Mode { wizard, results, random, all }
+
+class _TripPlannerScreenState extends State<TripPlannerScreen> {
+  late Future<List<PlanCountry>> _future;
+
+  // حالة المعالج — نفس state في plan.js
+  int _step = 1;
+  int _budget = 3000;
+  String? _tripType;
+  int _people = 1;
+  int _duration = 5;
+  int? _hotelStars;
+  String? _continent;
+  bool _isRandom = false;
+  final Set<String> _acts = {};
+
+  _Mode _mode = _Mode.wizard;
+  String _query = '';
+  String? _filterContinent;
+  PlanCountry? _randomPick;
+  String? _lastRandomId;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = fetchPlanCountries();
+  }
+
+  Future<void> _reload() async {
+    setState(() => _future = fetchPlanCountries(refresh: true));
+    try {
+      await _future;
+    } catch (_) {}
+  }
+
+  bool get _nextEnabled {
+    if (_step == 2) return _tripType != null;
+    if (_step == 6) return _acts.isNotEmpty;
+    return true;
+  }
+
+  void _restart() {
+    setState(() {
+      _step = 1;
+      _budget = 3000;
+      _tripType = null;
+      _people = 1;
+      _duration = 5;
+      _hotelStars = null;
+      _continent = null;
+      _isRandom = false;
+      _acts.clear();
+      _mode = _Mode.wizard;
+      _query = '';
+      _filterContinent = null;
+    });
+  }
+
+  int _match(PlanCountry c) {
+    var score = 0;
+    if (c.tripTypes.contains(_tripType)) {
+      score += (40 - (c.tripTypes.length - 1) * 5);
+    } else {
+      score += 5;
+    }
+    if (_acts.isNotEmpty) {
+      final matched = _acts.where(c.activities.contains).length;
+      score += ((matched / _acts.length) * 60).round();
+    }
+    return score.clamp(0, 100);
+  }
+
+  PlanCountry? _pickRandom(List<PlanCountry> all) {
+    var pool = all.where((c) => c.isActive && _budget ~/ c.dailyCost >= _duration).toList();
+    if (pool.isEmpty) pool = all.where((c) => c.isActive && _budget ~/ c.dailyCost >= 1).toList();
+    if (pool.isEmpty) pool = all.where((c) => c.isActive).toList();
+    if (_continent != null) {
+      final cp = pool.where((c) => c.continent == _continent).toList();
+      if (cp.isNotEmpty) pool = cp;
+    }
+    if (pool.length > 1 && _lastRandomId != null) {
+      final f = pool.where((c) => c.id != _lastRandomId).toList();
+      if (f.isNotEmpty) pool = f;
+    }
+    if (pool.isEmpty) return null;
+    final pick = pool[Random().nextInt(pool.length)];
+    _lastRandomId = pick.id;
+    return pick;
+  }
+
+  void _showResults(List<PlanCountry> all, {bool skipAll = false}) {
+    setState(() {
+      _query = '';
+      _filterContinent = null;
+      if (skipAll) {
+        _mode = _Mode.all;
+      } else if (_isRandom) {
+        _randomPick = _pickRandom(all);
+        _mode = _Mode.random;
+      } else {
+        _mode = _Mode.results;
+      }
+    });
+  }
+
+  Future<void> _openCountry(PlanCountry c) async {
+    if (!c.isActive) {
+      _snack('${c.nameAr} قريباً 🚧');
+      return;
+    }
+    try {
+      final list = await cachedCountries();
+      Country? found;
+      for (final x in list) {
+        if (x.slug == c.statusId || x.slug == c.id) {
+          found = x;
+          break;
+        }
+      }
+      if (!mounted) return;
+      if (found == null) {
+        _snack('صفحة ${c.nameAr} مو جاهزة في التطبيق');
+        return;
+      }
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => CountryDetailsScreen(country: found!)),
+      );
+    } catch (_) {
+      _snack('تعذر فتح الدولة، تأكد من الاتصال');
+    }
+  }
+
+  Future<void> _savePlan(PlanCountry c) async {
+    if (!await UserSession.isLoggedIn()) {
+      _snack('سجّل دخولك أول عشان تحفظ خطتك');
+      return;
+    }
+    final email = await UserSession.getUserEmail() ?? '';
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final id = '${c.id}-$today';
+    if (FavoritesStore.instance.isFavorite('plan', id)) {
+      _snack('الخطة محفوظة من قبل ✅');
+      return;
+    }
+    final err = await FavoritesStore.instance.toggle(
+      type: 'plan',
+      id: id,
+      name: '${c.nameAr} – ${_fmt(_budget)} ريال – ${_ar(_duration)} ${_days(_duration)}',
+      img: c.img,
+      email: email,
+    );
+    _snack(err ?? 'انحفظت الخطة في ملفك ✈️');
+  }
+
+  void _snack(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  // ═════════════════════════════════════════════════════════════════════
 
   @override
   Widget build(BuildContext context) {
     final pal = AppPalette.of(context);
-    const steps = [
-      ['01', 'الميزانية', 'كم ميزانيتك للفرد، بدون التذاكر'],
-      ['02', 'نوع الرحلة', 'عائلية، شهر عسل، مغامرة…'],
-      ['03', 'المسافرين والمدة', 'كم شخص، وكم ليلة'],
-      ['04', 'الفندق', 'كم نجمة تبغاه'],
-      ['05', 'الوجهة', 'قارة معينة، أو خلها مفاجأة'],
-    ];
-
     return Scaffold(
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          const SfPageHero(
-            image: '${kSiteImg}%D9%84%D9%88%D8%B3%D9%8A%D8%B1%D9%86%20%28Lucerne%29.jpg',
-            eyebrow: 'خطتي / 5 خطوات',
-            title: 'تذكرة سفرك تبدأ هنا',
-            subtitle: 'جاوب على بضع أسئلة، ونجهّز لك بطاقة صعود لأفضل الوجهات اللي تناسبك.',
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 0, 18, 36),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: FutureBuilder<List<PlanCountry>>(
+        future: _future,
+        builder: (context, snap) {
+          final all = snap.data ?? const <PlanCountry>[];
+          final activeCount = all.where((c) => c.isActive).length;
+          return RefreshIndicator(
+            onRefresh: _reload,
+            child: ListView(
+              padding: EdgeInsets.zero,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: pal.tint,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    'خطتي قريباً في التطبيق. هذي الخطوات اللي بتمر عليها:',
-                    style: AppText.sans(size: 14, weight: FontWeight.w600, color: pal.brand),
-                  ),
+                SfPageHero(
+                  image: '${kSiteImg}%D9%84%D9%88%D8%B3%D9%8A%D8%B1%D9%86%20%28Lucerne%29.jpg',
+                  eyebrow: all.isEmpty
+                      ? 'خطتي / ٦ خطوات'
+                      : 'خطتي / ${_ar(all.length)} وجهة · ${_ar(activeCount)} متاحة',
+                  title: 'تذكرة سفرك تبدأ هنا',
+                  subtitle: 'جاوب على بضع أسئلة، ونجهّز لك بطاقة صعود لأفضل الوجهات اللي تناسبك.',
                 ),
-                const SizedBox(height: 16),
-                for (final step in steps)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: pal.surface,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: pal.line),
-                    ),
-                    child: Row(
-                      children: [
-                        Text(step[0], style: AppText.mono(size: 28, weight: FontWeight.w700, color: AppColors.accent, height: 1)),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(step[1], style: AppText.h3(pal.brand)),
-                              Text(step[2], style: AppText.small(pal.ink3)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+                  child: Builder(builder: (_) {
+                    if (snap.connectionState == ConnectionState.waiting && all.isEmpty) {
+                      return const SfMessage('نجهّز الوجهات…', loading: true);
+                    }
+                    if (snap.hasError && all.isEmpty) {
+                      return Column(children: [
+                        const SfMessage('تعذر تحميل الوجهات، تأكد من الاتصال'),
+                        const SizedBox(height: 12),
+                        SfPrimaryButton(label: 'حاول مرة ثانية', onPressed: _reload),
+                      ]);
+                    }
+                    return _mode == _Mode.wizard ? _wizard(pal, all) : _results(pal, all);
+                  }),
+                ),
               ],
             ),
+          );
+        },
+      ),
+    );
+  }
+
+  // ── المعالج ─────────────────────────────────────────────────────────
+  Widget _wizard(AppPalette pal, List<PlanCountry> all) {
+    final meta = _stepsMeta[_step - 1];
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: pal.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: pal.line),
+        boxShadow: [BoxShadow(color: pal.shadow, blurRadius: 24, offset: const Offset(0, 10))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'STEP ${_step.toString().padLeft(2, '0')}/06 · ${meta[1]}',
+            style: AppText.mono(size: 12, weight: FontWeight.w600, color: AppColors.accent),
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: _step / 6,
+              minHeight: 5,
+              backgroundColor: pal.soft,
+              valueColor: const AlwaysStoppedAnimation(AppColors.accent),
+            ),
+          ),
+          const SizedBox(height: 18),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            child: KeyedSubtree(key: ValueKey(_step), child: _stepBody(pal)),
+          ),
+          const SizedBox(height: 18),
+          _ticketStub(pal),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _step == 1 ? null : () => setState(() => _step--),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: pal.brand,
+                    side: BorderSide(color: pal.line),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: Text('السابق', style: AppText.button(pal.brand)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: SfPrimaryButton(
+                  label: _step == 6 ? 'عرض النتائج' : 'التالي',
+                  onPressed: !_nextEnabled
+                      ? null
+                      : () {
+                          if (_step == 6) {
+                            _showResults(all);
+                          } else {
+                            setState(() => _step++);
+                          }
+                        },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          TextButton(
+            onPressed: () => _showResults(all, skipAll: true),
+            child: Text('تخطَّ وتصفّح كل الدول ←', style: AppText.sans(size: 13, weight: FontWeight.w600, color: pal.ink3)),
           ),
         ],
       ),
     );
   }
+
+  Widget _q(AppPalette pal, String title, [String? hint]) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: AppText.h2(pal.ink)),
+          if (hint != null) ...[
+            const SizedBox(height: 4),
+            Text(hint, style: AppText.small(pal.ink3)),
+          ],
+        ]),
+      );
+
+  Widget _stepBody(AppPalette pal) {
+    switch (_step) {
+      case 1:
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _q(pal, 'كم ميزانيتك للفرد؟', 'بدون تذاكر الطيران'),
+          Center(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: _fmt(_budget), style: AppText.mono(size: 34, weight: FontWeight.w700, color: pal.brand)),
+              TextSpan(text: '  ﷼', style: AppText.sans(size: 18, weight: FontWeight.w600, color: pal.ink3)),
+            ])),
+          ),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: AppColors.accent,
+              inactiveTrackColor: pal.soft,
+              thumbColor: AppColors.accent,
+              overlayColor: AppColors.accent.withValues(alpha: 0.15),
+            ),
+            child: Slider(
+              min: 3000,
+              max: 30000,
+              divisions: 54,
+              value: _budget.toDouble().clamp(3000.0, 30000.0),
+              onChanged: (v) => setState(() => _budget = v.round()),
+            ),
+          ),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text('٣,٠٠٠', style: AppText.mono(size: 12, color: pal.ink3)),
+            Text('٣٠,٠٠٠+', style: AppText.mono(size: 12, color: pal.ink3)),
+          ]),
+        ]);
+
+      case 2:
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _q(pal, 'وش نوع رحلتك؟'),
+          Row(children: [
+            for (final t in _tripTypes)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: _choice(
+                    pal,
+                    selected: _tripType == t[0],
+                    onTap: () => setState(() {
+                      _tripType = t[0];
+                      if (_tripType == 'honeymoon') {
+                        if (_people < 2) _people = 2;
+                        if (_budget < 20000) _budget = 20000;
+                      }
+                    }),
+                    child: Column(children: [
+                      Text(t[1], style: const TextStyle(fontSize: 28)),
+                      const SizedBox(height: 6),
+                      Text(t[2], style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink)),
+                      Text(t[3], style: AppText.mono(size: 10, color: pal.ink3)),
+                    ]),
+                  ),
+                ),
+              ),
+          ]),
+        ]);
+
+      case 3:
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _q(pal, 'كم عدد المسافرين، وكم مدة الإقامة؟', 'حدد العدد والمدة بالأيام'),
+          _counter(pal, 'عدد المسافرين', 'PAX', _people,
+              dec: _people > (_tripType == 'honeymoon' ? 2 : 1) ? () => setState(() => _people--) : null,
+              inc: _people < 20 ? () => setState(() => _people++) : null),
+          const SizedBox(height: 10),
+          _counter(pal, 'مدة الإقامة', 'NIGHTS', _duration,
+              dec: _duration > 1 ? () => setState(() => _duration--) : null,
+              inc: _duration < 30 ? () => setState(() => _duration++) : null),
+        ]);
+
+      case 4:
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _q(pal, 'كم نجمة تبغاها للفندق؟', 'اختياري — تقدر تتخطى هالخطوة'),
+          for (final h in _hotels)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _choice(
+                pal,
+                selected: _hotelStars == h[0],
+                onTap: () => setState(() => _hotelStars = _hotelStars == h[0] ? null : h[0] as int),
+                child: Row(children: [
+                  Text(h[1] as String, style: const TextStyle(fontSize: 16, color: AppColors.accent)),
+                  const SizedBox(width: 12),
+                  Text(h[2] as String, style: AppText.sans(size: 15, weight: FontWeight.w700, color: pal.ink)),
+                  const Spacer(),
+                  Text(h[3] as String, style: AppText.small(pal.ink3)),
+                ]),
+              ),
+            ),
+        ]);
+
+      case 5:
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _q(pal, 'وين تحب تكون وجهتك؟', 'اختر قارة، أو خله يفاجئك باختيار عشوائي'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final e in _continentNames.entries)
+                _chip(pal, e.value, _continent == e.key,
+                    () => setState(() => _continent = _continent == e.key ? null : e.key)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _choice(
+            pal,
+            selected: _isRandom,
+            onTap: () => setState(() => _isRandom = !_isRandom),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const Text('🎲', style: TextStyle(fontSize: 20)),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text('فاجئني — اختيار عشوائي حسب ميزانيتي',
+                    style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink)),
+              ),
+            ]),
+          ),
+        ]);
+
+      default:
+        final allOn = _activities.every((a) => _acts.contains(a[0]));
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _q(pal, 'وش الفعاليات اللي تفضلها؟', 'اختر وحدة على الأقل — تقدر تختار أكثر'),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _activities.length + 1,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              mainAxisExtent: 74,
+            ),
+            itemBuilder: (_, i) {
+              if (i == _activities.length) {
+                return _choice(
+                  pal,
+                  selected: allOn,
+                  onTap: () => setState(() {
+                    if (allOn) {
+                      _acts.clear();
+                    } else {
+                      _acts.addAll(_activities.map((a) => a[0]));
+                    }
+                  }),
+                  child: Center(
+                    child: Text('✨ جميع ما سبق',
+                        style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink)),
+                  ),
+                );
+              }
+              final a = _activities[i];
+              return _choice(
+                pal,
+                selected: _acts.contains(a[0]),
+                onTap: () => setState(() => _acts.contains(a[0]) ? _acts.remove(a[0]) : _acts.add(a[0])),
+                child: Row(children: [
+                  Text(a[1], style: const TextStyle(fontSize: 22)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(a[2], style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink)),
+                        Text(a[3], maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.small(pal.ink3)),
+                      ],
+                    ),
+                  ),
+                ]),
+              );
+            },
+          ),
+        ]);
+    }
+  }
+
+  Widget _choice(AppPalette pal, {required bool selected, required VoidCallback onTap, required Widget child}) {
+    return Material(
+      color: selected ? pal.tint : pal.surface2,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: selected ? AppColors.accent : pal.line, width: selected ? 1.6 : 1),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Widget _chip(AppPalette pal, String label, bool selected, VoidCallback onTap) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(99),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.accent : pal.surface2,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: selected ? AppColors.accent : pal.line),
+        ),
+        child: Text(label,
+            style: AppText.sans(size: 13, weight: FontWeight.w700, color: selected ? Colors.white : pal.ink2)),
+      ),
+    );
+  }
+
+  Widget _counter(AppPalette pal, String label, String code, int value,
+      {VoidCallback? dec, VoidCallback? inc}) {
+    Widget btn(IconData icon, VoidCallback? onTap) => IconButton.filledTonal(
+          onPressed: onTap,
+          icon: Icon(icon, size: 18),
+          style: IconButton.styleFrom(backgroundColor: pal.tint, foregroundColor: pal.brand),
+        );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: pal.surface2,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: pal.line),
+      ),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink)),
+            Text(code, style: AppText.mono(size: 10, color: pal.ink3)),
+          ]),
+        ),
+        btn(Icons.remove, dec),
+        SizedBox(
+          width: 44,
+          child: Text(_ar(value),
+              textAlign: TextAlign.center,
+              style: AppText.mono(size: 22, weight: FontWeight.w700, color: pal.brand)),
+        ),
+        btn(Icons.add, inc),
+      ]),
+    );
+  }
+
+  /// كعب التذكرة — ملخص اختياراتك (renderTicketStub)
+  Widget _ticketStub(AppPalette pal) {
+    final fields = [
+      ['BUDGET', '${_fmt(_budget)} ﷼'],
+      ['CLASS', _tripLabel(_tripType)],
+      ['PAX', _ar(_people)],
+      ['NIGHTS', _ar(_duration)],
+      ['HOTEL', _hotelStars == null ? '—' : '${_ar(_hotelStars!)}★'],
+      ['TO', _isRandom ? '🎲' : (_continentNames[_continent] ?? 'العالم')],
+    ];
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: pal.soft,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: pal.line),
+      ),
+      child: Wrap(
+        spacing: 14,
+        runSpacing: 8,
+        children: [
+          for (final f in fields)
+            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(f[0], style: AppText.mono(size: 9, color: pal.ink3)),
+              Text(f[1], style: AppText.sans(size: 13, weight: FontWeight.w700, color: pal.ink)),
+            ]),
+        ],
+      ),
+    );
+  }
+
+  // ── النتائج ─────────────────────────────────────────────────────────
+  Widget _results(AppPalette pal, List<PlanCountry> all) {
+    String title;
+    String subtitle;
+    List<PlanCountry> list;
+    final skip = _mode == _Mode.all;
+
+    if (_mode == _Mode.random) {
+      title = 'وجهتك العشوائية';
+      final cl = _continent != null ? ' من ${_continentNames[_continent]}' : '';
+      subtitle = 'اخترنا لك دولة عشوائية$cl — اضغط «جرّب وجهة ثانية» لو تبي غيرها';
+      list = _randomPick == null ? [] : [_randomPick!];
+    } else if (skip) {
+      title = 'كل دول العالم';
+      subtitle = 'بدون أي تصفية — ${_ar(all.length)} وجهة، المتاحة أول';
+      list = [...all]
+        ..sort((a, b) {
+          if (a.isActive != b.isActive) return a.isActive ? -1 : 1;
+          return a.nameAr.compareTo(b.nameAr);
+        });
+      if (_filterContinent != null) list = list.where((c) => c.continent == _filterContinent).toList();
+    } else {
+      final pool = _continent != null ? all.where((c) => c.continent == _continent).toList() : all;
+      title = _continent != null ? 'أفضل وجهات ${_continentNames[_continent]} لك' : 'أفضل وجهات العالم لك';
+      subtitle = 'مرتبة من الأقرب لاختياراتك — ${_ar(pool.where((c) => c.isActive).length)} وجهة متاحة';
+      list = pool.where((c) => c.isActive).toList()..sort((a, b) => _match(b).compareTo(_match(a)));
+    }
+
+    if (_mode != _Mode.random && _query.isNotEmpty) {
+      final q = normalizeArabic(_query.toLowerCase());
+      list = list
+          .where((c) => normalizeArabic(c.nameAr.toLowerCase()).contains(q) || c.nameEn.toLowerCase().contains(q))
+          .toList();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(title, style: AppText.h2(pal.ink)),
+        const SizedBox(height: 4),
+        Text(subtitle, style: AppText.small(pal.ink3)),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: _restart,
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('ابدأ من جديد'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: pal.brand,
+                side: BorderSide(color: pal.line),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ),
+          if (_mode == _Mode.random) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              child: SfPrimaryButton(
+                label: '🎲 جرّب وجهة ثانية',
+                onPressed: () => setState(() => _randomPick = _pickRandom(all)),
+              ),
+            ),
+          ],
+        ]),
+        if (_mode != _Mode.random) ...[
+          const SizedBox(height: 12),
+          TextField(
+            onChanged: (v) => setState(() => _query = v.trim()),
+            decoration: InputDecoration(
+              hintText: 'ابحث عن دولة…',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: pal.surface,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: pal.line)),
+              enabledBorder:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: pal.line)),
+            ),
+          ),
+        ],
+        if (skip) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                _chip(pal, 'الكل', _filterContinent == null, () => setState(() => _filterContinent = null)),
+                for (final e in _continentNames.entries) ...[
+                  const SizedBox(width: 6),
+                  _chip(pal, e.value, _filterContinent == e.key, () => setState(() => _filterContinent = e.key)),
+                ],
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        if (list.isEmpty)
+          SfMessage(_query.isNotEmpty
+              ? 'ما لقينا دولة تطابق بحثك 🔍 — جرّب اسم ثاني.'
+              : 'ما فيه وجهات متاحة حالياً بهذي الخيارات')
+        else
+          for (var i = 0; i < list.length; i++)
+            _PassCard(
+              country: list[i],
+              index: i,
+              skipMode: skip,
+              featured: !skip && i == 0,
+              tag: skip
+                  ? null
+                  : _mode == _Mode.random
+                      ? 'اختيارك العشوائي 🎲'
+                      : (i == 0 ? 'الأنسب لرحلتك ⭐' : null),
+              score: skip ? null : _match(list[i]),
+              classLabel: _tripLabel(_tripType),
+              budget: _budget,
+              duration: _duration,
+              onOpen: () => _openCountry(list[i]),
+              onSave: skip ? null : () => _savePlan(list[i]),
+            ),
+      ],
+    );
+  }
+}
+
+// ── بطاقة الصعود (cardTemplate) ───────────────────────────────────────
+class _PassCard extends StatelessWidget {
+  final PlanCountry country;
+  final int index;
+  final bool skipMode;
+  final bool featured;
+  final String? tag;
+  final int? score;
+  final String classLabel;
+  final int budget;
+  final int duration;
+  final VoidCallback onOpen;
+  final VoidCallback? onSave;
+
+  const _PassCard({
+    required this.country,
+    required this.index,
+    required this.skipMode,
+    required this.featured,
+    required this.tag,
+    required this.score,
+    required this.classLabel,
+    required this.budget,
+    required this.duration,
+    required this.onOpen,
+    required this.onSave,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = AppPalette.of(context);
+    final c = country;
+    final seat = '${_ar(index + 1).padLeft(2, '٠')}A';
+
+    final fields = skipMode
+        ? [
+            ['DURATION', '${_ar(c.durationMin)}–${_ar(c.durationMax)} يوم'],
+            ['BUDGET', '${_fmt(c.dailyCost * c.durationMin)}–${_fmt(c.dailyCost * c.durationMax)} ﷼'],
+            ['BOARDING', c.bestTime],
+          ]
+        : [
+            ['MATCH', '${score ?? 0}%'],
+            ['CLASS', classLabel],
+            ['BOARDING', c.bestTime],
+          ];
+
+    Widget? note;
+    if (!skipMode) {
+      final affordable = budget ~/ c.dailyCost;
+      final ok = affordable >= duration;
+      final text = ok
+          ? 'ميزانيتك (${_fmt(budget)} ريال) تكفي رحلتك كاملة (${_ar(duration)} ${_days(duration)})، وتزيد.'
+          : affordable <= 0
+              ? 'ميزانيتك (${_fmt(budget)} ريال) أقل من تكلفة يوم واحد هنا. جرّب تزود الميزانية أو تختار وجهة أوفر.'
+              : 'ميزانيتك ما تكفي ${_ar(duration)} ${_days(duration)}. تقدر تقعد ${_ar(affordable)} ${_days(affordable)} بهذا المبلغ.';
+      note = Container(
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: ok ? const Color(0x1F2E9E5B) : const Color(0x1FF28500),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(ok ? '✅' : '⚠️'),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: AppText.small(pal.ink2))),
+        ]),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: pal.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: featured ? AppColors.accent : pal.line, width: featured ? 1.6 : 1),
+        boxShadow: [BoxShadow(color: pal.shadow, blurRadius: 18, offset: const Offset(0, 8))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: featured ? 190 : 150,
+              child: Stack(fit: StackFit.expand, children: [
+                SfPhoto(url: c.img),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [Color(0xCC110A22), Color(0x00110A22)],
+                    ),
+                  ),
+                ),
+                PositionedDirectional(
+                  top: 12,
+                  start: 12,
+                  child: _badge(c.isActive ? '✅ متاح' : '🚧 قريباً',
+                      c.isActive ? const Color(0xE62E9E5B) : const Color(0xE6F28500)),
+                ),
+                if (tag != null)
+                  PositionedDirectional(top: 12, end: 12, child: _badge(tag!, const Color(0xE632127A))),
+                PositionedDirectional(
+                  bottom: 12,
+                  start: 14,
+                  end: 14,
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(c.nameAr, style: AppText.h2(Colors.white)),
+                        Text(c.nameEn.toUpperCase(),
+                            style: AppText.mono(size: 11, weight: FontWeight.w600, color: AppColors.eyebrowOnPhoto)),
+                      ]),
+                    ),
+                    Text('SEAT $seat', style: AppText.mono(size: 11, weight: FontWeight.w600, color: Colors.white70)),
+                  ]),
+                ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  for (final f in fields)
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(f[0], style: AppText.mono(size: 9, color: pal.ink3)),
+                        const SizedBox(height: 2),
+                        Text(f[1],
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.sans(size: 13, weight: FontWeight.w700, color: pal.ink)),
+                      ]),
+                    ),
+                ]),
+                if (c.advisory) ...[
+                  const SizedBox(height: 10),
+                  Text('⚠️ راجع تنبيهات السفر', style: AppText.small(AppColors.danger)),
+                ],
+                if (note != null) note,
+                const SizedBox(height: 12),
+                Row(children: [
+                  if (onSave != null && c.isActive)
+                    TextButton.icon(
+                      onPressed: onSave,
+                      icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                      label: const Text('احفظ الخطة'),
+                      style: TextButton.styleFrom(foregroundColor: pal.brand),
+                    ),
+                  const Spacer(),
+                  Text(c.isActive ? 'افتح ←' : 'قريباً',
+                      style: AppText.sans(size: 14, weight: FontWeight.w700, color: c.isActive ? AppColors.accent : pal.ink3)),
+                ]),
+              ]),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _badge(String text, Color bg) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+        child: Text(text, style: AppText.sans(size: 12, weight: FontWeight.w700, color: Colors.white)),
+      );
 }
