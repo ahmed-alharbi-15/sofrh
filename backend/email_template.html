@@ -1,152 +1,66 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title>رمز التحقق - سُفرة</title>
-  <!--[if mso]>
-  <style type="text/css">
-    table, td, p, h1, span { font-family: Tahoma, Arial, sans-serif !important; }
-  </style>
-  <![endif]-->
-  <style type="text/css">
-    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
-    
-    body, table, td, a {
-      -webkit-text-size-adjust: 100%;
-      -ms-text-size-adjust: 100%;
-    }
-    table, td {
-      mso-table-lspace: 0pt;
-      mso-table-rspace: 0pt;
-    }
-    img {
-      -ms-interpolation-mode: bicubic;
-      border: 0;
-      outline: none;
-      text-decoration: none;
-    }
-    table {
-      border-collapse: collapse !important;
-    }
-    body {
-      height: 100% !important;
-      margin: 0 !important;
-      padding: 0 !important;
-      width: 100% !important;
-      background-color: #ffffff;
-      font-family: 'Cairo', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    }
-
-    @media screen and (max-width: 600px) {
-      .email-container {
-        width: 100% !important;
-        padding-left: 10px !important;
-        padding-right: 10px !important;
-      }
-      .card-body {
-        padding: 25px 15px !important;
-      }
-      .logo-img {
-        width: 120px !important;
-      }
-      .code-box {
-        font-size: 24px !important;
-        letter-spacing: 5px !important;
-        padding: 10px 18px !important;
-      }
+  <meta name="color-scheme" content="light only">
+  <title>{{ title }} - سفرة</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap');
+    body{margin:0;padding:0;background:#F4EFE6;-webkit-text-size-adjust:100%}
+    table{border-collapse:collapse}
+    img{border:0;display:block}
+    @media screen and (max-width:600px){
+      .wrap{width:100%!important}
+      .pad{padding:26px 20px!important}
+      .digit{width:38px!important;height:50px!important;font-size:24px!important}
     }
   </style>
 </head>
-<body style="margin: 0; padding: 0; background-color: #ffffff; width: 100% !important; -webkit-font-smoothing: antialiased;">
+<body style="margin:0;padding:0;background:#F4EFE6;">
+  <!-- نص مخفي يظهر في معاينة صندوق الوارد -->
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">رمزك في سفرة: {{ verification_code }} — صالح لمدة 10 دقائق</div>
 
-  <!-- Outer Background Container -->
-  <table border="0" cellpadding="0" cellspacing="0" width="100%" role="presentation" style="background-color: #ffffff; table-layout: fixed;">
-    <tr>
-      <td align="center" style="padding: 30px 0;">
-        
-        <!-- Email Main Container -->
-        <table border="0" cellpadding="0" cellspacing="0" width="100%" class="email-container" role="presentation" style="max-width: 520px; margin: 0 auto;">
-          <tr>
-            <td align="center" style="padding: 0 10px;">
-              
-              <!-- Card Wrapper -->
-              <table border="0" cellpadding="0" cellspacing="0" width="100%" role="presentation" style="background-color: #4B1D68; border-radius: 20px; box-shadow: 0 10px 30px rgba(75, 29, 104, 0.15); overflow: hidden;">
-                
-                <!-- Card Header & Content -->
-                <tr>
-                  <td class="card-body" align="center" style="padding: 35px 25px; direction: rtl; text-align: center;">
-                    
-                    <!-- Logo Section -->
-                    <table border="0" cellpadding="0" cellspacing="0" width="100%" role="presentation">
-                      <tr>
-                        <td align="center" style="padding-bottom: 25px;">
-                          <img class="logo-img" src="{{ logo_url }}" alt="سُفرة" width="140" style="display: block; width: 140px; max-width: 100%; height: auto; min-height: 40px; margin: 0 auto; border: 0;">
-                        </td>
-                      </tr>
-                    </table>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4EFE6;">
+    <tr><td align="center" style="padding:32px 12px;">
 
-                    <!-- Welcome Title -->
-                    <h1 style="margin: 0 0 8px 0; color: #ffffff; font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; font-size: 21px; font-weight: 700; line-height: 1.4;">
-                      مرحبًا بك في سُفرة 👋
-                    </h1>
+      <table role="presentation" class="wrap" width="520" cellpadding="0" cellspacing="0" style="width:520px;max-width:520px;">
 
-                    <!-- Welcome Subtitle -->
-                    <p style="margin: 0 0 12px 0; color: #e8dbe8; font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; font-size: 14px; font-weight: 400; line-height: 1.5;">
-                      يسعدنا انضمامك إلينا.
-                    </p>
+        <!-- الرأس: شعار سفرة -->
+        <tr><td align="center" style="background:#32127A;border-radius:24px 24px 0 0;padding:28px 20px 24px;">
+          <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_160,h_160,c_fill,f_png/v1795367026/logo_search.png" width="72" height="72" alt="سفرة" style="width:72px;height:72px;border-radius:18px;margin:0 auto;">
+          <p style="margin:14px 0 0;font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;font-size:12px;letter-spacing:3px;color:#F5B66B;">SOFRAAH · بطاقة صعود</p>
+        </td></tr>
 
-                    <!-- Instruction Text -->
-                    <p style="margin: 0 0 20px 0; color: #ffffff; font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; font-size: 15px; font-weight: 600; line-height: 1.5;">
-                      رمز التحقق الخاص بك هو:
-                    </p>
+        <!-- خط القص (شكل تذكرة) -->
+        <tr><td style="background:#FFFFFF;height:0;border-top:2px dashed #E3D9F0;font-size:0;line-height:0;">&nbsp;</td></tr>
 
-                    <!-- Verification Code Box -->
-                    <table border="0" cellpadding="0" cellspacing="0" role="presentation" style="margin: 0 auto 20px auto;">
-                      <tr>
-                        <td align="center" class="code-box" style="background-color: #F28C28; border-radius: 12px; padding: 12px 28px; color: #ffffff; font-family: 'Segoe UI', Tahoma, Geneva, sans-serif; font-size: 28px; font-weight: 800; letter-spacing: 6px; text-align: center; box-shadow: 0 4px 15px rgba(242, 140, 40, 0.3);">
-                          {{ verification_code }}
-                        </td>
-                      </tr>
-                    </table>
+        <!-- المحتوى -->
+        <tr><td class="pad" align="center" style="background:#FFFFFF;padding:34px 36px 28px;direction:rtl;text-align:center;font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;">
+          <h1 style="margin:0 0 10px;font-size:24px;font-weight:700;color:#1F1238;line-height:1.4;">{{ title }}</h1>
+          <p style="margin:0 0 26px;font-size:15px;color:#5A4E70;line-height:1.8;">{{ message }}</p>
 
-                    <!-- Expiration Notice -->
-                    <p style="margin: 0 0 25px 0; color: #f2e6f5; font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; font-size: 13px; font-weight: 400; line-height: 1.5;">
-                      هذا الرمز صالح لمدة 10 دقائق.
-                    </p>
+          <!-- خانات الرمز -->
+          <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 22px;direction:ltr;">
+            <tr>{{ code_cells }}</tr>
+          </table>
 
-                    <!-- Divider -->
-                    <table border="0" cellpadding="0" cellspacing="0" width="100%" role="presentation" style="margin: 0 0 20px 0;">
-                      <tr>
-                        <td style="border-top: 1px solid rgba(255, 255, 255, 0.15); font-size: 0; line-height: 0;">&nbsp;</td>
-                      </tr>
-                    </table>
+          <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 26px;">
+            <tr><td style="background:#FFF3E3;border-radius:999px;padding:8px 16px;font-size:13px;color:#B35F00;font-weight:600;">⏱ الرمز صالح لمدة 10 دقائق</td></tr>
+          </table>
 
-                    <!-- Disclaimer -->
-                    <p style="margin: 0 0 15px 0; color: #c4b0cc; font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; font-size: 12px; font-weight: 400; line-height: 1.5;">
-                      إذا لم تقم بإنشاء هذا الحساب، يمكنك تجاهل هذه الرسالة.
-                    </p>
+          <p style="margin:0;font-size:13px;color:#8A7FA0;line-height:1.8;">لا تشارك هذا الرمز مع أي أحد، فريق سفرة ما راح يطلبه منك أبداً.<br>{{ ignore_note }}</p>
+        </td></tr>
 
-                    <!-- Team Signature -->
-                    <p style="margin: 0; color: #ffffff; font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; font-size: 14px; font-weight: 700; line-height: 1.5;">
-                      فريق سُفرة
-                    </p>
+        <!-- التذييل -->
+        <tr><td align="center" style="background:#FAF5EB;border-radius:0 0 24px 24px;padding:20px;font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;direction:rtl;">
+          <a href="https://www.sofraah.com" style="font-size:14px;font-weight:700;color:#32127A;text-decoration:none;">sofraah.com</a>
+          <p style="margin:6px 0 0;font-size:12px;color:#8A7FA0;">تحتاج مساعدة؟ راسلنا على <a href="mailto:{{ support_email }}" style="color:#32127A;">{{ support_email }}</a></p>
+          <p style="margin:4px 0 0;font-size:12px;color:#8A7FA0;">سفرة — دليلك للسفر والطعام حول العالم</p>
+        </td></tr>
 
-                  </td>
-                </tr>
-
-              </table>
-              <!-- End Card Wrapper -->
-
-            </td>
-          </tr>
-        </table>
-        <!-- End Email Main Container -->
-
-      </td>
-    </tr>
+      </table>
+    </td></tr>
   </table>
-
 </body>
 </html>

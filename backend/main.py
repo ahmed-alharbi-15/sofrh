@@ -9,7 +9,8 @@ import psycopg2
 from passlib.context import CryptContext
 import cloudinary
 import cloudinary.uploader
-from email_service import get_rendered_template, send_verification_email
+import secrets
+from email_service import get_rendered_template, send_verification_email, email_enabled
 from ai_chef import ask_chef_agent
 from pydantic import BaseModel
 
@@ -47,6 +48,7 @@ class UserCreate(BaseModel):
     password: str
     email: str
     phone: Optional[str] = None
+    code: Optional[str] = None
 
 class UserLogin(BaseModel):
     email: str
@@ -196,9 +198,13 @@ def signup(user: UserCreate):
         if cur.fetchone():
             raise HTTPException(status_code=400, detail="اسم المستخدم هذا مأخوذ، اختر اسماً آخر")
 
-        cur.execute("SELECT email FROM users WHERE email = %s", (user.email,))
+        cur.execute("SELECT email FROM users WHERE LOWER(email) = LOWER(%s)", (user.email.strip(),))
         if cur.fetchone():
             raise HTTPException(status_code=400, detail="هذا البريد الإلكتروني مسجل لدينا بالفعل")
+
+        # التحقق من الإيميل (يشتغل تلقائياً أول ما يتضاف RESEND_API_KEY في Render)
+        if email_enabled():
+            _consume_verified_code(cur, user.email, "signup", user.code)
 
         hashed_pwd = pwd_context.hash(user.password)
         cur.execute(
@@ -492,20 +498,183 @@ def get_recipes():
         cur.close()
         conn.close()
 
-# --- خدمة البريد ومعاينة القالب ---
+# --- رموز التحقق بالإيميل (تسجيل + نسيت كلمة المرور) ---
+OTP_TTL_MIN = 10          # صلاحية الرمز بالدقائق
+OTP_MAX_ATTEMPTS = 5      # عدد المحاولات المسموحة
+OTP_RESEND_SEC = 60       # أقل مدة بين كل إرسال والثاني
+OTP_PURPOSES = ("signup", "reset")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+class SendOtp(BaseModel):
+    email: str
+    purpose: str = "signup"
+
+class VerifyOtp(BaseModel):
+    email: str
+    code: str
+    purpose: str = "signup"
+
+class ResetPassword(BaseModel):
+    email: str
+    code: Optional[str] = None
+    new_password: str
+
+def _norm_email(e: str) -> str:
+    return (e or "").strip().lower()
+
+def _check_purpose(p: str):
+    if p not in OTP_PURPOSES:
+        raise HTTPException(status_code=400, detail="نوع الطلب غير معروف")
+
+def _ensure_otp_table(cur):
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS email_codes (
+            email      TEXT NOT NULL,
+            purpose    TEXT NOT NULL,
+            code_hash  TEXT NOT NULL,
+            expires_at TIMESTAMP NOT NULL,
+            attempts   INT NOT NULL DEFAULT 0,
+            verified   BOOLEAN NOT NULL DEFAULT FALSE,
+            sent_at    TIMESTAMP NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (email, purpose)
+        );
+    """)
+
+@app.on_event("startup")
+def create_otp_table():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _ensure_otp_table(cur)
+        conn.commit()
+    finally:
+        cur.close()
+        conn.close()
+
+def _consume_verified_code(cur, email: str, purpose: str, code: Optional[str] = None):
+    """يتأكد إن الإيميل متحقق منه (أو الرمز صحيح) ثم يحذف الرمز عشان ما ينعاد استخدامه"""
+    email = _norm_email(email)
+    cur.execute("SELECT code_hash, expires_at < NOW(), attempts, verified FROM email_codes WHERE email=%s AND purpose=%s",
+                (email, purpose))
+    row = cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=400, detail="لازم تتحقق من بريدك الإلكتروني أولاً")
+    code_hash, expired, attempts, verified = row
+    if expired:
+        raise HTTPException(status_code=400, detail="انتهت صلاحية الرمز، اطلب رمز جديد")
+    if not verified:  # الرمز يتأكد منه فقط عبر /api/verify-otp (عشان عداد المحاولات)
+        raise HTTPException(status_code=400, detail="لازم تتحقق من بريدك الإلكتروني أولاً")
+    cur.execute("DELETE FROM email_codes WHERE email=%s AND purpose=%s", (email, purpose))
+
 @app.post("/api/send-otp")
-async def send_otp(email: str, background_tasks: BackgroundTasks):
-    verification_code = "849201"
-    # استدعاء دالة الإرسال في الخلفية
-    background_tasks.add_task(send_verification_email, email, verification_code)
-    return {
-        "status": "success",
-        "message": f"تم إرسال كود التحقق إلى {email}"
-    }
+def send_otp(data: SendOtp):
+    email = _norm_email(data.email)
+    _check_purpose(data.purpose)
+    if not EMAIL_RE.match(email):
+        raise HTTPException(status_code=400, detail="البريد الإلكتروني غير صحيح")
+    # لو الإرسال ما تفعّل بعد، الموقع يكمل بدون رمز
+    if not email_enabled():
+        return {"status": "success", "verification": False}
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _ensure_otp_table(cur)
+        cur.execute("SELECT 1 FROM users WHERE LOWER(email)=%s", (email,))
+        exists = cur.fetchone() is not None
+        if data.purpose == "signup" and exists:
+            raise HTTPException(status_code=400, detail="هذا البريد الإلكتروني مسجل لدينا بالفعل")
+
+        cur.execute("SELECT EXTRACT(EPOCH FROM (NOW() - sent_at)) FROM email_codes WHERE email=%s AND purpose=%s",
+                    (email, data.purpose))
+        row = cur.fetchone()
+        if row and row[0] is not None and row[0] < OTP_RESEND_SEC:
+            wait = int(OTP_RESEND_SEC - row[0]) + 1
+            raise HTTPException(status_code=429, detail=f"انتظر {wait} ثانية قبل ما تطلب رمز جديد")
+
+        # نسيت كلمة المرور لإيميل غير مسجل: نرد بنفس الرد بدون إرسال (عشان محد يعرف الإيميلات المسجلة)
+        if data.purpose == "reset" and not exists:
+            return {"status": "success", "verification": True, "resend_after": OTP_RESEND_SEC}
+
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        cur.execute("""
+            INSERT INTO email_codes (email, purpose, code_hash, expires_at, attempts, verified, sent_at)
+            VALUES (%s, %s, %s, NOW() + make_interval(mins => %s), 0, FALSE, NOW())
+            ON CONFLICT (email, purpose) DO UPDATE SET
+                code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at,
+                attempts = 0, verified = FALSE, sent_at = NOW()
+        """, (email, data.purpose, pwd_context.hash(code), OTP_TTL_MIN))
+
+        result = send_verification_email(email, code, data.purpose)
+        if not result.get("success"):
+            conn.rollback()
+            raise HTTPException(status_code=502, detail="ما قدرنا نرسل الرمز، حاول بعد شوي")
+        conn.commit()
+        return {"status": "success", "verification": True, "resend_after": OTP_RESEND_SEC}
+    finally:
+        cur.close()
+        conn.close()
+
+@app.post("/api/verify-otp")
+def verify_otp(data: VerifyOtp):
+    email = _norm_email(data.email)
+    _check_purpose(data.purpose)
+    code = (data.code or "").strip()
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _ensure_otp_table(cur)
+        cur.execute("SELECT code_hash, expires_at < NOW(), attempts FROM email_codes WHERE email=%s AND purpose=%s",
+                    (email, data.purpose))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=400, detail="الرمز غير صحيح")
+        code_hash, expired, attempts = row
+        if expired:
+            raise HTTPException(status_code=400, detail="انتهت صلاحية الرمز، اطلب رمز جديد")
+        if attempts >= OTP_MAX_ATTEMPTS:
+            raise HTTPException(status_code=429, detail="خلصت المحاولات، اطلب رمز جديد")
+        if not re.fullmatch(r"\d{6}", code) or not pwd_context.verify(code, code_hash):
+            cur.execute("UPDATE email_codes SET attempts = attempts + 1 WHERE email=%s AND purpose=%s",
+                        (email, data.purpose))
+            conn.commit()
+            left = OTP_MAX_ATTEMPTS - attempts - 1
+            msg = f"الرمز غير صحيح، باقي لك {left} محاولات" if left > 0 else "خلصت المحاولات، اطلب رمز جديد"
+            raise HTTPException(status_code=400, detail=msg)
+        cur.execute("UPDATE email_codes SET verified = TRUE WHERE email=%s AND purpose=%s", (email, data.purpose))
+        conn.commit()
+        return {"status": "success", "verified": True}
+    finally:
+        cur.close()
+        conn.close()
+
+@app.post("/reset-password")
+def reset_password(data: ResetPassword):
+    email = _norm_email(data.email)
+    if not email_enabled():
+        raise HTTPException(status_code=503, detail="خدمة استعادة كلمة المرور غير مفعلة حالياً")
+    check_password_strength(data.new_password)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _ensure_otp_table(cur)
+        _consume_verified_code(cur, email, "reset", data.code)
+        cur.execute("UPDATE users SET password=%s WHERE LOWER(email)=%s",
+                    (pwd_context.hash(data.new_password), email))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=400, detail="الحساب غير موجود")
+        conn.commit()
+        return {"status": "success", "message": "تم تغيير كلمة المرور"}
+    except HTTPException:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
 
 @app.get("/preview-email", response_class=HTMLResponse)
-async def preview_email():
-    rendered_html = get_rendered_template(code="849201")
+async def preview_email(purpose: str = "signup"):
+    rendered_html = get_rendered_template(code="482917", purpose=purpose if purpose in OTP_PURPOSES else "signup")
     return HTMLResponse(content=rendered_html, status_code=200)
 
 # --- مسار المساعدين الذكيين (AI Agents) ---

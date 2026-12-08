@@ -1,46 +1,65 @@
 import os
 import resend
 
-# 1. مفتاح الـ API الخاص بـ Resend (يمكنك وضع المفتاح المؤقت للتجربة هنا أو في ملف .env)
-RESEND_API_KEY = os.getenv("RESEND_API_KEY", "re_123456789_your_key_here")
+# المفتاح يتحط في Render > Environment باسم RESEND_API_KEY (لا تكتبه هنا)
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
 resend.api_key = RESEND_API_KEY
 
-def get_rendered_template(code: str, logo_url: str = "https://via.placeholder.com/150") -> str:
-    """
-    دالة لقراءة ملف HTML واستبدال الرمز ورابط الشعار
-    """
+EMAIL_FROM = os.getenv("EMAIL_FROM", "سفرة <no-reply@sofraah.com>")
+SUPPORT_EMAIL = os.getenv("SUPPORT_EMAIL", "sofrh.support@gmail.com")
+
+TEXTS = {
+    "signup": {
+        "subject": "رمز تأكيد حسابك في سفرة",
+        "title": "أكّد بريدك الإلكتروني",
+        "message": "أهلاً فيك في سفرة ✈️<br>اكتب الرمز التالي عشان نكمل إنشاء حسابك:",
+        "ignore": "إذا ما سوّيت حساب في سفرة، تجاهل هذي الرسالة.",
+    },
+    "reset": {
+        "subject": "رمز استعادة كلمة المرور - سفرة",
+        "title": "استعادة كلمة المرور",
+        "message": "وصلنا طلب لتغيير كلمة المرور لحسابك.<br>اكتب الرمز التالي عشان تختار كلمة مرور جديدة:",
+        "ignore": "إذا ما طلبت تغيير كلمة المرور، تجاهل الرسالة وحسابك بأمان.",
+    },
+}
+
+CELL = ('<td class="digit" align="center" valign="middle" style="width:48px;height:60px;background:#F7F2FF;'
+        'border:1.5px solid #D9CBF2;border-radius:12px;font-family:\'IBM Plex Mono\',Menlo,Consolas,monospace;'
+        'font-size:30px;font-weight:700;color:#32127A;">{d}</td><td style="width:8px;font-size:0;">&nbsp;</td>')
+
+
+def email_enabled() -> bool:
+    """الإرسال يشتغل بس إذا فيه مفتاح Resend"""
+    return bool(RESEND_API_KEY)
+
+
+def get_rendered_template(code: str, purpose: str = "signup") -> str:
+    t = TEXTS.get(purpose, TEXTS["signup"])
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    template_path = os.path.join(base_dir, "email_template.html")
-    
-    with open(template_path, "r", encoding="utf-8") as file:
-        html_content = file.read()
-    
-    # استبدال الرموز المتغيرة داخل القالب
-    html_content = html_content.replace("{{ verification_code }}", code)
-    html_content = html_content.replace("{{ logo_url }}", logo_url)
-    
-    return html_content
+    with open(os.path.join(base_dir, "email_template.html"), "r", encoding="utf-8") as f:
+        html = f.read()
+    return (html
+            .replace("{{ title }}", t["title"])
+            .replace("{{ message }}", t["message"])
+            .replace("{{ ignore_note }}", t["ignore"])
+            .replace("{{ support_email }}", SUPPORT_EMAIL)
+            .replace("{{ code_cells }}", "".join(CELL.format(d=c) for c in code))
+            .replace("{{ verification_code }}", code))
 
 
-async def send_verification_email(email_to: str, code: str):
-    """
-    دالة إرسال الإيميل للمستخدم
-    """
-    # تجهيز محتوى الـ HTML بعد وضع الرمز
-    html_body = get_rendered_template(code=code)
-    
-    # تجهيز بيانات الرسالة
+def send_verification_email(email_to: str, code: str, purpose: str = "signup") -> dict:
+    t = TEXTS.get(purpose, TEXTS["signup"])
     params = {
-        "from": "سُفرة <onboarding@resend.dev>",  # الإيميل التجريبي المجاني من Resend
+        "from": EMAIL_FROM,
         "to": [email_to],
-        "subject": "رمز التحقق الخاص بك - سُفرة",
-        "html": html_body,
+        "reply_to": SUPPORT_EMAIL,
+        "subject": t["subject"],
+        "html": get_rendered_template(code, purpose),
+        "text": f"{t['title']}\n\nرمزك: {code}\nصالح لمدة 10 دقائق.\n\n{t['ignore']}\n\nللمساعدة: {SUPPORT_EMAIL}",
     }
-    
-    # إرسال الرسالة عبر Resend
     try:
-        response = resend.Emails.send(params)
-        return {"success": True, "data": response}
+        resp = resend.Emails.send(params)
+        return {"success": True, "data": resp}
     except Exception as e:
         print(f"Error sending email: {e}")
         return {"success": False, "error": str(e)}

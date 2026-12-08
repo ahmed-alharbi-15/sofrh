@@ -57,44 +57,303 @@
     } catch (e) {}
 })();
 
-// --- 1. وظيفة إنشاء الحساب ---
+// --- 1. رمز التحقق (خانات الرمز) ---
+const SF_API = 'https://sofrh-1.onrender.com';
 
-const signupBtn = document.getElementById('signupBtn');
-if (signupBtn) {
-    signupBtn.onclick = async function(e) {
-        e.preventDefault(); 
-        const username = document.getElementById('username').value;
-        const email = document.getElementById('email').value;
-        const phone = document.getElementById('phone').value;
-        const password = document.getElementById('password').value;
+async function sfPost(path, body) {
+    const res = await fetch(SF_API + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    return { ok: res.ok, status: res.status, data };
+}
 
-        const loadingScreen = document.getElementById('loadingScreen');
-        setPassName(username);
-        if (loadingScreen) loadingScreen.style.display = "flex";
+function setupOtp(root, onComplete) {
+    const box = root.querySelector('[data-otp]');
+    const ins = [...box.querySelectorAll('input')];
+    const msg = root.querySelector('[data-otp-msg]');
+    const wait = root.querySelector('[data-resend-wait]');
+    const ready = root.querySelector('[data-resend-ready]');
+    const timerEl = root.querySelector('[data-resend-timer]');
+    let timer = null, onResend = null, lastTried = '';
 
-        try {
-            const response = await fetch('https://sofrh-1.onrender.com/signup', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username, email, phone, password })
-            });
-            const data = await response.json();
-            if (response.ok) {
-                localStorage.setItem("safraUser", JSON.stringify({ name: username, email, avatar: "" }));
-                localStorage.removeItem("safraSessionOnly");
-                showToast("تم إنشاء الحساب بنجاح ✨", "success");
-                setTimeout(() => window.location.href = "/index/index.html", 1500);
-            } else {
-                if (loadingScreen) loadingScreen.style.display = "none";
-                showToast("⚠️ " + (data.detail || "حدث خطأ في البيانات"), "error");
-            }
-        } catch (err) {
-            if (loadingScreen) loadingScreen.style.display = "none";
-            console.error(err);
-            showToast("فشل الاتصال بالسيرفر، تأكد من اتصالك!", "error");
+    const value = () => ins.map(i => i.value).join('');
+    const btn = root.querySelector('.auth-btn');
+    const refresh = (submit) => {
+        ins.forEach(i => i.classList.toggle('fill', !!i.value));
+        box.classList.remove('err');
+        if (msg && !msg.classList.contains('ok')) { msg.textContent = ''; msg.className = 'otp-msg'; }
+        const v = value();
+        if (btn) btn.disabled = v.length !== 6;
+        // إرسال تلقائي بس لما تنكتب آخر خانة أو يُلصق الرمز، ومرة وحدة لكل رمز
+        if (submit && v.length === 6 && v !== lastTried && onComplete) { lastTried = v; onComplete(v); }
+    };
+    const fill = (digits, from = 0) => {
+        digits.forEach((d, j) => { if (ins[from + j]) ins[from + j].value = d; });
+        (ins[Math.min(from + digits.length, 5)]).focus();
+        refresh(true);
+    };
+    ins.forEach((inp, k) => {
+        inp.addEventListener('input', () => {
+            const d = inp.value.replace(/\D/g, '');
+            if (d.length > 1) { inp.value = ''; fill(d.slice(0, 6 - k).split(''), k); return; }
+            inp.value = d;
+            if (d && ins[k + 1]) ins[k + 1].focus();
+            refresh(k === 5 && !!d);
+        });
+        inp.addEventListener('keydown', e => {
+            if (e.key === 'Backspace' && !inp.value && ins[k - 1]) { ins[k - 1].value = ''; ins[k - 1].focus(); refresh(); e.preventDefault(); }
+            if (e.key === 'ArrowLeft' && ins[k - 1]) ins[k - 1].focus();
+            if (e.key === 'ArrowRight' && ins[k + 1]) ins[k + 1].focus();
+        });
+        inp.addEventListener('paste', e => {
+            e.preventDefault();
+            const d = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6).split('');
+            if (d.length) { ins.forEach(i => i.value = ''); fill(d, 0); }
+        });
+        inp.addEventListener('focus', () => inp.select());
+    });
+    root.querySelector('[data-resend]')?.addEventListener('click', () => onResend && onResend());
+
+    return {
+        value,
+        focus: () => ins[0].focus(),
+        clear() { lastTried = ''; ins.forEach(i => { i.value = ''; i.classList.remove('fill'); }); box.className = 'otp-boxes'; if (msg) { msg.textContent = ''; msg.className = 'otp-msg'; } },
+        busy(on) { box.classList.toggle('busy', on); },
+        error(text) { box.classList.remove('err'); void box.offsetWidth; box.classList.add('err'); if (msg) { msg.textContent = text; msg.className = 'otp-msg err'; } },
+        success(text) { box.classList.add('ok'); if (msg) { msg.textContent = text; msg.className = 'otp-msg ok'; } },
+        onResend(fn) { onResend = fn; },
+        startTimer(sec = 60) {
+            clearInterval(timer);
+            let left = sec;
+            if (wait) wait.hidden = false;
+            if (ready) ready.hidden = true;
+            const tick = () => {
+                if (timerEl) timerEl.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+                if (left-- <= 0) { clearInterval(timer); if (wait) wait.hidden = true; if (ready) ready.hidden = false; }
+            };
+            tick(); timer = setInterval(tick, 1000);
         }
     };
 }
+
+function passRulesOk(pw) {
+    return { len: pw.length >= 8, upper: /[A-Z]/.test(pw), lower: /[a-z]/.test(pw), num: /[0-9]/.test(pw) };
+}
+
+// --- 1b. إنشاء الحساب (مع رمز التحقق) ---
+const signupBtn = document.getElementById('signupBtn');
+if (signupBtn) {
+    const form = document.getElementById('signupForm');
+    const otpStep = document.getElementById('signupOtp');
+    const title = document.getElementById('signupTitle');
+    const sub = document.getElementById('signupSub');
+    const steps = document.getElementById('signupSteps');
+    const switchEl = document.getElementById('signupSwitch');
+    const confirmBtn = document.getElementById('otpConfirmBtn');
+    const loadingScreen = document.getElementById('loadingScreen');
+    let pending = null;
+
+    const otp = otpStep ? setupOtp(otpStep, () => { confirmBtn.disabled = false; confirmBtn.click(); }) : null;
+
+    const showForm = () => {
+        form.hidden = false; otpStep.hidden = true; steps.hidden = true; switchEl.hidden = false;
+        title.textContent = 'إنشاء حساب';
+        sub.textContent = 'انضم إلى سفرة واستكشف العالم';
+    };
+    const showOtp = (email, resendAfter) => {
+        form.hidden = true; otpStep.hidden = false; steps.hidden = false; switchEl.hidden = true;
+        steps.querySelectorAll('i').forEach(i => i.classList.add('on'));
+        title.textContent = 'تحقق من بريدك';
+        sub.innerHTML = 'أرسلنا رمز من 6 أرقام إلى<br><b></b>';
+        sub.querySelector('b').textContent = email;
+        otp.clear(); confirmBtn.disabled = true;
+        otp.startTimer(resendAfter || 60);
+        setTimeout(() => otp.focus(), 50);
+    };
+
+    const createAccount = async () => {
+        setPassName(pending.username);
+        if (loadingScreen) loadingScreen.style.display = "flex";
+        try {
+            const r = await sfPost('/signup', pending);
+            if (r.ok) {
+                localStorage.setItem("safraUser", JSON.stringify({ name: pending.username, email: pending.email, avatar: "" }));
+                localStorage.removeItem("safraSessionOnly");
+                showToast("تم إنشاء الحساب بنجاح ✨", "success");
+                setTimeout(() => window.location.href = "/", 1500);
+            } else {
+                if (loadingScreen) loadingScreen.style.display = "none";
+                showToast("⚠️ " + (r.data.detail || "حدث خطأ في البيانات"), "error");
+            }
+        } catch (err) {
+            if (loadingScreen) loadingScreen.style.display = "none";
+            showToast("فشل الاتصال بالسيرفر، تأكد من اتصالك!", "error");
+        }
+    };
+
+    const sendCode = async () => {
+        const r = await sfPost('/api/send-otp', { email: pending.email, purpose: 'signup' });
+        if (!r.ok) throw new Error(r.data.detail || 'ما قدرنا نرسل الرمز');
+        return r.data;
+    };
+
+    signupBtn.onclick = async function (e) {
+        e.preventDefault();
+        const username = document.getElementById('username').value.trim();
+        const email = document.getElementById('email').value.trim();
+        const phone = document.getElementById('phone').value.trim();
+        const password = document.getElementById('password').value;
+        const confirm = document.getElementById('confirmPassword')?.value;
+
+        if (username.length < 4) return showToast("اسم المستخدم لازم يكون 4 خانات على الأقل", "error");
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return showToast("اكتب بريد إلكتروني صحيح", "error");
+        const rules = passRulesOk(password);
+        if (!Object.values(rules).every(Boolean)) return showToast("كلمة المرور لازم 8 خانات وفيها حرف كبير وصغير ورقم", "error");
+        if (confirm !== undefined && confirm !== password) return showToast("كلمتا المرور غير متطابقتين", "error");
+
+        pending = { username, email, phone, password };
+        signupBtn.disabled = true;
+        const old = signupBtn.textContent;
+        signupBtn.textContent = 'جاري الإرسال…';
+        try {
+            const d = await sendCode();
+            if (d.verification === false) return createAccount();   // التحقق غير مفعّل بعد في السيرفر
+            showOtp(email, d.resend_after);
+            showToast("أرسلنا رمز التحقق لبريدك ✉️", "success");
+        } catch (err) {
+            showToast("⚠️ " + (err.message || "فشل الاتصال بالسيرفر"), "error");
+        } finally {
+            signupBtn.disabled = false; signupBtn.textContent = old;
+        }
+    };
+
+    if (otp) {
+        confirmBtn.onclick = async () => {
+            const code = otp.value();
+            if (code.length !== 6) return;
+            confirmBtn.disabled = true; otp.busy(true);
+            try {
+                const r = await sfPost('/api/verify-otp', { email: pending.email, code, purpose: 'signup' });
+                otp.busy(false);
+                if (!r.ok) { otp.error(r.data.detail || 'الرمز غير صحيح'); return; }
+                otp.success('تم تأكيد بريدك الإلكتروني');
+                title.textContent = 'تم التحقق ✨';
+                await createAccount();
+            } catch (err) {
+                otp.busy(false); confirmBtn.disabled = false;
+                showToast("فشل الاتصال بالسيرفر، تأكد من اتصالك!", "error");
+            }
+        };
+        otp.onResend(async () => {
+            try { const d = await sendCode(); otp.clear(); otp.startTimer(d.resend_after || 60); showToast("أرسلنا رمز جديد ✉️", "success"); otp.focus(); }
+            catch (err) { showToast("⚠️ " + err.message, "error"); }
+        });
+        document.getElementById('otpBackBtn').onclick = showForm;
+    }
+}
+
+// --- 1c. نسيت كلمة المرور (داخل صفحة الدخول) ---
+(function forgotFlow() {
+    const link = document.getElementById('forgotLink');
+    if (!link) return;
+    const $ = id => document.getElementById(id);
+    const loginForm = $('loginForm'), title = $('loginTitle'), sub = $('loginSub'), steps = $('forgotSteps');
+    const sEmail = $('forgotEmailStep'), sOtp = $('forgotOtpStep'), sPass = $('forgotPassStep'), sDone = $('forgotDoneStep');
+    const back = $('forgotBackBtn'), switchEl = $('loginSwitch');
+    const verifyBtn = $('forgotVerifyBtn');
+    let email = '';
+
+    const otp = setupOtp(sOtp, () => { verifyBtn.disabled = false; verifyBtn.click(); });
+
+    const show = (step) => {
+        const login = step === 'login';
+        loginForm.hidden = !login; switchEl.hidden = !login; steps.hidden = login || step === 'done';
+        sEmail.hidden = step !== 'email'; sOtp.hidden = step !== 'otp'; sPass.hidden = step !== 'pass'; sDone.hidden = step !== 'done';
+        back.hidden = login || step === 'done';
+        const n = { email: 1, otp: 2, pass: 3 }[step] || 0;
+        steps.querySelectorAll('i').forEach((i, k) => i.classList.toggle('on', k < n));
+        if (login) { title.textContent = 'تسجيل الدخول'; sub.textContent = 'أهلاً بك مجدداً في سفرة'; }
+        if (step === 'email') { title.textContent = 'نسيت كلمة المرور؟'; sub.textContent = 'اكتب بريدك المسجّل وبنرسل لك رمز تحقق'; setTimeout(() => $('forgotEmail').focus(), 50); }
+        if (step === 'otp') { title.textContent = 'اكتب الرمز'; sub.innerHTML = 'إذا كان البريد مسجّل عندنا، بيوصلك رمز من 6 أرقام على<br><b></b>'; sub.querySelector('b').textContent = email; }
+        if (step === 'pass') { title.textContent = 'كلمة مرور جديدة'; sub.textContent = 'اختر كلمة مرور قوية ما استخدمتها قبل'; setTimeout(() => $('newPassword').focus(), 50); }
+        if (step === 'done') { title.textContent = 'تم تغيير كلمة المرور'; sub.textContent = 'تقدر الحين تسجل دخولك بكلمة المرور الجديدة'; }
+    };
+
+    const sendCode = async () => {
+        const r = await sfPost('/api/send-otp', { email, purpose: 'reset' });
+        if (!r.ok) throw new Error(r.data.detail || 'ما قدرنا نرسل الرمز');
+        if (r.data.verification === false) throw new Error('خدمة استعادة كلمة المرور غير مفعلة حالياً');
+        return r.data;
+    };
+
+    link.addEventListener('click', e => {
+        e.preventDefault();
+        $('forgotEmail').value = $('loginEmail').value.trim();
+        show('email');
+    });
+    back.onclick = () => { history.replaceState(null, '', location.pathname); show('login'); };
+
+    $('forgotSendBtn').onclick = async () => {
+        email = $('forgotEmail').value.trim();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return showToast("اكتب بريد إلكتروني صحيح", "error");
+        const btn = $('forgotSendBtn'); const old = btn.textContent;
+        btn.disabled = true; btn.textContent = 'جاري الإرسال…';
+        try {
+            const d = await sendCode();
+            otp.clear(); verifyBtn.disabled = true; otp.startTimer(d.resend_after || 60);
+            show('otp'); setTimeout(() => otp.focus(), 50);
+        } catch (err) { showToast("⚠️ " + err.message, "error"); }
+        finally { btn.disabled = false; btn.textContent = old; }
+    };
+    sEmail.addEventListener('submit', e => { e.preventDefault(); $('forgotSendBtn').click(); });
+
+    verifyBtn.onclick = async () => {
+        const code = otp.value();
+        if (code.length !== 6) return;
+        verifyBtn.disabled = true; otp.busy(true);
+        try {
+            const r = await sfPost('/api/verify-otp', { email, code, purpose: 'reset' });
+            otp.busy(false);
+            if (!r.ok) { otp.error(r.data.detail || 'الرمز غير صحيح'); return; }
+            otp.success('تم التحقق ✓');
+            setTimeout(() => show('pass'), 500);
+        } catch (err) { otp.busy(false); verifyBtn.disabled = false; showToast("فشل الاتصال بالسيرفر", "error"); }
+    };
+    otp.onResend(async () => {
+        try { const d = await sendCode(); otp.clear(); otp.startTimer(d.resend_after || 60); showToast("أرسلنا رمز جديد ✉️", "success"); otp.focus(); }
+        catch (err) { showToast("⚠️ " + err.message, "error"); }
+    });
+
+    const np = $('newPassword');
+    np.addEventListener('input', () => {
+        const r = passRulesOk(np.value);
+        document.querySelectorAll('#passRules li').forEach(li => li.classList.toggle('ok', r[li.dataset.rule]));
+    });
+    $('forgotSaveBtn').onclick = async () => {
+        const pw = np.value, pw2 = $('newPasswordConfirm').value;
+        if (!Object.values(passRulesOk(pw)).every(Boolean)) return showToast("كلمة المرور ما تطابق الشروط", "error");
+        if (pw !== pw2) return showToast("كلمتا المرور غير متطابقتين", "error");
+        const btn = $('forgotSaveBtn'); btn.disabled = true;
+        try {
+            const r = await sfPost('/reset-password', { email, new_password: pw });
+            if (!r.ok) { showToast("⚠️ " + (r.data.detail || 'صار خطأ'), "error"); if (/تحقق|صلاحية/.test(r.data.detail || '')) show('email'); return; }
+            show('done');
+        } catch (err) { showToast("فشل الاتصال بالسيرفر", "error"); }
+        finally { btn.disabled = false; }
+    };
+    sPass.addEventListener('submit', e => { e.preventDefault(); $('forgotSaveBtn').click(); });
+    $('forgotDoneBtn').onclick = () => {
+        $('loginEmail').value = email; $('loginPassword').value = '';
+        history.replaceState(null, '', location.pathname);
+        show('login'); $('loginPassword').focus();
+    };
+
+    if (location.hash === '#forgot') link.click();
+})();
 
 // --- 2. وظيفة تسجيل الدخول ---
 const loginBtn = document.getElementById('loginBtn');
