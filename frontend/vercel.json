@@ -1,6 +1,30 @@
 {
+  "redirects": [
+    { "source": "/index", "destination": "/", "permanent": true },
+    { "source": "/index/index", "destination": "/", "permanent": true },
+    { "source": "/index/index.html", "destination": "/", "permanent": true },
+    { "source": "/countries/countries.html", "destination": "/countries", "permanent": true },
+    { "source": "/recipes/recipes.html", "destination": "/recipes", "permanent": true },
+    { "source": "/events/events.html", "destination": "/events", "permanent": true },
+    { "source": "/plan/plan.html", "destination": "/plan", "permanent": true },
+    { "source": "/profile/profile.html", "destination": "/profile", "permanent": true },
+    { "source": "/about/about.html", "destination": "/about", "permanent": true },
+    { "source": "/auth/login.html", "destination": "/login", "permanent": true },
+    { "source": "/auth/signup.html", "destination": "/signup", "permanent": true },
+    { "source": "/admin/admin.html", "destination": "/admin", "permanent": true },
+    { "source": "/countries/country/:continent/:id.html", "destination": "/countries/:continent/:id", "permanent": true }
+  ],
   "rewrites": [
     { "source": "/", "destination": "/index/index.html" },
-    { "source": "/(.*)", "destination": "/$1" }
+    { "source": "/countries", "destination": "/countries/countries.html" },
+    { "source": "/recipes", "destination": "/recipes/recipes.html" },
+    { "source": "/events", "destination": "/events/events.html" },
+    { "source": "/plan", "destination": "/plan/plan.html" },
+    { "source": "/profile", "destination": "/profile/profile.html" },
+    { "source": "/about", "destination": "/about/about.html" },
+    { "source": "/login", "destination": "/auth/login.html" },
+    { "source": "/signup", "destination": "/auth/signup.html" },
+    { "source": "/admin", "destination": "/admin/admin.html" },
+    { "source": "/countries/:continent/:id", "destination": "/countries/country/:continent/:id.html" }
   ]
 }
