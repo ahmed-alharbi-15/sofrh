@@ -10,6 +10,14 @@ from passlib.context import CryptContext
 import cloudinary
 import cloudinary.uploader
 import secrets
+import time
+import hmac
+import hashlib
+import threading
+from collections import defaultdict, deque
+from psycopg2 import pool as pg_pool, errors as pg_errors
+from fastapi import Request
+from fastapi.responses import JSONResponse
 from email_service import get_rendered_template, send_verification_email, email_enabled
 from ai_chef import ask_chef_agent
 from pydantic import BaseModel
@@ -24,6 +32,64 @@ cloudinary.config(
     api_secret=os.environ.get('CLOUDINARY_API_SECRET')
 )
 
+# --- حد الطلبات لكل IP (يحمي من السبام والبوتات) ---
+# (المسار، الحد، المدة بالثواني) — أول تطابق يُطبّق
+RATE_RULES = [
+    ("/login",            10,  60),
+    ("/signup",            5,  60),
+    ("/api/send-otp",      5,  60),
+    ("/api/verify-otp",   15,  60),
+    ("/reset-password",    5,  60),
+    ("/change-password",   5,  60),
+    ("/delete-account",    3,  60),
+    ("/upload-avatar",     5,  60),
+    ("/api/chat",         10,  60),
+    ("/admin",            60,  60),
+    ("",                 180,  60),   # أي طلب ثاني
+]
+_rate_hits = defaultdict(deque)
+_rate_lock = threading.Lock()
+_rate_last_cleanup = [time.monotonic()]
+
+def _client_ip(request: Request) -> str:
+    # Render يمر عبر Cloudflare: هذي الرؤوس فيها IP الزائر الحقيقي وما يقدر يزوّرها
+    real = request.headers.get("true-client-ip") or request.headers.get("cf-connecting-ip")
+    if real:
+        return real.strip()
+    fwd = request.headers.get("x-forwarded-for")
+    if fwd:
+        return fwd.split(",")[0].strip()
+    return request.client.host if request.client else "?"
+
+@app.middleware("http")
+async def rate_limit(request: Request, call_next):
+    if request.method == "OPTIONS" or request.url.path == "/health":
+        return await call_next(request)
+    path = request.url.path
+    for prefix, limit, window in RATE_RULES:
+        if path.startswith(prefix):
+            break
+    key = (_client_ip(request), prefix)
+    now = time.monotonic()
+    with _rate_lock:
+        q = _rate_hits[key]
+        while q and q[0] <= now - window:
+            q.popleft()
+        if len(q) >= limit:
+            retry = int(q[0] + window - now) + 1
+            return JSONResponse(
+                status_code=429,
+                content={"detail": f"طلبات كثيرة، حاول بعد {retry} ثانية"},
+                headers={"Retry-After": str(retry), "Access-Control-Allow-Origin": "*"},
+            )
+        q.append(now)
+        # تنظيف دوري عشان الذاكرة ما تكبر
+        if now - _rate_last_cleanup[0] > 300:
+            _rate_last_cleanup[0] = now
+            for k in [k for k, v in _rate_hits.items() if not v or v[-1] < now - 600]:
+                del _rate_hits[k]
+    return await call_next(request)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -34,13 +100,91 @@ app.add_middleware(
 
 
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# 10 جولات: آمنة (الحد الأدنى الموصى به) وأسرع 4 مرات من 12 على سيرفر Render المجاني
+# كلمات المرور القديمة (12) تشتغل عادي
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=10)
 
-def get_db_connection():
+def _db_url():
     db_url = os.environ.get('DATABASE_URL')
     if not db_url:
         db_url = "postgresql://prostorge:e2g1E1i4ySRy768iEyks7eD25RAhp6Qv@dpg-d7gj4lpkh4rs739a6ff0-a.oregon-postgres.render.com/sofrah_web"
-    return psycopg2.connect(db_url)
+    return db_url
+
+# مجموعة اتصالات جاهزة بدل ما نفتح اتصال جديد لكل طلب (أسرع + ما نتعدى حد قاعدة البيانات)
+DB_POOL_MAX = int(os.environ.get("DB_POOL_MAX", "15"))
+_db_pool = None
+_db_pool_lock = threading.Lock()
+_db_slots = threading.BoundedSemaphore(DB_POOL_MAX)
+
+class _PooledConn:
+    """يتصرف مثل اتصال psycopg2 عادي، بس close() يرجّعه للمجموعة"""
+    def __init__(self, conn):
+        self._conn = conn
+        self._done = False
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+    def close(self):
+        if self._done:
+            return
+        self._done = True
+        broken = bool(self._conn.closed)
+        try:
+            if not broken:
+                self._conn.rollback()   # أي شي ما انحفظ يتلغى
+        except Exception:
+            broken = True
+        try:
+            _db_pool.putconn(self._conn, close=broken)
+        finally:
+            _db_slots.release()
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            pass
+
+def get_db_connection():
+    global _db_pool
+    if _db_pool is None:
+        with _db_pool_lock:
+            if _db_pool is None:
+                _db_pool = pg_pool.ThreadedConnectionPool(1, DB_POOL_MAX, _db_url(),
+                                                          keepalives=1, keepalives_idle=30)
+    if not _db_slots.acquire(timeout=20):
+        raise HTTPException(status_code=503, detail="السيرفر مشغول، حاول بعد شوي")
+    try:
+        conn = _db_pool.getconn()
+        if conn.closed:
+            _db_pool.putconn(conn, close=True)
+            conn = _db_pool.getconn()
+        # تأكد إن الاتصال حي (لو قاعدة البيانات قطعته)
+        try:
+            with conn.cursor() as c:
+                c.execute("SELECT 1")
+            conn.rollback()
+        except Exception:
+            _db_pool.putconn(conn, close=True)
+            conn = _db_pool.getconn()
+        return _PooledConn(conn)
+    except Exception:
+        _db_slots.release()
+        raise
+
+@app.get("/health")
+def health():
+    """للمراقبة: يرجع 200 إذا السيرفر وقاعدة البيانات شغالين"""
+    t = time.perf_counter()
+    try:
+        conn = get_db_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT 1")
+            cur.close()
+        finally:
+            conn.close()
+        return {"status": "ok", "db_ms": round((time.perf_counter() - t) * 1000)}
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "down", "detail": "قاعدة البيانات لا ترد"})
 
 # --- النماذج (Models) ---
 class UserCreate(BaseModel):
@@ -215,8 +359,14 @@ def signup(user: UserCreate):
         return {"status": "success", "message": "تم إنشاء الحساب بنجاح!"}
     except HTTPException as he:
         raise he
+    except pg_errors.UniqueViolation as e:
+        # طلبين بنفس اللحظة بنفس الإيميل أو الاسم
+        if "username" in str(e):
+            raise HTTPException(status_code=400, detail="اسم المستخدم هذا مأخوذ، اختر اسماً آخر")
+        raise HTTPException(status_code=400, detail="هذا البريد الإلكتروني مسجل لدينا بالفعل")
     except Exception as e:
-        raise HTTPException(status_code=500, detail="حدث خطأ في السيرفر: " + str(e))
+        print("signup error:", repr(e))
+        raise HTTPException(status_code=500, detail="حدث خطأ في السيرفر، حاول مرة ثانية")
     finally:
         cur.close()
         conn.close()
@@ -519,6 +669,16 @@ class ResetPassword(BaseModel):
     code: Optional[str] = None
     new_password: str
 
+_OTP_KEY = (os.environ.get("OTP_SECRET") or os.environ.get("RESEND_API_KEY") or secrets.token_hex(32)).encode()
+
+def _hash_code(email: str, code: str) -> str:
+    return "h1$" + hmac.new(_OTP_KEY, f"{email}:{code}".encode(), hashlib.sha256).hexdigest()
+
+def _code_ok(email: str, code: str, stored: str) -> bool:
+    if stored.startswith("h1$"):
+        return hmac.compare_digest(stored, _hash_code(email, code))
+    return pwd_context.verify(code, stored)   # رموز قديمة قبل التحديث
+
 def _norm_email(e: str) -> str:
     return (e or "").strip().lower()
 
@@ -547,6 +707,13 @@ def create_otp_table():
     try:
         _ensure_otp_table(cur)
         conn.commit()
+        try:
+            # يمنع حسابين بنفس الاسم لو سجّلوا بنفس اللحظة
+            cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_username_unique ON users (username)")
+            conn.commit()
+        except Exception as e:
+            conn.rollback()
+            print("username unique index skipped:", repr(e))
     finally:
         cur.close()
         conn.close()
@@ -603,7 +770,7 @@ def send_otp(data: SendOtp):
             ON CONFLICT (email, purpose) DO UPDATE SET
                 code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at,
                 attempts = 0, verified = FALSE, sent_at = NOW()
-        """, (email, data.purpose, pwd_context.hash(code), OTP_TTL_MIN))
+        """, (email, data.purpose, _hash_code(email, code), OTP_TTL_MIN))
 
         result = send_verification_email(email, code, data.purpose)
         if not result.get("success"):
@@ -634,7 +801,7 @@ def verify_otp(data: VerifyOtp):
             raise HTTPException(status_code=400, detail="انتهت صلاحية الرمز، اطلب رمز جديد")
         if attempts >= OTP_MAX_ATTEMPTS:
             raise HTTPException(status_code=429, detail="خلصت المحاولات، اطلب رمز جديد")
-        if not re.fullmatch(r"\d{6}", code) or not pwd_context.verify(code, code_hash):
+        if not re.fullmatch(r"\d{6}", code) or not _code_ok(email, code, code_hash):
             cur.execute("UPDATE email_codes SET attempts = attempts + 1 WHERE email=%s AND purpose=%s",
                         (email, data.purpose))
             conn.commit()
