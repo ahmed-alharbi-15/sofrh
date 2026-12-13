@@ -128,7 +128,7 @@ class AppText {
 }
 
 const String kLogoUrl =
-    'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_auto,q_auto/logo-img.PNG';
+    'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_600/logo-img.PNG';
 
 const String kSiteImg = 'https://sofrh.vercel.app/img/';
 

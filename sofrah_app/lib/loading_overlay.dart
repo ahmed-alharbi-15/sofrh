@@ -21,9 +21,9 @@ class LoadingOverlay extends StatefulWidget {
 class _LoadingOverlayState extends State<LoadingOverlay>
     with TickerProviderStateMixin {
   static const String _logoCinematic =
-      'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_auto,q_auto/logo-img.PNG';
+      'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_600/logo-img.PNG';
   static const String _logoSimple =
-      'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_auto,q_auto/logo7.png';
+      'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/logo7.png';
 
   late final AnimationController _orbit; // 3.5s
   late final AnimationController _ring; // 1.2s

@@ -10,7 +10,7 @@ function cloudinaryVariant(url, w) {
   if (!url || !url.includes('res.cloudinary.com')) return url;
   return url.replace(
     /(res\.cloudinary\.com\/[^/]+\/image\/upload\/)([^?#]+)/,
-    (_, pre, rest) => pre + `f_auto,q_auto:good,w_${w},c_limit/` + rest.split('/').pop()
+    (_, pre, rest) => pre + `f_webp,q_auto:good,w_${w},c_limit/` + rest.split('/').pop()
   );
 }
 

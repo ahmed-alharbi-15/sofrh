@@ -8,7 +8,7 @@ import 'main_navigation.dart' show AppConfig;
 const String _heroImage =
     'https://sofrh.vercel.app/img/Anse%20Royale%20Seychelles.jpg';
 const String _cdn =
-    'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_auto,q_auto,w_900,c_limit';
+    'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_900,c_limit';
 
 class HomeScreen extends StatefulWidget {
   final ValueChanged<int>? onNavigate;
@@ -162,7 +162,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   title: 'اعرف وش يصير',
                   subtitle: 'ومتى، وكم يكلّف',
                   body: 'مواسم ومهرجانات وسفاري وشواطئ. لكل فعالية موقعها ومدتها وطقسها وأقرب مطار، وتكلفة تقديرية بالريال.',
-                  image: 'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_auto,q_auto,w_1200,c_limit/v1795266992/Al-Soudah_Season.jpg',
+                  image: 'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_1200,c_limit/v1795266992/Al-Soudah_Season.jpg',
                   link: 'كل الفعاليات',
                   onTap: () => _go(2),
                 ),
