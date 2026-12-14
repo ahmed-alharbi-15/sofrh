@@ -37,6 +37,43 @@ filterBtns.forEach((btn) => {
 });
 
 // --- City Modal ---
+// --- 📍 موقع فعاليات المدن على خرائط قوقل ---
+// تجربة: الدول اللي في هذي القائمة بس (المفتاح = اسم ملف الدولة، القيمة = اسمها بالإنجليزي)
+const MAP_LINK_COUNTRIES = { saudi: 'Saudi Arabia' };
+
+function currentCountryId() {
+    const m = location.pathname.match(/\/countries\/(?:country\/)?[^/]+\/([^/.]+)/);
+    return m ? m[1] : '';
+}
+
+const stripEmoji = t => (t || '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim();
+
+// يبني رابط بحث: اسم الفعالية (الإنجليزي إذا موجود) + المدينة + الدولة
+function mapsSearchUrl(item, cityName, countryEn) {
+    const clean = stripEmoji;
+    const parts = clean(item).split(/\s+[–-]\s+/);
+    const last = parts[parts.length - 1];
+    const place = parts.length > 1 && /[A-Za-z]/.test(last) ? last : parts[0];
+    const cityParts = clean(cityName).split(/\s+[–-]\s+/);
+    const city = cityParts[1] || cityParts[0] || '';
+    const query = [place, city, countryEn].filter(Boolean).join(', ');
+    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
+}
+
+function ensureMapTagStyle() {
+    if (document.getElementById('sf-map-tag-style')) return;
+    const st = document.createElement('style');
+    st.id = 'sf-map-tag-style';
+    st.textContent =
+        '.ingredients-tags a.map-tag{font-size:13px;background:var(--surface2);color:var(--ink);padding:6px 12px;' +
+        'border-radius:8px;line-height:1.5;text-decoration:none;display:inline-flex;align-items:center;gap:6px;' +
+        'border:1px solid transparent;transition:border-color .2s}' +
+        '.ingredients-tags a.map-tag:hover{border-color:#F28500}' +
+        '.ingredients-tags a.map-tag .pin{font-size:12px;background:none;padding:0}' +
+        '#cityModal p.map-hint{font-size:13px;line-height:1.5;color:var(--ink3);margin:4px 0 0}';
+    document.head.appendChild(st);
+}
+
 function openCityModal(cite) {
     const modal = document.getElementById("cityModal");
     if (!modal) return;
@@ -45,21 +82,54 @@ function openCityModal(cite) {
     document.getElementById("modalCityName").textContent = cite.dataset.name || "";
     document.getElementById("modalCityDesc").textContent = cite.dataset.desc || "";
 
-    const fillTags = (id, raw) => {
+    const countryEn = MAP_LINK_COUNTRIES[currentCountryId()];
+    const cityName = cite.dataset.name || "";
+
+    const fillTags = (id, raw, withMap) => {
         const box = document.getElementById(id);
         if (!box) return;
         box.innerHTML = "";
         (raw || "").split("|").map(x => x.trim()).filter(Boolean).forEach(item => {
+            if (withMap && countryEn) {
+                // المكان يصير رابط يفتح موقعه في خرائط قوقل
+                ensureMapTagStyle();
+                const a = document.createElement("a");
+                a.className = "map-tag";
+                a.href = mapsSearchUrl(item, cityName, countryEn);
+                a.target = "_blank";
+                a.rel = "noopener";
+                a.title = "افتح الموقع في خرائط قوقل";
+                const pin = document.createElement("span");
+                pin.className = "pin";
+                pin.textContent = "📍";
+                a.appendChild(pin);
+                a.appendChild(document.createTextNode(stripEmoji(item)));
+                box.appendChild(a);
+                return;
+            }
             const span = document.createElement("span");
             span.textContent = item;
             box.appendChild(span);
         });
     };
 
-    fillTags("modalCityHistoric", cite.dataset.historic);
-    fillTags("modalCityRestaurants", cite.dataset.restaurants);
-    fillTags("modalCityCafes", cite.dataset.cafes);
-    fillTags("modalCityEvents", cite.dataset.events);
+    fillTags("modalCityHistoric", cite.dataset.historic, true);
+    fillTags("modalCityRestaurants", cite.dataset.restaurants, true);
+    fillTags("modalCityCafes", cite.dataset.cafes, true);
+    fillTags("modalCityEvents", cite.dataset.events, true);
+
+    // سطر توضيحي واحد فوق القوائم (يطلع بس للدول اللي فيها مواقع)
+    const firstList = document.getElementById("modalCityHistoric");
+    let hint = document.getElementById("modalMapHint");
+    if (countryEn && !hint && firstList) {
+        hint = document.createElement("p");
+        hint.id = "modalMapHint";
+        hint.className = "map-hint";
+        hint.textContent = "اضغط على أي مكان أو فعالية ويفتح لك موقعه على الخريطة";
+        const heading = firstList.previousElementSibling;
+        firstList.parentNode.insertBefore(hint, heading && heading.tagName === "H4" ? heading : firstList);
+    }
+    if (hint) hint.style.display = countryEn ? "" : "none";
 
     modal.style.display = "block";
     document.body.style.overflow = "hidden";
