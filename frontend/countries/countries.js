@@ -48,12 +48,12 @@ function currentCountryId() {
 
 const stripEmoji = t => (t || '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim();
 
-// يبني رابط بحث: اسم الفعالية (الإنجليزي إذا موجود) + المدينة + الدولة
+// يبني رابط بحث: اسم المكان (عربي + إنجليزي) + المدينة + الدولة
 function mapsSearchUrl(item, cityName, countryEn) {
     const clean = stripEmoji;
-    const parts = clean(item).split(/\s+[–-]\s+/);
-    const last = parts[parts.length - 1];
-    const place = parts.length > 1 && /[A-Za-z]/.test(last) ? last : parts[0];
+    // الاسم بالعربي والإنجليزي مع بعض (إذا الاثنين موجودين) عشان قوقل يلقاه بأي واحد منهم
+    const parts = clean(item).split(/\s+[–-]\s+/).map(x => x.trim()).filter(Boolean);
+    const place = parts.join(' ');
     const cityParts = clean(cityName).split(/\s+[–-]\s+/);
     const city = cityParts[1] || cityParts[0] || '';
     const query = [place, city, countryEn].filter(Boolean).join(', ');
