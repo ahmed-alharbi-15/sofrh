@@ -1,3 +1,9 @@
+// التوكن يُرسل هنا صراحة لأن auth.js محمّل بـ defer في هذي الصفحة (يشتغل بعد هذا الملف)
+function sfAuthHeaders(extra) {
+    const token = localStorage.getItem('safraToken');
+    return Object.assign({}, extra || {}, token ? { Authorization: 'Bearer ' + token } : {});
+}
+
 // خريطة الدول
 const countryContinent = {
     saudi: 'asia', uae: 'asia', qatar: 'asia', kuwait: 'asia', bahrain: 'asia', oman: 'asia',
@@ -68,8 +74,9 @@ if (avatarInput) {
         const formData = new FormData();
         formData.append("file", file);
         try {
-            const response = await fetch(`https://sofrh-1.onrender.com/upload-avatar?username=${user.name}`, {
+            const response = await fetch(`https://sofrh-1.onrender.com/upload-avatar`, {
                 method: "POST",
+                headers: sfAuthHeaders(),
                 body: formData
             });
             const data = await response.json();
@@ -177,7 +184,7 @@ async function renderFavorites() {
 
     let saved = {};
     try {
-        const response = await fetch(`https://sofrh-1.onrender.com/favorites/${user.email}`);
+        const response = await fetch(`https://sofrh-1.onrender.com/favorites`, { headers: sfAuthHeaders() });
         const data = await response.json();
         saved = data.favorites || {};
     } catch (err) {
@@ -287,7 +294,7 @@ async function removeItem(type, id) {
     try {
         await fetch('https://sofrh-1.onrender.com/favorites/remove', {
             method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
+            headers: sfAuthHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ email: user.email, type, id })
         });
     } catch (err) {
@@ -307,7 +314,7 @@ if (settingsForm) {
         try {
             const response = await fetch("https://sofrh-1.onrender.com/update-profile", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: sfAuthHeaders({ "Content-Type": "application/json" }),
                 body: JSON.stringify({ name, email, phone })
             });
             const data = await response.json();
@@ -335,11 +342,12 @@ if (changePasswordBtn) {
         try {
             const response = await fetch("https://sofrh-1.onrender.com/change-password", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: sfAuthHeaders({ "Content-Type": "application/json" }),
                 body: JSON.stringify({ currentPassword, newPassword, email: user.email })
             });
             const data = await response.json();
             if (response.ok) {
+                if (data.token) localStorage.setItem('safraToken', data.token); // كلمة المرور تغيّرت → التوكن القديم بطل
                 showToast("تم تغيير كلمة المرور ✨", "success");
                 document.getElementById("currentPassword").value = "";
                 document.getElementById("newPassword").value = "";
@@ -360,7 +368,7 @@ if (deleteAccountBtn) {
         try {
             const response = await fetch("https://sofrh-1.onrender.com/delete-account", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: sfAuthHeaders({ "Content-Type": "application/json" }),
                 body: JSON.stringify({ email: user.email })
             });
             const data = await response.json().catch(() => ({}));
@@ -369,9 +377,7 @@ if (deleteAccountBtn) {
                 deleteAccountBtn.disabled = false;
                 return;
             }
-            localStorage.removeItem("safraUser");
-            localStorage.removeItem("safraAvatar");
-            localStorage.removeItem("safraSessionOnly");
+            sfClearSession();
             localStorage.removeItem("safraRememberEmail");
             showToast("تم حذف حسابك", "success");
             setTimeout(() => { window.location.href = "/index/index.html"; }, 1200);

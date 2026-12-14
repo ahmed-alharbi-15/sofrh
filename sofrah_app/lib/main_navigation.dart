@@ -449,7 +449,7 @@ class _MainNavigationState extends State<MainNavigation>
       final res = await http
           .post(
             Uri.parse('https://sofrh-1.onrender.com/delete-account'),
-            headers: {'Content-Type': 'application/json'},
+            headers: await UserSession.authHeaders(json: true),
             body: jsonEncode({'email': account.email}),
           )
           .timeout(const Duration(seconds: 20));

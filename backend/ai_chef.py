@@ -6,11 +6,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+if not DATABASE_URL:
+    raise RuntimeError("❌ المتغير DATABASE_URL غير موجود. أضفه في Environment على Render ثم أعد تشغيل السيرفر.")
+
 def get_db_connection():
-    db_url = os.environ.get('DATABASE_URL')
-    if not db_url:
-        db_url = "postgresql://prostorge:e2g1E1i4ySRy768iEyks7eD25RAhp6Qv@dpg-d7gj4lpkh4rs739a6ff0-a.oregon-postgres.render.com/sofrah_web"
-    return psycopg2.connect(db_url)
+    return psycopg2.connect(DATABASE_URL)
 
 def get_user_profile(user_email: str):
     """التحقق من وجود المستخدم في قاعدة البيانات وجلب اسمه"""

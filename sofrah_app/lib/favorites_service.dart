@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'image_url.dart';
+import 'user_session.dart';
 
 class FavoriteItem {
   final String id;
@@ -33,8 +34,9 @@ class FavoritesService {
   static Future<Map<String, List<FavoriteItem>>?> fetch(String email) async {
     try {
       final response = await http
-          .get(Uri.parse('$_base/favorites/${Uri.encodeComponent(email)}'))
+          .get(Uri.parse('$_base/favorites'), headers: await UserSession.authHeaders())
           .timeout(const Duration(seconds: 45));
+      await UserSession.handleUnauthorized(response.statusCode);
       if (response.statusCode != 200) return null;
 
       final data = jsonDecode(utf8.decode(response.bodyBytes));
@@ -68,7 +70,7 @@ class FavoritesService {
       final response = await http
           .post(
             Uri.parse('$_base/favorites/add'),
-            headers: {'Content-Type': 'application/json'},
+            headers: await UserSession.authHeaders(json: true),
             body: jsonEncode({
               'email': email,
               'type': type,
@@ -80,6 +82,7 @@ class FavoritesService {
           .timeout(const Duration(seconds: 30));
       // [DEBUG TEMP] — مؤقت لتشخيص المشاكل
       debugPrint('[FavService] ADD ▶ status=\${response.statusCode} body=\${response.body}');
+      await UserSession.handleUnauthorized(response.statusCode);
       return response.statusCode >= 200 && response.statusCode < 300;
     } catch (e) {
       debugPrint('[FavService] ADD ✗ error=\$e');
@@ -96,12 +99,13 @@ class FavoritesService {
       final response = await http
           .delete(
             Uri.parse('$_base/favorites/remove'),
-            headers: {'Content-Type': 'application/json'},
+            headers: await UserSession.authHeaders(json: true),
             body: jsonEncode({'email': email, 'type': type, 'id': id}),
           )
           .timeout(const Duration(seconds: 30));
       // [DEBUG TEMP] — مؤقت لتشخيص المشاكل
       debugPrint('[FavService] REMOVE ▶ status=\${response.statusCode} body=\${response.body}');
+      await UserSession.handleUnauthorized(response.statusCode);
       return response.statusCode >= 200 && response.statusCode < 300;
     } catch (e) {
       debugPrint('[FavService] REMOVE ✗ error=\$e');

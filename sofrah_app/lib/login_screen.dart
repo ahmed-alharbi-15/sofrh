@@ -88,6 +88,12 @@ class _LoginScreenState extends State<LoginScreen> {
           name = email.split('@').first;
         }
 
+        String? token;
+        try {
+          final data = jsonDecode(utf8.decode(response.bodyBytes));
+          if (data is Map && data['token'] != null) token = data['token'].toString();
+        } catch (_) {}
+        await UserSession.saveToken(token);
         await UserSession.saveUser(name: name, email: email);
 
         if (_rememberMe) {

@@ -1,7 +1,7 @@
 import os
 import re
 from typing import Optional
-from fastapi import FastAPI, HTTPException, UploadFile, File, BackgroundTasks
+from fastapi import FastAPI, HTTPException, UploadFile, File, BackgroundTasks, Depends
 from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -21,6 +21,25 @@ from fastapi.responses import JSONResponse
 from email_service import get_rendered_template, send_verification_email, email_enabled
 from ai_chef import ask_chef_agent
 from pydantic import BaseModel
+from datetime import datetime, timezone, timedelta
+import jwt
+
+
+# --- متغيرات البيئة الإلزامية: السيرفر ما يشتغل بدونها ---
+def _require_env(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise RuntimeError(
+            f"❌ المتغير {name} غير موجود. أضفه في Environment على Render ثم أعد تشغيل السيرفر."
+        )
+    return value
+
+DATABASE_URL = _require_env("DATABASE_URL")
+JWT_SECRET = _require_env("JWT_SECRET")
+if len(JWT_SECRET) < 32:
+    raise RuntimeError("❌ JWT_SECRET قصير. لازم يكون 32 حرف على الأقل (الأفضل 64 حرف عشوائي).")
+JWT_ALGORITHM = "HS256"
+JWT_EXPIRE_HOURS = int(os.environ.get("JWT_EXPIRE_HOURS", "168"))  # الافتراضي 7 أيام
 
 
 app = FastAPI()
@@ -105,10 +124,7 @@ app.add_middleware(
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=10)
 
 def _db_url():
-    db_url = os.environ.get('DATABASE_URL')
-    if not db_url:
-        db_url = "postgresql://prostorge:e2g1E1i4ySRy768iEyks7eD25RAhp6Qv@dpg-d7gj4lpkh4rs739a6ff0-a.oregon-postgres.render.com/sofrah_web"
-    return db_url
+    return DATABASE_URL
 
 # مجموعة اتصالات جاهزة بدل ما نفتح اتصال جديد لكل طلب (أسرع + ما نتعدى حد قاعدة البيانات)
 DB_POOL_MAX = int(os.environ.get("DB_POOL_MAX", "15"))
@@ -186,6 +202,82 @@ def health():
     except Exception:
         return JSONResponse(status_code=503, content={"status": "down", "detail": "قاعدة البيانات لا ترد"})
 
+# --- التوكن (JWT) وهوية المستخدم ---
+class CurrentUser(BaseModel):
+    id: int
+    email: str
+    username: Optional[str] = None
+    is_admin: bool = False
+
+def _password_version(password_hash: str) -> str:
+    """بصمة قصيرة من هاش كلمة المرور: إذا تغيّرت كلمة المرور تبطل كل التوكنات القديمة"""
+    return hashlib.sha256((password_hash or "").encode()).hexdigest()[:16]
+
+def create_access_token(user_id: int, email: str, password_hash: str) -> str:
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(user_id),
+        "email": email,
+        "pv": _password_version(password_hash),
+        "iat": now,
+        "exp": now + timedelta(hours=JWT_EXPIRE_HOURS),
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+_AUTH_401 = {"WWW-Authenticate": "Bearer"}
+
+def _user_from_token(token: str) -> CurrentUser:
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM],
+                             options={"require": ["exp", "sub"]})
+        user_id = int(payload["sub"])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="انتهت الجلسة، سجّل دخولك من جديد", headers=_AUTH_401)
+    except (jwt.InvalidTokenError, ValueError, KeyError):
+        raise HTTPException(status_code=401, detail="توكن غير صالح، سجّل دخولك من جديد", headers=_AUTH_401)
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id, email, username, is_admin, password FROM users WHERE id = %s", (user_id,))
+        row = cur.fetchone()
+    finally:
+        cur.close()
+        conn.close()
+    if not row or payload.get("pv") != _password_version(row[4]):
+        raise HTTPException(status_code=401, detail="الجلسة غير صالحة، سجّل دخولك من جديد", headers=_AUTH_401)
+    return CurrentUser(id=row[0], email=row[1], username=row[2], is_admin=bool(row[3]))
+
+def _bearer_token(request: Request) -> Optional[str]:
+    auth = request.headers.get("authorization", "")
+    if auth[:7].lower() == "bearer " and auth[7:].strip():
+        return auth[7:].strip()
+    return None
+
+def current_user(request: Request) -> CurrentUser:
+    """هوية المستخدم من التوكن فقط — أي إيميل يجي في الطلب ما يُعتمد عليه"""
+    token = _bearer_token(request)
+    if not token:
+        raise HTTPException(status_code=401, detail="لازم تسجّل دخولك", headers=_AUTH_401)
+    return _user_from_token(token)
+
+def optional_user(request: Request) -> Optional[CurrentUser]:
+    """مثل current_user بس يرجع None إذا ما فيه توكن صالح (للمسارات المفتوحة للزوار)"""
+    token = _bearer_token(request)
+    if not token:
+        return None
+    try:
+        return _user_from_token(token)
+    except HTTPException:
+        return None
+
+def admin_user(user: CurrentUser = Depends(current_user)) -> CurrentUser:
+    """يتحقق إن صاحب التوكن أدمن فعلاً (من قاعدة البيانات)"""
+    if not user.is_admin:
+        raise HTTPException(status_code=403, detail="ليس لديك صلاحية")
+    return user
+
+
 # --- النماذج (Models) ---
 class UserCreate(BaseModel):
     username: str
@@ -200,28 +292,28 @@ class UserLogin(BaseModel):
 
 class UpdateProfile(BaseModel):
     name: str
-    email: str
+    email: Optional[str] = None   # يُتجاهل: الهوية من التوكن
     phone: Optional[str] = None
 
 class ChangePassword(BaseModel):
     currentPassword: str
     newPassword: str
-    email: str
+    email: Optional[str] = None   # يُتجاهل: الهوية من التوكن
 
 class FavoriteItem(BaseModel):
-    email: str
+    email: Optional[str] = None   # يُتجاهل: الهوية من التوكن
     type: str
     id: str
     name: str
     img: str
 
 class RemoveFavorite(BaseModel):
-    email: str
+    email: Optional[str] = None   # يُتجاهل: الهوية من التوكن
     type: str
     id: str
 
 class PingUser(BaseModel):
-    email: str
+    email: Optional[str] = None   # يُتجاهل: الهوية من التوكن
 
 
 # --- فحص قوة كلمة المرور ---
@@ -352,11 +444,19 @@ def signup(user: UserCreate):
 
         hashed_pwd = pwd_context.hash(user.password)
         cur.execute(
-            "INSERT INTO users (username, password, email, phone) VALUES (%s, %s, %s, %s)",
+            "INSERT INTO users (username, password, email, phone) VALUES (%s, %s, %s, %s) RETURNING id",
             (user.username, hashed_pwd, user.email, user.phone)
         )
+        new_id = cur.fetchone()[0]
         conn.commit()
-        return {"status": "success", "message": "تم إنشاء الحساب بنجاح!"}
+        return {
+            "status": "success",
+            "message": "تم إنشاء الحساب بنجاح!",
+            "token": create_access_token(new_id, user.email, hashed_pwd),
+            "token_type": "bearer",
+            "user_id": new_id,
+            "username": user.username,
+        }
     except HTTPException as he:
         raise he
     except pg_errors.UniqueViolation as e:
@@ -376,7 +476,7 @@ def login(user: UserLogin):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT id, username, password FROM users WHERE email = %s", (user.email,))
+        cur.execute("SELECT id, username, password, email FROM users WHERE email = %s", (user.email,))
         user_data = cur.fetchone()
 
         if not user_data or not pwd_context.verify(user.password, user_data[2]):
@@ -386,20 +486,24 @@ def login(user: UserLogin):
             "status": "success",
             "message": f"أهلاً بك يا {user_data[1]}",
             "user_id": user_data[0],
-            "username": user_data[1]
+            "username": user_data[1],
+            "email": user_data[3],
+            "token": create_access_token(user_data[0], user_data[3], user_data[2]),
+            "token_type": "bearer",
+            "expires_in": JWT_EXPIRE_HOURS * 3600,
         }
     finally:
         cur.close()
         conn.close()
 
 @app.post("/update-profile")
-def update_profile(data: UpdateProfile):
+def update_profile(data: UpdateProfile, user: CurrentUser = Depends(current_user)):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
         cur.execute(
-            "UPDATE users SET username = %s, phone = %s WHERE email = %s",
-            (data.name, data.phone, data.email)
+            "UPDATE users SET username = %s, phone = %s WHERE id = %s",
+            (data.name, data.phone, user.id)
         )
         conn.commit()
         return {"message": "تم حفظ التغييرات!"}
@@ -410,25 +514,27 @@ def update_profile(data: UpdateProfile):
         conn.close()
 
 @app.post("/change-password")
-def change_password(data: ChangePassword):
+def change_password(data: ChangePassword, user: CurrentUser = Depends(current_user)):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT password FROM users WHERE email = %s", (data.email,))
+        cur.execute("SELECT password FROM users WHERE id = %s", (user.id,))
         user_data = cur.fetchone()
 
         if not user_data:
             raise HTTPException(status_code=404, detail="المستخدم غير موجود")
 
         if not pwd_context.verify(data.currentPassword, user_data[0]):
-            raise HTTPException(status_code=401, detail="كلمة المرور الحالية غلط")
+            raise HTTPException(status_code=400, detail="كلمة المرور الحالية غلط")  # 400 مو 401: 401 معناها الجلسة انتهت
 
         check_password_strength(data.newPassword)
 
         hashed_new = pwd_context.hash(data.newPassword)
-        cur.execute("UPDATE users SET password = %s WHERE email = %s", (hashed_new, data.email))
+        cur.execute("UPDATE users SET password = %s WHERE id = %s", (hashed_new, user.id))
         conn.commit()
-        return {"message": "تم تغيير كلمة المرور!"}
+        # التوكنات القديمة بطلت (تغيّرت كلمة المرور) — نرجّع توكن جديد للجهاز الحالي
+        return {"message": "تم تغيير كلمة المرور!",
+                "token": create_access_token(user.id, user.email, hashed_new)}
     except HTTPException as he:
         raise he
     finally:
@@ -436,7 +542,8 @@ def change_password(data: ChangePassword):
         conn.close()
 
 @app.post("/upload-avatar")
-async def upload_avatar(username: str, file: UploadFile = File(...)):
+async def upload_avatar(file: UploadFile = File(...), user: CurrentUser = Depends(current_user),
+                        username: Optional[str] = None):  # username يُتجاهل: الهوية من التوكن
     conn = None
     cur = None
     try:
@@ -445,7 +552,7 @@ async def upload_avatar(username: str, file: UploadFile = File(...)):
 
         conn = get_db_connection()
         cur = conn.cursor()
-        cur.execute("UPDATE users SET avatar_url = %s WHERE username = %s", (image_url, username))
+        cur.execute("UPDATE users SET avatar_url = %s WHERE id = %s", (image_url, user.id))
         conn.commit()
         return {"status": "success", "url": image_url}
     except Exception as e:
@@ -456,13 +563,13 @@ async def upload_avatar(username: str, file: UploadFile = File(...)):
 
 # --- المفضلة ---
 @app.post("/favorites/add")
-def add_favorite(item: FavoriteItem):
+def add_favorite(item: FavoriteItem, user: CurrentUser = Depends(current_user)):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
         cur.execute(
             "INSERT INTO favorites (email, type, item_id, name, img) VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
-            (item.email, item.type, item.id, item.name, item.img)
+            (user.email, item.type, item.id, item.name, item.img)
         )
         conn.commit()
         return {"status": "ok"}
@@ -472,12 +579,13 @@ def add_favorite(item: FavoriteItem):
         cur.close()
         conn.close()
 
-@app.get("/favorites/{email}")
-def get_favorites(email: str):
+@app.get("/favorites")
+@app.get("/favorites/{email}")   # المسار القديم: الإيميل اللي فيه يُتجاهل
+def get_favorites(user: CurrentUser = Depends(current_user), email: Optional[str] = None):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT type, item_id, name, img FROM favorites WHERE email = %s", (email,))
+        cur.execute("SELECT type, item_id, name, img FROM favorites WHERE email = %s", (user.email,))
         rows = cur.fetchall()
         result = {}
         for row in rows:
@@ -491,13 +599,13 @@ def get_favorites(email: str):
         conn.close()
 
 @app.delete("/favorites/remove")
-def remove_favorite(item: RemoveFavorite):
+def remove_favorite(item: RemoveFavorite, user: CurrentUser = Depends(current_user)):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
         cur.execute(
             "DELETE FROM favorites WHERE email = %s AND type = %s AND item_id = %s",
-            (item.email, item.type, item.id)
+            (user.email, item.type, item.id)
         )
         conn.commit()
         return {"status": "ok"}
@@ -505,12 +613,13 @@ def remove_favorite(item: RemoveFavorite):
         cur.close()
         conn.close()
 
-@app.get("/avatar/{email}")
-def get_avatar(email: str):
+@app.get("/avatar")
+@app.get("/avatar/{email}")   # المسار القديم: الإيميل اللي فيه يُتجاهل
+def get_avatar(user: CurrentUser = Depends(current_user), email: Optional[str] = None):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT avatar_url, username FROM users WHERE email = %s", (email,))
+        cur.execute("SELECT avatar_url, username FROM users WHERE id = %s", (user.id,))
         row = cur.fetchone()
         # name: عشان الموقع والتطبيق يتزامنون لو تغيّر الاسم من واحد منهم
         return {
@@ -848,12 +957,12 @@ async def preview_email(purpose: str = "signup"):
 class ChatMessage(BaseModel):
     message: str
     agent_type: str = "chef"  # chef | guide | traveler
-    user_email: Optional[str] = None
+    user_email: Optional[str] = None   # يُتجاهل: الهوية من التوكن
 
 @app.post("/api/chat")
-def chat_with_chef(chat: ChatMessage):
+def chat_with_chef(chat: ChatMessage, user: Optional[CurrentUser] = Depends(optional_user)):
     try:
-        reply, is_auth = ask_chef_agent(chat.message, chat.agent_type, chat.user_email)
+        reply, is_auth = ask_chef_agent(chat.message, chat.agent_type, user.email if user else None)
         if not is_auth:
             return {"status": "unauthorized", "reply": reply}
         return {"status": "success", "reply": reply}
@@ -866,65 +975,48 @@ def chat_with_chef(chat: ChatMessage):
 # ─────────────────────────────────────────────────────────────────────────────
 
 class AdminCheck(BaseModel):
-    email: str
+    email: Optional[str] = None   # يُتجاهل: الهوية من التوكن
 
 class ToggleCountry(BaseModel):
     id: str           # مثل: "saudi"
     ready: bool
-    email: str        # للتحقق من صلاحية الأدمن
+    email: Optional[str] = None   # يُتجاهل: الصلاحية من التوكن
 
 class SetCountryStatus(BaseModel):
     id: str
     status: str       # active | coming_soon | in_development
-    email: str
+    email: Optional[str] = None   # يُتجاهل: الصلاحية من التوكن
 
 class SetCountryImage(BaseModel):
     id: str
     image_url: Optional[str] = None   # فاضي/null = استرجاع الأصلية
-    email: str
+    email: Optional[str] = None   # يُتجاهل: الصلاحية من التوكن
 
 
 class SetSiteImage(BaseModel):
     key:       str               # home_countries | home_events | home_recipes | home_plan
     image_url: Optional[str] = None
-    email:     str
+    email:     Optional[str] = None   # يُتجاهل: الصلاحية من التوكن
 
 
 class SetAdmin(BaseModel):
     email: str        # إيميل المستخدم المراد منحه صلاحية الأدمن
-    admin_email: str  # إيميل الأدمن الحالي للتحقق من صلاحيته
+    admin_email: Optional[str] = None  # يُتجاهل: الصلاحية من التوكن
 
 
 @app.post("/admin/check")
-def admin_check(data: AdminCheck):
-    """يتحقق هل المستخدم أدمن — يرجع {"admin": true} أو 403"""
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        cur.execute(
-            "SELECT is_admin FROM users WHERE email = %s",
-            (data.email,)
-        )
-        row = cur.fetchone()
-        if not row or not row[0]:
-            raise HTTPException(status_code=403, detail="ليس لديك صلاحية الوصول")
-        return {"admin": True}
-    finally:
-        cur.close()
-        conn.close()
+def admin_check(data: Optional[AdminCheck] = None, admin: CurrentUser = Depends(admin_user)):
+    """يتحقق هل صاحب التوكن أدمن — يرجع {"admin": true} أو 403"""
+    return {"admin": True, "email": admin.email}
 
 
 @app.post("/admin/toggle-country")
-def toggle_country(data: ToggleCountry):
+def toggle_country(data: ToggleCountry, admin: CurrentUser = Depends(admin_user)):
     """يحدّث حالة ready لدولة في قاعدة البيانات"""
     # تحقق من صلاحية الأدمن
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT is_admin FROM users WHERE email = %s", (data.email,))
-        row = cur.fetchone()
-        if not row or not row[0]:
-            raise HTTPException(status_code=403, detail="ليس لديك صلاحية")
 
         # حدّث أو أضف override
         cur.execute("""
@@ -934,7 +1026,7 @@ def toggle_country(data: ToggleCountry):
                 SET is_ready   = EXCLUDED.is_ready,
                     updated_by = EXCLUDED.updated_by,
                     updated_at = NOW()
-        """, (data.id, data.ready, data.email))
+        """, (data.id, data.ready, admin.email))
         conn.commit()
         return {"status": "success", "id": data.id, "ready": data.ready}
     except HTTPException as he:
@@ -947,7 +1039,7 @@ def toggle_country(data: ToggleCountry):
 
 
 @app.post("/admin/set-country-status")
-def set_country_status(data: SetCountryStatus):
+def set_country_status(data: SetCountryStatus, admin: CurrentUser = Depends(admin_user)):
     """يحدّث حالة الدولة — يدعم 3 حالات"""
     valid_statuses = ('active', 'coming_soon', 'in_development')
     if data.status not in valid_statuses:
@@ -956,10 +1048,6 @@ def set_country_status(data: SetCountryStatus):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT is_admin FROM users WHERE email = %s", (data.email,))
-        row = cur.fetchone()
-        if not row or not row[0]:
-            raise HTTPException(status_code=403, detail="ليس لديك صلاحية")
 
         cur.execute("""
             INSERT INTO country_status (country_id, status, updated_by)
@@ -968,7 +1056,7 @@ def set_country_status(data: SetCountryStatus):
                 SET status     = EXCLUDED.status,
                     updated_by = EXCLUDED.updated_by,
                     updated_at = NOW()
-        """, (data.id, data.status, data.email))
+        """, (data.id, data.status, admin.email))
         conn.commit()
         return {"status": "success", "id": data.id, "new_status": data.status}
     except HTTPException as he:
@@ -981,17 +1069,11 @@ def set_country_status(data: SetCountryStatus):
 
 
 @app.post("/admin/set-admin")
-def set_admin(data: SetAdmin):
-    """يمنح صلاحية الأدمن لمستخدم — محمي: يلزم أن يكون admin_email أدمناً"""
+def set_admin(data: SetAdmin, admin: CurrentUser = Depends(admin_user)):
+    """يمنح صلاحية الأدمن لمستخدم — محمي: صاحب التوكن لازم يكون أدمن"""
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        # تحقق من صلاحية الطالب
-        cur.execute("SELECT is_admin FROM users WHERE email = %s", (data.admin_email,))
-        row = cur.fetchone()
-        if not row or not row[0]:
-            raise HTTPException(status_code=403, detail="ليس لديك صلاحية")
-
         # تحقق من وجود المستخدم المستهدف
         cur.execute("SELECT id FROM users WHERE email = %s", (data.email,))
         target = cur.fetchone()
@@ -1015,15 +1097,11 @@ def set_admin(data: SetAdmin):
 
 
 @app.post("/admin/remove-admin")
-def remove_admin(data: SetAdmin):
+def remove_admin(data: SetAdmin, admin: CurrentUser = Depends(admin_user)):
     """يسحب صلاحية الأدمن من مستخدم"""
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT is_admin FROM users WHERE email = %s", (data.admin_email,))
-        row = cur.fetchone()
-        if not row or not row[0]:
-            raise HTTPException(status_code=403, detail="ليس لديك صلاحية")
         cur.execute("SELECT id FROM users WHERE email = %s", (data.email,))
         if not cur.fetchone():
             raise HTTPException(status_code=404, detail="المستخدم غير موجود")
@@ -1040,15 +1118,11 @@ def remove_admin(data: SetAdmin):
 
 
 @app.get("/admin/admins")
-def list_admins(admin_email: str):
+def list_admins(admin: CurrentUser = Depends(admin_user), admin_email: Optional[str] = None):
     """يرجع قائمة المستخدمين الأدمن"""
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT is_admin FROM users WHERE email = %s", (admin_email,))
-        row = cur.fetchone()
-        if not row or not row[0]:
-            raise HTTPException(status_code=403, detail="ليس لديك صلاحية")
         cur.execute("SELECT email, username FROM users WHERE is_admin = TRUE ORDER BY email")
         rows = cur.fetchall()
         return {"admins": [{"email": r[0], "username": r[1]} for r in rows]}
@@ -1105,7 +1179,7 @@ def get_countries_status():
 
 
 @app.post("/admin/set-country-image")
-def set_country_image(data: SetCountryImage):
+def set_country_image(data: SetCountryImage, admin: CurrentUser = Depends(admin_user)):
     """يحدّث image_url لدولة — محمي بـ is_admin"""
     # تحقق من الرابط إن كان موجوداً
     if data.image_url and not data.image_url.startswith("https://"):
@@ -1114,11 +1188,6 @@ def set_country_image(data: SetCountryImage):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        # تحقق من صلاحية الأدمن
-        cur.execute("SELECT is_admin FROM users WHERE email = %s", (data.email,))
-        row = cur.fetchone()
-        if not row or not row[0]:
-            raise HTTPException(status_code=403, detail="ليس لديك صلاحية")
 
         # image_url فاضي أو None = استرجاع الأصلية
         img_val = data.image_url if data.image_url else None
@@ -1130,7 +1199,7 @@ def set_country_image(data: SetCountryImage):
                 SET image_url  = EXCLUDED.image_url,
                     updated_by = EXCLUDED.updated_by,
                     updated_at = NOW()
-        """, (data.id, img_val, data.email))
+        """, (data.id, img_val, admin.email))
         conn.commit()
         return {"status": "success", "id": data.id, "image_url": img_val}
     except HTTPException as he:
@@ -1160,7 +1229,7 @@ def get_site_images():
 
 
 @app.post("/admin/set-site-image")
-def set_site_image(data: SetSiteImage):
+def set_site_image(data: SetSiteImage, admin: CurrentUser = Depends(admin_user)):
     """يحدّث image_url لمفتاح صورة رئيسية — محمي بـ is_admin"""
     VALID_KEYS = ('home_countries', 'home_events', 'home_recipes', 'home_plan')
     if data.key not in VALID_KEYS:
@@ -1171,10 +1240,6 @@ def set_site_image(data: SetSiteImage):
     conn = get_db_connection()
     cur  = conn.cursor()
     try:
-        cur.execute("SELECT is_admin FROM users WHERE email = %s", (data.email,))
-        row = cur.fetchone()
-        if not row or not row[0]:
-            raise HTTPException(status_code=403, detail="ليس لديك صلاحية")
 
         img_val = data.image_url if data.image_url else None
         cur.execute("""
@@ -1184,7 +1249,7 @@ def set_site_image(data: SetSiteImage):
                 SET image_url  = EXCLUDED.image_url,
                     updated_by = EXCLUDED.updated_by,
                     updated_at = NOW()
-        """, (data.key, img_val, data.email))
+        """, (data.key, img_val, admin.email))
         conn.commit()
         return {"status": "success", "key": data.key, "image_url": img_val}
     except HTTPException as he:
@@ -1208,11 +1273,11 @@ class UpdateCard(BaseModel):
     country_id:  Optional[str] = None
     continent:   Optional[str] = None
     fields:      dict         # الحقول المعدّلة
-    admin_email: str
+    admin_email: Optional[str] = None   # يُتجاهل: الصلاحية من التوكن
 
 
 @app.patch("/admin/update-card")
-def update_card(data: UpdateCard):
+def update_card(data: UpdateCard, admin: CurrentUser = Depends(admin_user)):
     """يحفظ تعديلات كرت في DB ويحاول تحديث الـ HTML file لو FRONTEND_PATH محدد"""
     valid_types = ('country', 'event', 'recipe', 'city')
     if data.type not in valid_types:
@@ -1221,12 +1286,6 @@ def update_card(data: UpdateCard):
     conn = get_db_connection()
     cur  = conn.cursor()
     try:
-        # تحقق من صلاحية الأدمن
-        cur.execute("SELECT is_admin FROM users WHERE email = %s", (data.admin_email,))
-        row = cur.fetchone()
-        if not row or not row[0]:
-            raise HTTPException(status_code=403, detail="ليس لديك صلاحية")
-
         # احفظ في DB
         cur.execute("""
             INSERT INTO card_overrides (card_type, card_id, fields, updated_by)
@@ -1235,7 +1294,7 @@ def update_card(data: UpdateCard):
                 SET fields     = card_overrides.fields || EXCLUDED.fields,
                     updated_by = EXCLUDED.updated_by,
                     updated_at = NOW()
-        """, (data.type, data.id, _json.dumps(data.fields, ensure_ascii=False), data.admin_email))
+        """, (data.type, data.id, _json.dumps(data.fields, ensure_ascii=False), admin.email))
         conn.commit()
 
         # حاول تحديث الـ HTML file لو FRONTEND_PATH متاح
@@ -1408,14 +1467,14 @@ def get_card_overrides():
 
 # --- نشاط المستخدم ---
 @app.post("/user/ping")
-def user_ping(data: PingUser):
+def user_ping(data: Optional[PingUser] = None, user: CurrentUser = Depends(current_user)):
     """يحدّث last_seen للمستخدم — يُستدعى كل دقيقتين"""
     conn = get_db_connection()
     cur  = conn.cursor()
     try:
         cur.execute(
-            "UPDATE users SET last_seen = NOW() WHERE email = %s",
-            (data.email,)
+            "UPDATE users SET last_seen = NOW() WHERE id = %s",
+            (user.id,)
         )
         conn.commit()
         return {"ok": True}
@@ -1425,16 +1484,11 @@ def user_ping(data: PingUser):
 
 
 @app.get("/admin/users")
-def list_users(admin_email: str):
+def list_users(admin: CurrentUser = Depends(admin_user), admin_email: Optional[str] = None):
     """يرجع كل المستخدمين مع last_seen وعدد المفضلة — للأدمن فقط"""
     conn = get_db_connection()
     cur  = conn.cursor()
     try:
-        # التحقق من صلاحية الأدمن
-        cur.execute("SELECT is_admin FROM users WHERE email = %s", (admin_email,))
-        row = cur.fetchone()
-        if not row or not row[0]:
-            raise HTTPException(status_code=403, detail="ليس لديك صلاحية")
 
         cur.execute("""
             SELECT
@@ -1482,7 +1536,7 @@ def list_users(admin_email: str):
 
 # --- إضافة وحذف المحتوى من لوحة التحكم ---
 class AddCity(BaseModel):
-    admin_email: str
+    admin_email: Optional[str] = None   # يُتجاهل
     country_slug: str
     name: str
     slug: Optional[str] = None
@@ -1494,7 +1548,7 @@ class AddCity(BaseModel):
     events_list: Optional[str] = ""
 
 class AddEvent(BaseModel):
-    admin_email: str
+    admin_email: Optional[str] = None   # يُتجاهل
     country_slug: str
     title: str
     category: Optional[str] = ""
@@ -1509,7 +1563,7 @@ class AddEvent(BaseModel):
     total_cost: Optional[str] = ""
 
 class AddRecipe(BaseModel):
-    admin_email: str
+    admin_email: Optional[str] = None   # يُتجاهل
     country_slug: str
     title: str
     category: Optional[str] = ""
@@ -1533,13 +1587,6 @@ def add_admin_content_columns():
         conn.close()
 
 
-def _require_admin(cur, email: str):
-    cur.execute("SELECT is_admin FROM users WHERE email = %s", (email,))
-    row = cur.fetchone()
-    if not row or not row[0]:
-        raise HTTPException(status_code=403, detail="ليس لديك صلاحية")
-
-
 def _country_id_for_slug(cur, slug: str) -> int:
     cur.execute("SELECT id FROM countries WHERE slug = %s", (slug,))
     row = cur.fetchone()
@@ -1555,11 +1602,10 @@ def _country_id_for_slug(cur, slug: str) -> int:
 
 
 @app.post("/admin/add-city")
-def add_city(data: AddCity):
+def add_city(data: AddCity, admin: CurrentUser = Depends(admin_user)):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        _require_admin(cur, data.admin_email)
         country_id = _country_id_for_slug(cur, data.country_slug)
         slug = data.slug or f"{data.country_slug}_{data.name}"
         cur.execute("SELECT id FROM cities WHERE slug = %s", (slug,))
@@ -1586,11 +1632,10 @@ def add_city(data: AddCity):
 
 
 @app.post("/admin/add-event")
-def add_event(data: AddEvent):
+def add_event(data: AddEvent, admin: CurrentUser = Depends(admin_user)):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        _require_admin(cur, data.admin_email)
         country_id = _country_id_for_slug(cur, data.country_slug)
         cur.execute("""
             INSERT INTO events (title, category, description, date_info, image_url,
@@ -1615,11 +1660,10 @@ def add_event(data: AddEvent):
 
 
 @app.post("/admin/add-recipe")
-def add_recipe(data: AddRecipe):
+def add_recipe(data: AddRecipe, admin: CurrentUser = Depends(admin_user)):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        _require_admin(cur, data.admin_email)
         country_id = _country_id_for_slug(cur, data.country_slug)
         cur.execute("""
             INSERT INTO recipes (title, category, image_url, ingredients, spices,
@@ -1642,7 +1686,8 @@ def add_recipe(data: AddRecipe):
 
 
 @app.delete("/admin/delete-{item_type}")
-def delete_content(item_type: str, id: int, admin_email: str):
+def delete_content(item_type: str, id: int, admin: CurrentUser = Depends(admin_user),
+                   admin_email: Optional[str] = None):
     tables = {"city": "cities", "event": "events", "recipe": "recipes"}
     table = tables.get(item_type)
     if not table:
@@ -1650,7 +1695,6 @@ def delete_content(item_type: str, id: int, admin_email: str):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        _require_admin(cur, admin_email)
         cur.execute(f"DELETE FROM {table} WHERE id = %s AND added_by_admin = TRUE RETURNING id", (id,))
         if not cur.fetchone():
             raise HTTPException(status_code=404, detail="العنصر غير موجود")
@@ -1725,7 +1769,7 @@ APP_CONFIG_DEFAULT = {
 
 
 class SaveAppConfig(BaseModel):
-    admin_email: str
+    admin_email: Optional[str] = None   # يُتجاهل
     config: dict
 
 
@@ -1766,11 +1810,10 @@ def get_app_config():
 
 
 @app.post("/admin/app-config")
-def save_app_config(data: SaveAppConfig):
+def save_app_config(data: SaveAppConfig, admin: CurrentUser = Depends(admin_user)):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        _require_admin(cur, data.admin_email)
         merged = _merge_app_config(data.config)
         cur.execute(
             """INSERT INTO app_config (key, value, updated_at) VALUES ('app', %s, NOW())
@@ -1786,28 +1829,21 @@ def save_app_config(data: SaveAppConfig):
 
 # --- حذف الحساب (الموقع والتطبيق) ---
 class DeleteAccount(BaseModel):
-    email: str
+    email: Optional[str] = None   # يُتجاهل: الهوية من التوكن
 
 
 @app.post("/delete-account")
-def delete_account(data: DeleteAccount):
-    """يحذف المستخدم ومفضلته نهائياً"""
-    email = (data.email or "").strip()
-    if not email:
-        raise HTTPException(status_code=400, detail="الإيميل مطلوب")
+def delete_account(data: Optional[DeleteAccount] = None, user: CurrentUser = Depends(current_user)):
+    """يحذف صاحب التوكن ومفضلته نهائياً"""
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT id, is_admin FROM users WHERE email = %s", (email,))
-        row = cur.fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="الحساب غير موجود")
-        if row[1]:
+        if user.is_admin:
             cur.execute("SELECT COUNT(*) FROM users WHERE is_admin = TRUE")
             if cur.fetchone()[0] <= 1:
                 raise HTTPException(status_code=400, detail="أنت آخر أدمن، أضف أدمن ثاني قبل ما تحذف حسابك")
-        cur.execute("DELETE FROM favorites WHERE email = %s", (email,))
-        cur.execute("DELETE FROM users WHERE email = %s", (email,))
+        cur.execute("DELETE FROM favorites WHERE email = %s", (user.email,))
+        cur.execute("DELETE FROM users WHERE id = %s", (user.id,))
         conn.commit()
         return {"status": "success", "message": "تم حذف الحساب"}
     except HTTPException:

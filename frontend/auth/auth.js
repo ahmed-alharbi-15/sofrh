@@ -3,8 +3,67 @@
         if (localStorage.getItem("safraSessionOnly") && !sessionStorage.getItem("safraSessionAlive")) {
             localStorage.removeItem("safraUser");
             localStorage.removeItem("safraAvatar");
+            localStorage.removeItem("safraToken");
             localStorage.removeItem("safraSessionOnly");
         }
+    } catch (e) {}
+})();
+
+// --- 0. توكن الدخول (JWT) ---
+// السيرفر صار ياخذ هوية المستخدم من التوكن بس، فكل طلب للسيرفر لازم يحمل:
+// Authorization: Bearer <token>
+const SF_API_ORIGIN = 'https://sofrh-1.onrender.com';
+
+function sfGetToken() {
+    try { return localStorage.getItem('safraToken') || ''; } catch (e) { return ''; }
+}
+
+function sfSetToken(token) {
+    try { if (token) localStorage.setItem('safraToken', token); } catch (e) {}
+}
+
+function sfClearSession() {
+    ['safraUser', 'safraAvatar', 'safraToken', 'safraSessionOnly'].forEach(k => {
+        try { localStorage.removeItem(k); } catch (e) {}
+    });
+}
+
+function sfSessionExpired() {
+    sfClearSession();
+    document.documentElement.classList.remove('user-logged-in');
+    document.documentElement.classList.add('user-logged-out');
+    try { showToast('انتهت الجلسة، سجّل دخولك من جديد 🔐', 'error'); } catch (e) {}
+    const p = location.pathname;
+    if (p.startsWith('/profile') || p.startsWith('/admin')) {
+        setTimeout(() => { location.href = '/login'; }, 1500);
+    }
+}
+
+// يضيف التوكن تلقائياً لكل طلب يروح للسيرفر (من أي ملف في الموقع)
+(function installAuthFetch() {
+    if (window.__sfAuthFetch) return;
+    window.__sfAuthFetch = true;
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+        const url = typeof input === 'string' ? input : (input && input.url) || String(input || '');
+        const token = sfGetToken();
+        if (!token || !url.startsWith(SF_API_ORIGIN)) return nativeFetch(input, init);
+        const opts = Object.assign({}, init);
+        const headers = new Headers(opts.headers || (input instanceof Request ? input.headers : undefined));
+        if (!headers.has('Authorization')) headers.set('Authorization', 'Bearer ' + token);
+        opts.headers = headers;
+        return nativeFetch(input, opts).then(res => {
+            // 401 = التوكن انتهى أو صار غير صالح → نطلع المستخدم ونطلب دخول جديد
+            if (res.status === 401 && sfGetToken() === token) sfSessionExpired();
+            return res;
+        });
+    };
+})();
+
+// جلسة قديمة من قبل نظام التوكن: ما تقدر تكلم السيرفر، فلازم دخول من جديد
+(function () {
+    try {
+        if (localStorage.getItem('safraUser') && !sfGetToken()) sfClearSession();
     } catch (e) {}
 })();
 
@@ -29,7 +88,7 @@
     try {
         const user = JSON.parse(localStorage.getItem('safraUser') || 'null');
         if (!user || !user.email) return;
-        const res = await fetch(`https://sofrh-1.onrender.com/avatar/${encodeURIComponent(user.email)}`);
+        const res = await fetch(`https://sofrh-1.onrender.com/avatar`);
         if (!res.ok) return;
         const data = await res.json();
         const remote = (data.avatar || '').trim();
@@ -181,6 +240,7 @@ if (signupBtn) {
         try {
             const r = await sfPost('/signup', pending);
             if (r.ok) {
+                sfSetToken(r.data.token);
                 localStorage.setItem("safraUser", JSON.stringify({ name: pending.username, email: pending.email, avatar: "" }));
                 localStorage.removeItem("safraSessionOnly");
                 showToast("تم إنشاء الحساب بنجاح ✨", "success");
@@ -379,9 +439,10 @@ if (loginBtn) {
             const data = await response.json();
             if (response.ok) {
                 if (data.username) setPassName(data.username);
+                sfSetToken(data.token);
                 let avatar = "";
                 try {
-                    const avatarRes = await fetch(`https://sofrh-1.onrender.com/avatar/${email}`);
+                    const avatarRes = await fetch(`https://sofrh-1.onrender.com/avatar`);
                     const avatarData = await avatarRes.json();
                     avatar = avatarData.avatar || "";
                 } catch(e) {}
@@ -441,9 +502,7 @@ if (logoutBtn) {
     logoutBtn.addEventListener("click", (e) => {
         e.preventDefault();
         showConfirm("هل تريد تسجيل الخروج؟", () => {
-            localStorage.removeItem("safraUser");
-            localStorage.removeItem("safraAvatar");
-            localStorage.removeItem("safraSessionOnly");
+            sfClearSession();
             window.location.href = "/index/index.html";
         });
     });
@@ -502,7 +561,7 @@ async function loadFavorites() {
     const user = JSON.parse(localStorage.getItem("safraUser"));
     if (!user) return {};
     try {
-        const response = await fetch(`https://sofrh-1.onrender.com/favorites/${user.email}`);
+        const response = await fetch(`https://sofrh-1.onrender.com/favorites`);
         const data = await response.json();
         return data.favorites || {};
     } catch (err) {

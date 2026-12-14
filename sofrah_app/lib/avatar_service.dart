@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'user_session.dart';
 
 class AvatarService {
   static const String _base = 'https://sofrh-1.onrender.com';
@@ -8,8 +9,9 @@ class AvatarService {
   static Future<String?> fetchAvatar(String email) async {
     try {
       final response = await http
-          .get(Uri.parse('$_base/avatar/${Uri.encodeComponent(email)}'))
+          .get(Uri.parse('$_base/avatar'), headers: await UserSession.authHeaders())
           .timeout(const Duration(seconds: 30));
+      await UserSession.handleUnauthorized(response.statusCode);
       if (response.statusCode != 200) return null;
       final data = jsonDecode(utf8.decode(response.bodyBytes));
       if (data is Map) return (data['avatar'] ?? '').toString();
@@ -23,8 +25,9 @@ class AvatarService {
   static Future<({String name, String avatar})?> fetchProfile(String email) async {
     try {
       final response = await http
-          .get(Uri.parse('$_base/avatar/${Uri.encodeComponent(email)}'))
+          .get(Uri.parse('$_base/avatar'), headers: await UserSession.authHeaders())
           .timeout(const Duration(seconds: 15));
+      await UserSession.handleUnauthorized(response.statusCode);
       if (response.statusCode != 200) return null;
       final data = jsonDecode(utf8.decode(response.bodyBytes));
       if (data is! Map) return null;
@@ -43,12 +46,13 @@ class AvatarService {
     required String filePath,
   }) async {
     try {
-      final uri = Uri.parse('$_base/upload-avatar')
-          .replace(queryParameters: {'username': username});
+      final uri = Uri.parse('$_base/upload-avatar');
       final request = http.MultipartRequest('POST', uri);
+      request.headers.addAll(await UserSession.authHeaders());
       request.files.add(await http.MultipartFile.fromPath('file', filePath));
       final streamed = await request.send().timeout(const Duration(seconds: 60));
       final response = await http.Response.fromStream(streamed);
+      await UserSession.handleUnauthorized(response.statusCode);
       if (response.statusCode != 200) return null;
       final data = jsonDecode(utf8.decode(response.bodyBytes));
       if (data is Map && data['url'] != null) return data['url'].toString();

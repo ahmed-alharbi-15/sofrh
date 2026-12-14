@@ -125,7 +125,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final response = await http.post(
         Uri.parse('$_base/update-profile'),
-        headers: {'Content-Type': 'application/json'},
+        headers: await UserSession.authHeaders(json: true),
         body: jsonEncode({
           'name': name,
           'email': _email,
@@ -171,7 +171,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final response = await http.post(
         Uri.parse('$_base/change-password'),
-        headers: {'Content-Type': 'application/json'},
+        headers: await UserSession.authHeaders(json: true),
         body: jsonEncode({
           'currentPassword': current,
           'newPassword': next,
@@ -183,6 +183,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       setState(() => _changingPassword = false);
 
       if (response.statusCode == 200) {
+        // كلمة المرور تغيّرت → التوكن القديم بطل، نحفظ الجديد
+        try {
+          final data = jsonDecode(utf8.decode(response.bodyBytes));
+          if (data is Map && data['token'] != null) {
+            await UserSession.saveToken(data['token'].toString());
+          }
+        } catch (_) {}
         final saved = await RememberMe.load();
         if (saved != null && saved['email'] == _email) {
           await RememberMe.save(_email, next);
