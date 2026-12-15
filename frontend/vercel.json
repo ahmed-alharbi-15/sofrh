@@ -1,5 +1,11 @@
 {
+  "trailingSlash": false,
   "headers": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "sofrh.vercel.app" }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+    },
     {
       "source": "/(.*)",
       "headers": [

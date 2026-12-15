@@ -465,7 +465,7 @@ if (loginBtn) {
                     localStorage.removeItem("safraRememberEmail");
                 }
                 showToast(`أهلاً بك يا ${data.username || email.split("@")[0]} ✨`, "success");
-                setTimeout(() => window.location.href = "/index/index.html", 1500);
+                setTimeout(() => window.location.href = "/", 1500);
             } else {
                 if (loadingScreen) loadingScreen.style.display = "none";
                 showToast("خطأ: " + data.detail, "error");
@@ -505,7 +505,7 @@ if (logoutBtn) {
         e.preventDefault();
         showConfirm("هل تريد تسجيل الخروج؟", () => {
             sfClearSession();
-            window.location.href = "/index/index.html";
+            window.location.href = "/";
         });
     });
 }
@@ -537,7 +537,7 @@ async function saveItem(type, id, name, img) {
     const user = JSON.parse(localStorage.getItem("safraUser"));
     if (!user) {
         showToast("سجل دخولك أولاً! 🔐", "error");
-        setTimeout(() => window.location.href = "/auth/login.html", 1500);
+        setTimeout(() => window.location.href = "/login", 1500);
         return;
     }
 
@@ -812,7 +812,7 @@ document.querySelectorAll(".sf-acc").forEach(function (acc) {
     if (f) f.addEventListener("submit", function (e) {
         e.preventDefault();
         const q = (f.querySelector("input").value || "").trim();
-        window.location.href = "/countries/countries.html" + (q ? "?q=" + encodeURIComponent(q) : "");
+        window.location.href = "/countries" + (q ? "?q=" + encodeURIComponent(q) : "");
     });
     const q = new URLSearchParams(location.search).get("q");
     const inp = document.getElementById("searchInput");
@@ -922,7 +922,7 @@ function setPassName(name) {
         const cards = document.querySelectorAll(".country-card");
         if (cards.length && o.country) {
             cards.forEach(card => {
-                const m = (card.getAttribute("onclick") || "").match(/\/([^/]+)\.html/);
+                const m = (card.getAttribute("onclick") || "").match(/\/([^/'"?#]+?)(?:\.html)?['"?#]/);
                 const f = m && o.country[m[1]];
                 if (!f) return;
                 setImg(card.querySelector("img"), f.img);

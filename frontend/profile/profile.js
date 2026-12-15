@@ -34,7 +34,7 @@ const countryContinent = {
 
 const currentUser = JSON.parse(localStorage.getItem("safraUser"));
 if (!currentUser) {
-    window.location.href = "/auth/login.html";
+    window.location.href = "/login";
 } else {
     document.getElementById("profileName").textContent = currentUser.name;
     document.getElementById("profileEmail").textContent = currentUser.email;
@@ -121,8 +121,8 @@ function getCountryLink(id) {
 }
 
 const typeLinks = {
-    event: (item) => `/events/events.html?event=${item.id}`,
-    recipe: (item) => `/recipes/recipes.html?recipe=${item.id}`,
+    event: (item) => `/events?event=${item.id}`,
+    recipe: (item) => `/recipes?recipe=${item.id}`,
     country: (item) => getCountryLink(item.id),
     city: (item) => {
         const countryId = item.id.split('_')[0];
@@ -204,7 +204,7 @@ async function renderFavorites() {
         const [statusRes, planRes, evRes] = await Promise.all([
             fetch('https://sofrh-1.onrender.com/countries/status'),
             fetch('/plan/plan.js'),
-            fetch('/events/events.html')
+            fetch('/events')
         ]);
         const statusList = statusRes.ok ? await statusRes.json() : [];
         const planText = planRes.ok ? await planRes.text() : '';
@@ -390,7 +390,7 @@ if (deleteAccountBtn) {
             sfClearSession();
             localStorage.removeItem("safraRememberEmail");
             showToast("تم حذف حسابك", "success");
-            setTimeout(() => { window.location.href = "/index/index.html"; }, 1200);
+            setTimeout(() => { window.location.href = "/"; }, 1200);
         } catch (err) {
             showToast("السيرفر طافي!", "error");
             deleteAccountBtn.disabled = false;

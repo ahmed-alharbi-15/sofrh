@@ -406,7 +406,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function applyMap(statusMap) {
         document.querySelectorAll('.country-card').forEach(card => {
             const onclick = card.getAttribute('onclick') || '';
-            const idMatch = onclick.match(/\/([^/]+)\.html/);
+            const idMatch = onclick.match(/\/([^/'"?#]+?)(?:\.html)?['"?#]/);
             if (!idMatch) return;
             const cid  = idMatch[1];
             const info = statusMap[cid];
@@ -481,7 +481,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (Object.keys(contOv).length) {
         document.querySelectorAll('.country-card').forEach(card => {
             const onclick = card.getAttribute('onclick') || '';
-            const idMatch = onclick.match(/\/([^/]+)\.html/);
+            const idMatch = onclick.match(/\/([^/'"?#]+?)(?:\.html)?['"?#]/);
             if (!idMatch) return;
             const cid = idMatch[1];
             if (contOv[cid]) card.setAttribute('data-region', contOv[cid].replace(/_/g,'-'));

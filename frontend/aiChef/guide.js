@@ -40,7 +40,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <p style="margin-bottom: 18px; font-size: 15px; line-height: 1.6;">
             أهلاً بك! لتتمكن من التحدث مع <b>مرشد سُفرة</b>، يرجى تسجيل الدخول أولاً 🔒
           </p>
-          <a href="../auth/login.html" style="background: #F28C28; color: #fff; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">
+          <a href="/login" style="background: #F28C28; color: #fff; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">
             تسجيل الدخول / إنشاء حساب
           </a>
         </div>

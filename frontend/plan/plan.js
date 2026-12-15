@@ -1,6 +1,6 @@
 const planUser = JSON.parse(localStorage.getItem('safraUser'));
 if (!planUser) {
-    window.location.href = '/auth/login.html';
+    window.location.href = '/login';
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -18,7 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
         function getCountryLink(country) {
                 const continent = String(country.continent).replace(/_/g, '-');
                 const fileId = ({ morocco: 'moroco' })[country.id] || country.id;
-                return `https://sofrh.vercel.app/countries/country/${continent}/${fileId}.html`;
+                return `https://www.sofraah.com/countries/${continent}/${fileId}`;
         }
 
         // ===== بيانات الدول (١٦١ دولة تغطي كل قارات العالم) =====

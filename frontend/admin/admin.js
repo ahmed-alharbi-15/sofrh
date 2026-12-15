@@ -29,7 +29,7 @@ async function checkAdmin() {
 function redirect() {
     document.getElementById('loading-screen').style.display = 'none';
     document.getElementById('denied-screen').style.display = 'flex';
-    setTimeout(() => { window.location.href = '/index/index.html'; }, 2000);
+    setTimeout(() => { window.location.href = '/'; }, 2000);
 }
 
 // ── تحميل البيانات ────────────────────────────────────────────────────────────
@@ -351,12 +351,12 @@ async function loadEditorTab(tab) {
                 name:    c.nameAr || c.id,
                 nameEn:  c.nameEn || '',
                 img:     c.img || '',
-                link:    `/countries/country/${c.continent}/${c.id}.html`
+                link:    `/countries/${c.continent}/${c.id}`
             }));
             renderEditorList('countries');
 
         } else if (tab === 'events') {
-            const html = await (await fetch('/events/events.html')).text();
+            const html = await (await fetch('/events')).text();
             const doc  = new DOMParser().parseFromString(html, 'text/html');
             editorData.events = [...doc.querySelectorAll('.event-item')].map(btn => ({
                 id:          btn.closest('.event-card')?.id || '',
@@ -376,7 +376,7 @@ async function loadEditorTab(tab) {
             renderEditorList('events');
 
         } else if (tab === 'recipes') {
-            const html = await (await fetch('/recipes/recipes.html')).text();
+            const html = await (await fetch('/recipes')).text();
             const doc  = new DOMParser().parseFromString(html, 'text/html');
             editorData.recipes = [...doc.querySelectorAll('.foods-card')].map(card => {
                 const btn = card.querySelector('.recipes-item');
@@ -399,7 +399,7 @@ async function loadEditorTab(tab) {
             for (const c of allCountries) {
                 if (c.ready === false) continue;
                 try {
-                    const url  = `/countries/country/${c.continent}/${c.id}.html`;
+                    const url  = `/countries/${c.continent}/${c.id}`;
                     const html = await (await fetch(url)).text();
                     const doc  = new DOMParser().parseFromString(html, 'text/html');
                     doc.querySelectorAll('.cite').forEach(cite => {
@@ -435,7 +435,7 @@ async function preloadCities() {
     const cities = [];
     const proms = allCountries.filter(c => c.ready !== false).map(async c => {
         try {
-            const url  = `/countries/country/${c.continent}/${c.id}.html`;
+            const url  = `/countries/${c.continent}/${c.id}`;
             const html = await (await fetch(url)).text();
             const doc  = new DOMParser().parseFromString(html, 'text/html');
             doc.querySelectorAll('.cite').forEach(cite => {
@@ -664,7 +664,7 @@ function initEditor() {
     editorLoaded.countries = true;
     editorData.countries = allCountries.map(c => ({
         id: c.id, name: c.nameAr || c.id, nameEn: c.nameEn || '',
-        img: c.img || '', link: `/countries/country/${c.continent}/${c.id}.html`
+        img: c.img || '', link: `/countries/${c.continent}/${c.id}`
     }));
     renderEditorList('countries');
 }
