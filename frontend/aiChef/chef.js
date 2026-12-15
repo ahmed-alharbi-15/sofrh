@@ -81,7 +81,7 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
 
         <div class="chef-input-area">
-          <input type="text" id="chefInput" placeholder="اكتب مكوناتك أو استفسارك هنا..." autocomplete="off">
+          <input type="text" id="chefInput" maxlength="1000" placeholder="اكتب مكوناتك أو استفسارك هنا..." autocomplete="off">
           <button id="sendChefBtn">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="22" y1="2" x2="11" y2="13"></line>
@@ -157,7 +157,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const data = await response.json();
       removeLoadingIndicator(loadingId);
 
-      if (data.reply) {
+      if (!response.ok && data.detail) {
+        appendMessage(String(data.detail), "bot");
+      } else if (data.reply) {
         appendMessage(data.reply, "bot");
       } else {
         appendMessage("حصل خطأ بسيط في تحضير الرد!", "bot");
@@ -175,9 +177,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const row = document.createElement("div");
     row.className = `msg-row ${sender}-row`;
     if (sender === "bot") {
-      row.innerHTML = `<img src="${CHEF_IMG_THINKING}" onerror="this.onerror=null; this.src='${FALLBACK_ICON}';" class="msg-avatar" alt="Chef"><div class="msg bot-msg">${text.replace(/\n/g, "<br>")}</div>`;
+      row.innerHTML = `<img src="${CHEF_IMG_THINKING}" onerror="this.onerror=null; this.src='${FALLBACK_ICON}';" class="msg-avatar" alt="Chef"><div class="msg bot-msg" style="white-space:pre-line"></div>`;
+      row.querySelector(".bot-msg").textContent = text; // نص فقط، مو HTML
     } else {
-      row.innerHTML = `<div class="msg user-msg">${text}</div>`;
+      row.innerHTML = `<div class="msg user-msg"></div>`;
+      row.firstElementChild.textContent = text;
     }
     chefMessages.appendChild(row);
     chefMessages.scrollTop = chefMessages.scrollHeight;

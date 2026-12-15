@@ -414,28 +414,47 @@ class _MainNavigationState extends State<MainNavigation>
     }
   }
 
-  /// حذف الحساب نهائياً — بعد تأكيد بزر
+  /// حذف الحساب نهائياً — بعد تأكيد بكلمة المرور
   Future<void> _deleteAccount() async {
     final account = _account;
     if (account == null || account.email.isEmpty) return;
     final messenger = ScaffoldMessenger.of(context);
 
-    final ok = await showDialog<bool>(
+    final passwordCtrl = TextEditingController();
+    final password = await showDialog<String>(
       context: context,
       builder: (dialogContext) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           title: const Text('حذف الحساب'),
-          content: const Text(
-            'متأكد تبي تحذف حسابك؟ بيتحذف حسابك ومفضلتك نهائياً وما تقدر ترجعه.',
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'متأكد تبي تحذف حسابك؟ بيتحذف حسابك ومفضلتك نهائياً وما تقدر ترجعه.',
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: passwordCtrl,
+                obscureText: true,
+                autofocus: true,
+                textDirection: TextDirection.ltr,
+                decoration: const InputDecoration(
+                  labelText: 'اكتب كلمة المرور للتأكيد',
+                  border: OutlineInputBorder(),
+                ),
+                onSubmitted: (v) => Navigator.pop(dialogContext, v),
+              ),
+            ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
+              onPressed: () => Navigator.pop(dialogContext, null),
               child: const Text('إلغاء'),
             ),
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
+              onPressed: () => Navigator.pop(dialogContext, passwordCtrl.text),
               style: TextButton.styleFrom(foregroundColor: const Color(0xFFC2410C)),
               child: const Text('احذف حسابي'),
             ),
@@ -443,14 +462,20 @@ class _MainNavigationState extends State<MainNavigation>
         ),
       ),
     );
-    if (ok != true || !mounted) return;
+    if (password == null || !mounted) return;
+    if (password.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('اكتب كلمة المرور عشان نتأكد إنه أنت')),
+      );
+      return;
+    }
 
     try {
       final res = await http
           .post(
             Uri.parse('https://sofrh-1.onrender.com/delete-account'),
             headers: await UserSession.authHeaders(json: true),
-            body: jsonEncode({'email': account.email}),
+            body: jsonEncode({'password': password}),
           )
           .timeout(const Duration(seconds: 20));
       if (res.statusCode != 200) {

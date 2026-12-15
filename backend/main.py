@@ -42,7 +42,8 @@ JWT_ALGORITHM = "HS256"
 JWT_EXPIRE_HOURS = int(os.environ.get("JWT_EXPIRE_HOURS", "168"))  # الافتراضي 7 أيام
 
 
-app = FastAPI()
+# /docs و /redoc و /openapi.json مقفلة: ما نكشف خريطة السيرفر للعامة
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 # إعدادات Cloudinary
 cloudinary.config(
@@ -71,13 +72,17 @@ _rate_lock = threading.Lock()
 _rate_last_cleanup = [time.monotonic()]
 
 def _client_ip(request: Request) -> str:
-    # Render يمر عبر Cloudflare: هذي الرؤوس فيها IP الزائر الحقيقي وما يقدر يزوّرها
-    real = request.headers.get("true-client-ip") or request.headers.get("cf-connecting-ip")
+    # Render يمر عبر Cloudflare، و Cloudflare يكتب CF-Connecting-IP بنفسه (يمسح أي قيمة يرسلها الزائر)
+    # True-Client-IP ما نعتمد عليه: Cloudflare ما يضيفه إلا في خطة Enterprise، فممكن يكون مزوّر
+    real = request.headers.get("cf-connecting-ip")
     if real:
         return real.strip()
+    # X-Forwarded-For: الزائر يقدر يكتب أوله، و Render يضيف الـ IP الحقيقي في آخره → ناخذ الأخير
     fwd = request.headers.get("x-forwarded-for")
     if fwd:
-        return fwd.split(",")[0].strip()
+        parts = [x.strip() for x in fwd.split(",") if x.strip()]
+        if parts:
+            return parts[-1]
     return request.client.host if request.client else "?"
 
 @app.middleware("http")
@@ -99,7 +104,7 @@ async def rate_limit(request: Request, call_next):
             return JSONResponse(
                 status_code=429,
                 content={"detail": f"طلبات كثيرة، حاول بعد {retry} ثانية"},
-                headers={"Retry-After": str(retry), "Access-Control-Allow-Origin": "*"},
+                headers={"Retry-After": str(retry)},   # CORS يضيف ترويساته تلقائياً
             )
         q.append(now)
         # تنظيف دوري عشان الذاكرة ما تكبر
@@ -109,13 +114,34 @@ async def rate_limit(request: Request, call_next):
                 del _rate_hits[k]
     return await call_next(request)
 
+# المواقع المسموح لها تكلم السيرفر من المتصفح (التطبيق ما يتأثر: ما يرسل Origin)
+# تقدر تضيف غيرها من Render بمتغير CORS_ORIGINS (مفصولة بفاصلة)
+CORS_ORIGINS = [
+    "https://sofraah.com",
+    "https://www.sofraah.com",
+    "https://sofrh.vercel.app",
+] + [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=False,   # ما نستخدم كوكيز، الهوية بالتوكن
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+    max_age=600,
 )
+
+
+# 8. أي خطأ غير متوقع: نسجله في اللوق ونرجع رسالة عامة (بدون تفاصيل داخلية)
+@app.exception_handler(Exception)
+async def _unhandled_error(request: Request, exc: Exception):
+    print(f"[error] {request.method} {request.url.path}: {exc!r}")
+    return JSONResponse(status_code=500, content={"detail": "حدث خطأ في السيرفر، حاول مرة ثانية"})
+
+def _server_error(where: str, e: Exception) -> HTTPException:
+    """يسجّل الخطأ الحقيقي في لوق Render ويرجع للمستخدم رسالة عامة"""
+    print(f"[error] {where}: {e!r}")
+    return HTTPException(status_code=500, detail="حدث خطأ في السيرفر، حاول مرة ثانية")
 
 
 
@@ -403,13 +429,6 @@ def create_tables():
     """)
     conn.commit()
 
-    # منح صلاحية الأدمن تلقائياً للإيميلات المحددة
-    admin_emails = ["Sofrh.info@gmail.com", "alharbi-admin@alharbi-admin.com"]
-    for email in admin_emails:
-        cur.execute(
-            "UPDATE users SET is_admin = TRUE WHERE email = %s",
-            (email,)
-        )
     # إضافة حقل last_seen إذا لم يكن موجوداً
     cur.execute("""
         ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen TIMESTAMP;
@@ -419,13 +438,47 @@ def create_tables():
     cur.close()
     conn.close()
 
+# --- التحقق من الاسم والإيميل ---
+# الاسم: حروف عربية أو إنجليزية وأرقام ومسافة و _ . - فقط (بدون رموز HTML)
+USERNAME_RE = re.compile(r"^[A-Za-z0-9\u0600-\u06FF_.\- ]+$")
+USERNAME_MIN, USERNAME_MAX = 4, 30
+
+def clean_username(name: str) -> str:
+    name = re.sub(r"\s+", " ", (name or "")).strip()
+    if len(name) < USERNAME_MIN:
+        raise HTTPException(status_code=400, detail=f"اسم المستخدم يجب أن يكون {USERNAME_MIN} خانات على الأقل")
+    if len(name) > USERNAME_MAX:
+        raise HTTPException(status_code=400, detail=f"اسم المستخدم طويل، الحد {USERNAME_MAX} خانة")
+    if not USERNAME_RE.match(name):
+        raise HTTPException(status_code=400, detail="اسم المستخدم يقبل حروف وأرقام ومسافة و _ . - فقط")
+    return name
+
+def clean_email(email: str) -> str:
+    email = (email or "").strip()
+    if len(email) > 254 or not EMAIL_RE.match(email):
+        raise HTTPException(status_code=400, detail="البريد الإلكتروني غير صحيح")
+    return email
+
+def clean_phone(phone: Optional[str]) -> Optional[str]:
+    phone = (phone or "").strip()
+    if not phone:
+        return None
+    if not re.fullmatch(r"\+?[0-9 ]{6,20}", phone):
+        raise HTTPException(status_code=400, detail="رقم الجوال غير صحيح")
+    return phone
+
+
 # --- الحسابات وتسجيل الدخول ---
 @app.post("/signup")
 def signup(user: UserCreate):
-    if len(user.username) < 4:
-        raise HTTPException(status_code=400, detail="اسم المستخدم يجب أن يكون 4 خانات على الأقل")
-
+    user.username = clean_username(user.username)
+    user.email = clean_email(user.email)
+    user.phone = clean_phone(user.phone)
     check_password_strength(user.password)
+
+    # 3. التحقق من الإيميل إجباري: بدون خدمة الإرسال ما نسمح بالتسجيل
+    if not email_enabled():
+        raise HTTPException(status_code=503, detail="التسجيل متوقف مؤقتاً، حاول بعد شوي")
 
     conn = get_db_connection()
     cur = conn.cursor()
@@ -438,9 +491,8 @@ def signup(user: UserCreate):
         if cur.fetchone():
             raise HTTPException(status_code=400, detail="هذا البريد الإلكتروني مسجل لدينا بالفعل")
 
-        # التحقق من الإيميل (يشتغل تلقائياً أول ما يتضاف RESEND_API_KEY في Render)
-        if email_enabled():
-            _consume_verified_code(cur, user.email, "signup", user.code)
+        # لازم يكون الإيميل متحقق منه برمز (OTP) قبل إنشاء الحساب
+        _consume_verified_code(cur, user.email, "signup", user.code)
 
         hashed_pwd = pwd_context.hash(user.password)
         cur.execute(
@@ -476,7 +528,8 @@ def login(user: UserLogin):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT id, username, password, email FROM users WHERE email = %s", (user.email,))
+        cur.execute("SELECT id, username, password, email FROM users WHERE LOWER(email) = LOWER(%s)",
+                    ((user.email or "").strip(),))
         user_data = cur.fetchone()
 
         if not user_data or not pwd_context.verify(user.password, user_data[2]):
@@ -498,6 +551,8 @@ def login(user: UserLogin):
 
 @app.post("/update-profile")
 def update_profile(data: UpdateProfile, user: CurrentUser = Depends(current_user)):
+    data.name = clean_username(data.name)
+    data.phone = clean_phone(data.phone)
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -507,8 +562,10 @@ def update_profile(data: UpdateProfile, user: CurrentUser = Depends(current_user
         )
         conn.commit()
         return {"message": "تم حفظ التغييرات!"}
+    except pg_errors.UniqueViolation:
+        raise HTTPException(status_code=400, detail="اسم المستخدم هذا مأخوذ، اختر اسماً آخر")
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise _server_error("update-profile", e)
     finally:
         cur.close()
         conn.close()
@@ -541,13 +598,30 @@ def change_password(data: ChangePassword, user: CurrentUser = Depends(current_us
         cur.close()
         conn.close()
 
+AVATAR_MAX_BYTES = 5 * 1024 * 1024
+
+def _is_allowed_image(data: bytes) -> bool:
+    return (data[:3] == b"\xff\xd8\xff"                       # JPG
+            or data[:8] == b"\x89PNG\r\n\x1a\n"              # PNG
+            or (data[:4] == b"RIFF" and data[8:12] == b"WEBP"))  # WEBP
+
 @app.post("/upload-avatar")
 async def upload_avatar(file: UploadFile = File(...), user: CurrentUser = Depends(current_user),
                         username: Optional[str] = None):  # username يُتجاهل: الهوية من التوكن
     conn = None
     cur = None
+    # الحد: 5 ميجا، وصور JPG / PNG / WEBP فقط (نفحص بداية الملف نفسه، مو بس الاسم)
+    data = await file.read(AVATAR_MAX_BYTES + 1)
+    if len(data) > AVATAR_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="الصورة كبيرة، الحد 5 ميجا")
+    if not _is_allowed_image(data):
+        raise HTTPException(status_code=400, detail="نوع الملف غير مدعوم، ارفع صورة JPG أو PNG أو WEBP")
     try:
-        upload_result = cloudinary.uploader.upload(file.file, folder="sofrah_avatars")
+        upload_result = cloudinary.uploader.upload(
+            data, folder="sofrah_avatars", resource_type="image",
+            allowed_formats=["jpg", "jpeg", "png", "webp"],
+            transformation=[{"width": 512, "height": 512, "crop": "limit"}],
+        )
         image_url = upload_result.get("secure_url")
 
         conn = get_db_connection()
@@ -556,7 +630,8 @@ async def upload_avatar(file: UploadFile = File(...), user: CurrentUser = Depend
         conn.commit()
         return {"status": "success", "url": image_url}
     except Exception as e:
-        return {"status": "error", "message": str(e)}
+        print(f"[error] upload-avatar: {e!r}")
+        return {"status": "error", "message": "ما قدرنا نرفع الصورة، حاول مرة ثانية"}
     finally:
         if cur: cur.close()
         if conn: conn.close()
@@ -564,6 +639,17 @@ async def upload_avatar(file: UploadFile = File(...), user: CurrentUser = Depend
 # --- المفضلة ---
 @app.post("/favorites/add")
 def add_favorite(item: FavoriteItem, user: CurrentUser = Depends(current_user)):
+    # المفضلة تنعرض في البروفايل: نقبل قيم نظيفة بس
+    if item.type not in ("country", "recipe", "event", "city", "plan"):
+        raise HTTPException(status_code=400, detail="نوع غير معروف")
+    item.id = (item.id or "").strip()[:100]
+    item.name = re.sub(r"[<>]", "", (item.name or "")).strip()[:150]
+    img = (item.img or "").strip()
+    if img and not (img.startswith("/img/") or img.startswith("https://res.cloudinary.com/")):
+        img = ""
+    item.img = img[:500]
+    if not item.id:
+        raise HTTPException(status_code=400, detail="بيانات ناقصة")
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -574,7 +660,7 @@ def add_favorite(item: FavoriteItem, user: CurrentUser = Depends(current_user)):
         conn.commit()
         return {"status": "ok"}
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise _server_error("favorites/add", e)
     finally:
         cur.close()
         conn.close()
@@ -761,6 +847,7 @@ def get_recipes():
 OTP_TTL_MIN = 10          # صلاحية الرمز بالدقائق
 OTP_MAX_ATTEMPTS = 5      # عدد المحاولات المسموحة
 OTP_RESEND_SEC = 60       # أقل مدة بين كل إرسال والثاني
+OTP_DAILY_MAX = int(os.environ.get("OTP_DAILY_MAX", "10"))  # أقصى عدد رموز لكل إيميل في 24 ساعة
 OTP_PURPOSES = ("signup", "reset")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -808,6 +895,14 @@ def _ensure_otp_table(cur):
             PRIMARY KEY (email, purpose)
         );
     """)
+    # سجل الإرسال: نعدّ منه الرموز اللي انرسلت لكل إيميل آخر 24 ساعة
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS email_code_log (
+            email   TEXT NOT NULL,
+            sent_at TIMESTAMP NOT NULL DEFAULT NOW()
+        );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS email_code_log_email_idx ON email_code_log (email, sent_at)")
 
 @app.on_event("startup")
 def create_otp_table():
@@ -848,9 +943,9 @@ def send_otp(data: SendOtp):
     _check_purpose(data.purpose)
     if not EMAIL_RE.match(email):
         raise HTTPException(status_code=400, detail="البريد الإلكتروني غير صحيح")
-    # لو الإرسال ما تفعّل بعد، الموقع يكمل بدون رمز
+    # التحقق إجباري: لو خدمة الإرسال واقفة ما نكمل
     if not email_enabled():
-        return {"status": "success", "verification": False}
+        raise HTTPException(status_code=503, detail="خدمة رموز التحقق متوقفة مؤقتاً، حاول بعد شوي")
 
     conn = get_db_connection()
     cur = conn.cursor()
@@ -867,6 +962,13 @@ def send_otp(data: SendOtp):
         if row and row[0] is not None and row[0] < OTP_RESEND_SEC:
             wait = int(OTP_RESEND_SEC - row[0]) + 1
             raise HTTPException(status_code=429, detail=f"انتظر {wait} ثانية قبل ما تطلب رمز جديد")
+
+        # حد يومي لكل إيميل (يحمي من إغراق إيميل شخص برسائل، ومن استهلاك حد Resend)
+        cur.execute("DELETE FROM email_code_log WHERE sent_at < NOW() - INTERVAL '2 days'")
+        cur.execute("SELECT COUNT(*) FROM email_code_log WHERE email=%s AND sent_at > NOW() - INTERVAL '24 hours'",
+                    (email,))
+        if cur.fetchone()[0] >= OTP_DAILY_MAX:
+            raise HTTPException(status_code=429, detail="وصلت الحد اليومي لرموز التحقق، حاول بكرة")
 
         # نسيت كلمة المرور لإيميل غير مسجل: نرد بنفس الرد بدون إرسال (عشان محد يعرف الإيميلات المسجلة)
         if data.purpose == "reset" and not exists:
@@ -885,6 +987,7 @@ def send_otp(data: SendOtp):
         if not result.get("success"):
             conn.rollback()
             raise HTTPException(status_code=502, detail="ما قدرنا نرسل الرمز، حاول بعد شوي")
+        cur.execute("INSERT INTO email_code_log (email) VALUES (%s)", (email,))
         conn.commit()
         return {"status": "success", "verification": True, "resend_after": OTP_RESEND_SEC}
     finally:
@@ -954,6 +1057,8 @@ async def preview_email(purpose: str = "signup"):
     return HTMLResponse(content=rendered_html, status_code=200)
 
 # --- مسار المساعدين الذكيين (AI Agents) ---
+CHAT_MAX_CHARS = 1000
+
 class ChatMessage(BaseModel):
     message: str
     agent_type: str = "chef"  # chef | guide | traveler
@@ -961,13 +1066,20 @@ class ChatMessage(BaseModel):
 
 @app.post("/api/chat")
 def chat_with_chef(chat: ChatMessage, user: Optional[CurrentUser] = Depends(optional_user)):
+    chat.message = (chat.message or "").strip()
+    if not chat.message:
+        raise HTTPException(status_code=400, detail="اكتب رسالتك أول")
+    if len(chat.message) > CHAT_MAX_CHARS:
+        raise HTTPException(status_code=400, detail=f"الرسالة طويلة، الحد {CHAT_MAX_CHARS} حرف")
+    if chat.agent_type not in ("chef", "guide", "traveler"):
+        chat.agent_type = "chef"
     try:
         reply, is_auth = ask_chef_agent(chat.message, chat.agent_type, user.email if user else None)
         if not is_auth:
             return {"status": "unauthorized", "reply": reply}
         return {"status": "success", "reply": reply}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Agent error: {str(e)}")
+        raise _server_error("api/chat", e)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1032,7 +1144,7 @@ def toggle_country(data: ToggleCountry, admin: CurrentUser = Depends(admin_user)
     except HTTPException as he:
         raise he
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _server_error("request", e)
     finally:
         cur.close()
         conn.close()
@@ -1062,7 +1174,7 @@ def set_country_status(data: SetCountryStatus, admin: CurrentUser = Depends(admi
     except HTTPException as he:
         raise he
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _server_error("request", e)
     finally:
         cur.close()
         conn.close()
@@ -1090,7 +1202,7 @@ def set_admin(data: SetAdmin, admin: CurrentUser = Depends(admin_user)):
     except HTTPException as he:
         raise he
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _server_error("request", e)
     finally:
         cur.close()
         conn.close()
@@ -1111,7 +1223,7 @@ def remove_admin(data: SetAdmin, admin: CurrentUser = Depends(admin_user)):
     except HTTPException as he:
         raise he
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _server_error("request", e)
     finally:
         cur.close()
         conn.close()
@@ -1205,7 +1317,7 @@ def set_country_image(data: SetCountryImage, admin: CurrentUser = Depends(admin_
     except HTTPException as he:
         raise he
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _server_error("request", e)
     finally:
         cur.close()
         conn.close()
@@ -1255,7 +1367,7 @@ def set_site_image(data: SetSiteImage, admin: CurrentUser = Depends(admin_user))
     except HTTPException as he:
         raise he
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _server_error("request", e)
     finally:
         cur.close()
         conn.close()
@@ -1313,7 +1425,7 @@ def update_card(data: UpdateCard, admin: CurrentUser = Depends(admin_user)):
     except HTTPException as he:
         raise he
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _server_error("request", e)
     finally:
         cur.close()
         conn.close()
@@ -1625,7 +1737,7 @@ def add_city(data: AddCity, admin: CurrentUser = Depends(admin_user)):
         raise
     except Exception as e:
         conn.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _server_error("request", e)
     finally:
         cur.close()
         conn.close()
@@ -1653,7 +1765,7 @@ def add_event(data: AddEvent, admin: CurrentUser = Depends(admin_user)):
         raise
     except Exception as e:
         conn.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _server_error("request", e)
     finally:
         cur.close()
         conn.close()
@@ -1679,7 +1791,7 @@ def add_recipe(data: AddRecipe, admin: CurrentUser = Depends(admin_user)):
         raise
     except Exception as e:
         conn.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _server_error("request", e)
     finally:
         cur.close()
         conn.close()
@@ -1829,15 +1941,21 @@ def save_app_config(data: SaveAppConfig, admin: CurrentUser = Depends(admin_user
 
 # --- حذف الحساب (الموقع والتطبيق) ---
 class DeleteAccount(BaseModel):
+    password: str                 # تأكيد: كلمة المرور الحالية
     email: Optional[str] = None   # يُتجاهل: الهوية من التوكن
 
 
 @app.post("/delete-account")
-def delete_account(data: Optional[DeleteAccount] = None, user: CurrentUser = Depends(current_user)):
-    """يحذف صاحب التوكن ومفضلته نهائياً"""
+def delete_account(data: DeleteAccount, user: CurrentUser = Depends(current_user)):
+    """يحذف صاحب التوكن ومفضلته نهائياً — بعد التأكد من كلمة المرور"""
     conn = get_db_connection()
     cur = conn.cursor()
     try:
+        cur.execute("SELECT password FROM users WHERE id = %s", (user.id,))
+        row = cur.fetchone()
+        if not row or not pwd_context.verify(data.password or "", row[0]):
+            # 400 مو 401: 401 معناها الجلسة انتهت
+            raise HTTPException(status_code=400, detail="كلمة المرور غير صحيحة")
         if user.is_admin:
             cur.execute("SELECT COUNT(*) FROM users WHERE is_admin = TRUE")
             if cur.fetchone()[0] <= 1:

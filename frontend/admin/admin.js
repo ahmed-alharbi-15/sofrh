@@ -259,9 +259,9 @@ function renderAdminList(admins) {
         const row = document.createElement('div');
         row.className = 'admin-row';
         row.innerHTML = `
-            <span class="admin-email-text">${a.email}</span>
-            <span class="admin-name-text">${a.username || ''}</span>
-            <button class="remove-admin-btn" onclick="removeAdmin('${a.email}', this)">إزالة</button>
+            <span class="admin-email-text">${escHtml(a.email)}</span>
+            <span class="admin-name-text">${escHtml(a.username || '')}</span>
+            <button class="remove-admin-btn" data-email="${escHtml(a.email)}" onclick="removeAdmin(this.dataset.email, this)">إزالة</button>
         `;
         list.appendChild(row);
     });
@@ -600,8 +600,14 @@ function closeEditModal() {
     editingItem = null;
 }
 
+// ينظّف أي نص قبل ما ينحط داخل HTML (يمنع XSS من أسماء وإيميلات المستخدمين)
 function escHtml(str) {
-    return String(str).replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
 }
 
 // ── حفظ التعديل ─────────────────────────────────────────────────────────────
@@ -710,13 +716,13 @@ function renderUsersTable(users) {
     tbody.innerHTML = users.map(u => `
         <tr>
             <td>
-                ${u.username || '—'}
+                ${escHtml(u.username || '—')}
                 ${u.is_admin ? '<span class="user-admin-badge">🛡️ أدمن</span>' : ''}
             </td>
-            <td dir="ltr" style="font-size:.82rem">${u.email}</td>
+            <td dir="ltr" style="font-size:.82rem">${escHtml(u.email)}</td>
             <td>${formatDate(u.created_at)}</td>
             <td>${timeAgo(u.last_seen)}</td>
-            <td style="text-align:center">${u.fav_count}</td>
+            <td style="text-align:center">${Number(u.fav_count) || 0}</td>
             <td>
                 <span class="online-badge ${u.is_online ? 'online' : 'offline'}">
                     ${u.is_online ? '🟢 أونلاين' : '⚫ غير متصل'}
@@ -1062,7 +1068,7 @@ function renderAcAdded() {
         cont.innerHTML = list.map(item => `
             <div class="ac-added-item">
                 <span class="ac-added-type">${icons[item.type] || '📦'} ${item.type}</span>
-                <span class="ac-added-name">${item.name || '—'}</span>
+                <span class="ac-added-name">${escHtml(item.name || '—')}</span>
                 <span class="ac-added-country">${item.country || ''}</span>
                 <button class="ac-delete-btn" onclick="deleteAcItem('${item.id}', '${item.type}')">🗑️</button>
             </div>`).join('');

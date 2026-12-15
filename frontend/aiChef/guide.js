@@ -80,7 +80,7 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
 
         <div class="chef-input-area">
-          <input type="text" id="guideInput" placeholder="اسأل عن الفعاليات، التذاكر، والمواعيد..." autocomplete="off">
+          <input type="text" id="guideInput" maxlength="1000" placeholder="اسأل عن الفعاليات، التذاكر، والمواعيد..." autocomplete="off">
           <button id="sendGuideBtn">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="22" y1="2" x2="11" y2="13"></line>
@@ -157,7 +157,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const data = await response.json();
       removeLoadingIndicator(loadingId);
 
-      if (data.status === "success") {
+      if (!response.ok && data.detail) {
+        appendMessage(String(data.detail), "bot");
+      } else if (data.status === "success") {
         appendMessage(data.reply, "bot");
       } else {
         appendMessage(data.reply || "حصل خطأ بسيط في تحضير الرد!", "bot");
@@ -175,9 +177,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const row = document.createElement("div");
     row.className = `msg-row ${sender}-row`;
     if (sender === "bot") {
-      row.innerHTML = `<img src="${GUIDE_IMG_THINKING}" class="msg-avatar" alt="Guide"><div class="msg bot-msg">${text.replace(/\n/g, "<br>")}</div>`;
+      row.innerHTML = `<img src="${GUIDE_IMG_THINKING}" class="msg-avatar" alt="Guide"><div class="msg bot-msg" style="white-space:pre-line"></div>`;
+      row.querySelector(".bot-msg").textContent = text; // نص فقط، مو HTML
     } else {
-      row.innerHTML = `<div class="msg user-msg">${text}</div>`;
+      row.innerHTML = `<div class="msg user-msg"></div>`;
+      row.firstElementChild.textContent = text;
     }
     guideMessages.appendChild(row);
     guideMessages.scrollTop = guideMessages.scrollHeight;

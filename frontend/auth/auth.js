@@ -270,6 +270,8 @@ if (signupBtn) {
         const confirm = document.getElementById('confirmPassword')?.value;
 
         if (username.length < 4) return showToast("اسم المستخدم لازم يكون 4 خانات على الأقل", "error");
+        if (username.length > 30) return showToast("اسم المستخدم طويل، الحد 30 خانة", "error");
+        if (!/^[A-Za-z0-9\u0600-\u06FF_.\- ]+$/.test(username)) return showToast("اسم المستخدم يقبل حروف وأرقام ومسافة و _ . - فقط", "error");
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return showToast("اكتب بريد إلكتروني صحيح", "error");
         const rules = passRulesOk(password);
         if (!Object.values(rules).every(Boolean)) return showToast("كلمة المرور لازم 8 خانات وفيها حرف كبير وصغير ورقم", "error");
@@ -281,7 +283,7 @@ if (signupBtn) {
         signupBtn.textContent = 'جاري الإرسال…';
         try {
             const d = await sendCode();
-            if (d.verification === false) return createAccount();   // التحقق غير مفعّل بعد في السيرفر
+            // التحقق من الإيميل إجباري: ما ننشئ الحساب قبل الرمز
             showOtp(email, d.resend_after);
             showToast("أرسلنا رمز التحقق لبريدك ✉️", "success");
         } catch (err) {
@@ -594,7 +596,8 @@ function showToast(message, type = "success") {
     toast.id = "safra-toast";
     toast.dir = "rtl";
     toast.setAttribute("role", "status");
-    toast.innerHTML = `<span class="ic" style="background:${colors[type] || colors.info}">${icons[type] || icons.info}</span><span style="flex:1">${message}</span>`;
+    toast.innerHTML = `<span class="ic" style="background:${colors[type] || colors.info}">${icons[type] || icons.info}</span><span style="flex:1"></span>`;
+    toast.lastElementChild.textContent = message; // نص فقط: الرسالة ممكن فيها اسم أو إيميل مستخدم
     document.body.appendChild(toast);
     requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add("show")));
     setTimeout(() => { toast.classList.remove("show"); setTimeout(() => toast.remove(), 350); }, 3000);
@@ -606,7 +609,8 @@ function showConfirm(message, onConfirm, onCancel) {
     const overlay = document.createElement("div");
     overlay.id = "safra-confirm";
     overlay.dir = "rtl";
-    overlay.innerHTML = `<div class="box" role="dialog" aria-modal="true"><p>${message}</p><div class="row"><button type="button" id="sc-confirm" class="sf-btn sf-btn-o">تأكيد</button><button type="button" id="sc-cancel" class="sf-btn sf-btn-line">إلغاء</button></div></div>`;
+    overlay.innerHTML = `<div class="box" role="dialog" aria-modal="true"><p></p><div class="row"><button type="button" id="sc-confirm" class="sf-btn sf-btn-o">تأكيد</button><button type="button" id="sc-cancel" class="sf-btn sf-btn-line">إلغاء</button></div></div>`;
+    overlay.querySelector("p").textContent = message; // نص فقط
     document.body.appendChild(overlay);
     const close = (cb) => { overlay.remove(); if (cb) cb(); };
     document.getElementById("sc-confirm").addEventListener("click", () => close(onConfirm));

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<script>
+(() => {
+  const theme = localStorage.getItem("theme");
+  document.documentElement.setAttribute("data-theme", theme === "light" ? "light" : "dark");
+})();
+</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>الصفحة غير موجودة | سفرة</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" sizes="48x48" href="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_48,h_48,c_fill,f_png/v1795367026/logo_search.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_180,h_180,c_fill,f_png/v1795367026/logo_search.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/navbar.css">
+  <style>
+    .nf{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 20px;text-align:center}
+    .nf-box{max-width:520px}
+    .nf-logo{width:88px;height:88px;object-fit:contain;margin-bottom:12px}
+    .nf .nf-code{font-family:"IBM Plex Mono",monospace;font-size:72px;font-weight:700;line-height:1;color:#F28500;letter-spacing:4px;margin:0}
+    .nf-route{font-family:"IBM Plex Mono",monospace;font-size:13px;letter-spacing:3px;color:var(--ink3);margin:14px 0 22px}
+    .nf h1{font-size:26px;margin:0 0 10px;color:var(--ink)}
+    .nf p{color:var(--ink2);margin:0 0 28px}
+    .nf-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+    .nf-actions .sf-btn-line{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  </style>
+</head>
+<body>
+  <main class="nf">
+    <div class="nf-box">
+      <img class="nf-logo" src="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_200,f_png,q_auto/v1795367026/logo_search.png" alt="سفرة">
+      <p class="nf-code">404</p>
+      <div class="nf-route" dir="ltr">RUH → ???</div>
+      <h1>شكلك ضيّعت الطريق</h1>
+      <p>الصفحة اللي تدوّر عليها مو موجودة أو انتقلت لمكان ثاني. خلنا نرجعك لرحلتك.</p>
+      <div class="nf-actions">
+        <a class="sf-btn sf-btn-o" href="/">الرئيسية</a>
+        <a class="sf-btn sf-btn-line" href="/countries">تصفّح الدول</a>
+        <a class="sf-btn sf-btn-line" href="/recipes">الوصفات</a>
+      </div>
+    </div>
+  </main>
+  <script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>

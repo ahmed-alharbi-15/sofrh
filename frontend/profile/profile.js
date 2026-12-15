@@ -56,6 +56,13 @@ if (avatarInput) {
     avatarInput.addEventListener("change", async (e) => {
         const file = e.target.files[0];
         if (!file) return;
+        // نفس شروط السيرفر: JPG / PNG / WEBP وحدها 5 ميجا
+        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+            showToast("ارفع صورة JPG أو PNG أو WEBP", "error"); e.target.value = ""; return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            showToast("الصورة كبيرة، الحد 5 ميجا", "error"); e.target.value = ""; return;
+        }
 
         const reader = new FileReader();
         reader.onload = (event) => {
@@ -79,14 +86,14 @@ if (avatarInput) {
                 headers: sfAuthHeaders(),
                 body: formData
             });
-            const data = await response.json();
-            if (response.ok) {
+            const data = await response.json().catch(() => ({}));
+            if (response.ok && data.status === "success" && data.url) {
                 user.avatar = data.url;
                 localStorage.setItem("safraUser", JSON.stringify(user));
                 localStorage.setItem("safraAvatar", data.url);
                 showToast("تم حفظ الصورة بنجاح ✨", "success");
             } else {
-                showToast("تم الحفظ محلياً فقط", "info");
+                showToast(data.detail || data.message || "تم الحفظ محلياً فقط", "info");
             }
         } catch (error) {
             showToast("تم الحفظ محلياً فقط", "info");
@@ -110,7 +117,7 @@ function getCountryLink(id) {
     const fileId = ({ 'sri-lanka': 'srilanka', 'south-africa': 'southafrica' })[id] || id;
     const africa = ['ivorycoast','capeverde','burkinafaso','centralafricanrepublic','democraticrepubliccongo','eswatini','guineabissau','southsudan','equatorialguinea','saotomeprincipe','sierraleone','southafrica'];
     const continent = countryContinent[id] || countryContinent[fileId] || (africa.includes(fileId) ? 'africa' : 'asia');
-    return `https://sofrh.vercel.app/countries/country/${continent}/${fileId}.html`;
+    return `/countries/${continent}/${fileId}`;
 }
 
 const typeLinks = {
@@ -363,13 +370,16 @@ if (deleteAccountBtn) {
     deleteAccountBtn.addEventListener("click", async () => {
         const user = JSON.parse(localStorage.getItem("safraUser") || "null");
         if (!user || !user.email) { showToast("سجّل دخولك أول", "error"); return; }
+        const passInput = document.getElementById("deletePassword");
+        const password = passInput ? passInput.value : "";
+        if (!password) { showToast("اكتب كلمة المرور عشان نتأكد إنه أنت", "error"); if (passInput) passInput.focus(); return; }
         if (!confirm("متأكد تبي تحذف حسابك؟ بيتحذف حسابك ومفضلتك نهائياً وما تقدر ترجعه.")) return;
         deleteAccountBtn.disabled = true;
         try {
             const response = await fetch("https://sofrh-1.onrender.com/delete-account", {
                 method: "POST",
                 headers: sfAuthHeaders({ "Content-Type": "application/json" }),
-                body: JSON.stringify({ email: user.email })
+                body: JSON.stringify({ password })
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {

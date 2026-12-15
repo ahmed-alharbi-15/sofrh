@@ -62,6 +62,10 @@ class _SignupScreenState extends State<SignupScreen> {
       _showMessage('الاسم لازم يكون 4 خانات على الأقل');
       return;
     }
+    if (name.length > 30) {
+      _showMessage('الاسم طويل، الحد 30 خانة');
+      return;
+    }
 
     FocusScope.of(context).unfocus();
     setState(() => _isLoading = true);
@@ -76,13 +80,11 @@ class _SignupScreenState extends State<SignupScreen> {
         return;
       }
 
-      // 2) لو التحقق مفعّل في السيرفر نطلب الرمز
-      if (sent['verification'] != false) {
-        setState(() => _isLoading = false);
-        final ok = await _askForCode(email);
-        if (!mounted || ok != true) return;
-        setState(() => _isLoading = true);
-      }
+      // 2) التحقق من الإيميل إجباري: لازم يدخل الرمز قبل إنشاء الحساب
+      setState(() => _isLoading = false);
+      final ok = await _askForCode(email);
+      if (!mounted || ok != true) return;
+      setState(() => _isLoading = true);
 
       // 3) إنشاء الحساب
       final created = await _post('/signup', {
