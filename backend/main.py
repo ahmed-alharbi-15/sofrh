@@ -56,6 +56,7 @@ cloudinary.config(
 # (المسار، الحد، المدة بالثواني) — أول تطابق يُطبّق
 RATE_RULES = [
     ("/login",            10,  60),
+    ("/auth/google",      10,  60),
     ("/signup",            5,  60),
     ("/api/send-otp",      5,  60),
     ("/api/verify-otp",   15,  60),
@@ -542,6 +543,107 @@ def login(user: UserLogin):
             "username": user_data[1],
             "email": user_data[3],
             "token": create_access_token(user_data[0], user_data[3], user_data[2]),
+            "token_type": "bearer",
+            "expires_in": JWT_EXPIRE_HOURS * 3600,
+        }
+    finally:
+        cur.close()
+        conn.close()
+
+# --- الدخول بحساب قوقل (Google Identity Services) ---
+# GOOGLE_CLIENT_ID يتحط في إعدادات Render (Environment). بدونه الرابط يرجع 503.
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+
+
+class GoogleLogin(BaseModel):
+    credential: str
+
+
+def _verify_google_token(credential: str) -> dict:
+    """يتحقق من الـ ID token عند قوقل نفسها ويرجع بياناته"""
+    import json as _json
+    import urllib.parse
+    import urllib.request
+    url = "https://oauth2.googleapis.com/tokeninfo?id_token=" + urllib.parse.quote(credential or "", safe="")
+    try:
+        with urllib.request.urlopen(url, timeout=10) as r:
+            info = _json.loads(r.read().decode("utf-8"))
+    except Exception:
+        raise HTTPException(status_code=401, detail="تعذر التحقق من حساب قوقل، حاول مرة ثانية")
+    if info.get("aud") != GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=401, detail="تسجيل قوقل غير صالح")
+    if info.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+        raise HTTPException(status_code=401, detail="تسجيل قوقل غير صالح")
+    if str(info.get("email_verified")).lower() != "true" or not info.get("email"):
+        raise HTTPException(status_code=401, detail="بريد قوقل غير مؤكد")
+    try:
+        if int(info.get("exp", 0)) < time.time():
+            raise HTTPException(status_code=401, detail="انتهت صلاحية تسجيل قوقل، حاول مرة ثانية")
+    except ValueError:
+        raise HTTPException(status_code=401, detail="تسجيل قوقل غير صالح")
+    return info
+
+
+def _google_username(name: str, email: str) -> str:
+    """اسم مستخدم صالح من اسم قوقل (أو من الإيميل)"""
+    base = re.sub(r"[^A-Za-z0-9\u0600-\u06FF_.\- ]", "", (name or "").strip())
+    base = re.sub(r"\s+", " ", base).strip()
+    if len(base) < USERNAME_MIN:
+        base = re.sub(r"[^A-Za-z0-9_.\-]", "", email.split("@")[0])
+    if len(base) < USERNAME_MIN:
+        base = "مسافر"
+    return base[:max(USERNAME_MIN, USERNAME_MAX - 5)]
+
+
+@app.post("/auth/google")
+def google_login(data: GoogleLogin):
+    """دخول أو إنشاء حساب بقوقل: لو الإيميل مسجل يدخل عليه، وإلا ينشئ حساب جديد"""
+    if not GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=503, detail="الدخول بقوقل غير مفعّل حالياً")
+    info = _verify_google_token(data.credential)
+    email = info["email"].strip().lower()
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id, username, password, email, avatar_url FROM users WHERE LOWER(email) = %s", (email,))
+        row = cur.fetchone()
+        created = False
+        if row:
+            user_id, username, pwd_hash, email_db, avatar = row
+            if not avatar and info.get("picture"):
+                cur.execute("UPDATE users SET avatar_url = %s WHERE id = %s", (info["picture"], user_id))
+                conn.commit()
+        else:
+            # حساب جديد: كلمة مرور عشوائية (يقدر يعيّن وحدة من «نسيت كلمة المرور»)
+            pwd_hash = pwd_context.hash(secrets.token_urlsafe(32))
+            base = _google_username(info.get("name", ""), email)
+            username = base
+            for _ in range(6):
+                try:
+                    cur.execute(
+                        "INSERT INTO users (username, password, email, avatar_url) VALUES (%s, %s, %s, %s) RETURNING id",
+                        (username, pwd_hash, email, info.get("picture") or None),
+                    )
+                    user_id = cur.fetchone()[0]
+                    conn.commit()
+                    break
+                except pg_errors.UniqueViolation as e:
+                    conn.rollback()
+                    if "email" in str(e):
+                        raise HTTPException(status_code=409, detail="هذا البريد مسجل، حاول مرة ثانية")
+                    username = f"{base}{secrets.randbelow(9000) + 1000}"
+            else:
+                raise HTTPException(status_code=500, detail="تعذر إنشاء الحساب، حاول مرة ثانية")
+            email_db = email
+            created = True
+        return {
+            "status": "success",
+            "created": created,
+            "message": f"أهلاً بك يا {username}",
+            "user_id": user_id,
+            "username": username,
+            "email": email_db,
+            "token": create_access_token(user_id, email_db, pwd_hash),
             "token_type": "bearer",
             "expires_in": JWT_EXPIRE_HOURS * 3600,
         }

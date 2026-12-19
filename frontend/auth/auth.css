@@ -29,6 +29,46 @@
 .auth-switch{text-align:center;font-size:14px;color:var(--ink3);margin-top:4px}
 .auth-switch a{color:var(--accent-ink);font-weight:700}
 
+/* بطاقة مقسومة: النموذج + صور وجهات متغيرة */
+.auth-split{width:100%;max-width:1040px;display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr);border-radius:28px;overflow:hidden;background:var(--surface);border:1px solid var(--line);box-shadow:0 40px 80px -30px rgba(0,0,0,.6)}
+.auth-split .auth-card{max-width:none;border:none;border-radius:0;box-shadow:none;justify-content:center}
+.auth-visual{position:relative;min-height:620px;overflow:hidden;background:#1A0846;isolation:isolate}
+.av-slides img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.06);transition:opacity 1.1s ease,transform 6s ease}
+.av-slides img.on{opacity:1;transform:scale(1)}
+.av-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(26,8,70,.05) 30%,rgba(26,8,70,.85) 100%);pointer-events:none}
+.av-caption{position:absolute;inset-inline:32px;bottom:96px;color:#FAF5EB}
+.av-eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.18em;color:#FFB054}
+.av-title{margin:6px 0 4px;font-size:40px;font-weight:700;line-height:1.2;color:#fff}
+.av-sub{margin:0;font-family:var(--mono);font-size:14px;letter-spacing:.12em;color:rgba(250,245,235,.75)}
+.av-caption .av-title,.av-caption .av-sub{transition:opacity .4s}
+.av-caption.swap .av-title,.av-caption.swap .av-sub{opacity:0}
+.av-tabs{position:absolute;inset-inline:32px;bottom:28px;display:flex;gap:10px}
+.av-tab{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;padding:0;border:none;background:none;color:rgba(250,245,235,.55);font:inherit;font-size:13px;font-weight:600;text-align:start;cursor:pointer;pointer-events:auto}
+.av-tab i{display:block;height:3px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}
+.av-tab i b{display:block;height:100%;width:0;background:#F28500}
+.av-tab.on{color:#fff}
+.av-tab.on i b{animation:av-fill var(--av-dur,5s) linear forwards}
+.av-tab.done i b{width:100%}
+.av-tab span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes av-fill{from{width:0}to{width:100%}}
+
+/* زر قوقل */
+.auth-google{display:flex;flex-direction:column;gap:14px;margin-top:6px}
+.google-btn-slot{display:flex;justify-content:center;min-height:44px}
+.auth-or{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--ink3)}
+.auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--line)}
+.auth-card:has(#loginForm[hidden]) #googleBlock,.auth-card:has(#signupForm[hidden]) #googleBlock{display:none!important}
+
+@media (max-width:900px){
+  .auth-split{grid-template-columns:1fr;max-width:520px;border-radius:24px}
+  .auth-visual{order:-1;min-height:200px}
+  .av-caption{bottom:52px;inset-inline:20px}
+  .av-title{font-size:26px}
+  .av-tabs{bottom:16px;inset-inline:20px;gap:6px}
+  .av-tab span{display:none}
+}
+@media (prefers-reduced-motion:reduce){.av-slides img{transition:opacity .3s;transform:none}.av-tab.on i b{animation:none;width:100%}}
+
 /* رمز التحقق + نسيت كلمة المرور */
 .auth-card [hidden]{display:none!important}
 .auth-steps{display:flex;gap:6px;justify-content:center;margin-top:4px}

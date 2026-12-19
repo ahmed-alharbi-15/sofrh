@@ -51,6 +51,7 @@
     <meta name="twitter:image" content="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_1200,h_1200,c_fill,f_png/v1795367026/logo_search.png">
     <meta name="twitter:title" content="سفرة — سافر وتذوق">
     <meta name="twitter:description" content="اكتشف وجهات وماكولات من مختلف أنحاء العالم">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="/auth/auth.js" defer></script>
 </head>
 
@@ -94,6 +95,7 @@
     
 
     <div class="auth-page">
+        <div class="auth-split">
         <div class="auth-card">
             <a href="/" class="auth-logo">
                 <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_600/logo-img.PNG" alt="سفرة – Sofrah">
@@ -101,6 +103,12 @@
             <div class="auth-steps" id="signupSteps" hidden><i class="on"></i><i></i></div>
             <h1 id="signupTitle">إنشاء حساب</h1>
             <p class="auth-sub" id="signupSub">انضم إلى سفرة واستكشف العالم </p>
+            <!-- الدخول بقوقل (يظهر لما يكون GOOGLE_CLIENT_ID مضبوط في auth.js) -->
+            <div class="auth-google" id="googleBlock" hidden>
+                <div id="googleBtn" class="google-btn-slot"></div>
+                <div class="auth-or"><span>أو بالبريد الإلكتروني</span></div>
+            </div>
+
 
             <form class="auth-form" id="signupForm">
                 <div class="input-group">
@@ -149,6 +157,17 @@
             </div>
 
             <p class="auth-switch" id="signupSwitch">عندك حساب؟ <a href="/login">تسجيل الدخول</a></p>
+        </div>
+            <aside class="auth-visual" id="authVisual" aria-hidden="true">
+                <div class="av-slides"></div>
+                <div class="av-shade"></div>
+                <div class="av-caption">
+                    <span class="av-eyebrow">وجهتك الجاية</span>
+                    <h2 class="av-title"></h2>
+                    <p class="av-sub"></p>
+                </div>
+                <div class="av-tabs"></div>
+            </aside>
         </div>
     </div>
     

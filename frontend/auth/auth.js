@@ -477,6 +477,173 @@ if (loginBtn) {
     });
 }
 
+// --- صور الوجهات المتغيرة جنب نموذج الدخول ---
+(function authVisual() {
+    const root = document.getElementById('authVisual');
+    if (!root) return;
+    const C = 'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_1200/';
+    const ALL = [
+        ['اليابان', 'JAPAN', 'japan-logo.jpg'],
+        ['تركيا', 'TURKEY', 'Turkey.jpg'],
+        ['المالديف', 'MALDIVES', 'Maldives.jpg'],
+        ['الإمارات', 'UAE', 'UAE.jpg'],
+        ['السعودية', 'SAUDI ARABIA', 'Riyadh_Skyline.jpg'],
+        ['تايلاند', 'THAILAND', 'Thailand.jpg'],
+        ['إندونيسيا', 'INDONESIA', 'Indonesia_logo.png'],
+        ['ماليزيا', 'MALAYSIA', 'Malaysia.jpg'],
+        ['كوريا الجنوبية', 'SOUTH KOREA', 'v1788074378/South_Korea.jpg'],
+        ['جورجيا', 'GEORGIA', 'v1795041018/georgia.webp'],
+        ['أذربيجان', 'AZERBAIJAN', 'v1792602450/baku.jpg'],
+        ['المغرب', 'MOROCCO', 'moroco-logo.jpg'],
+        ['مصر', 'EGYPT', 'egypt-logo.jpeg'],
+        ['إيطاليا', 'ITALY', 'v1788072054/italy_logo.webp'],
+        ['إسبانيا', 'SPAIN', 'v1794006911/spain.jpg'],
+        ['النمسا', 'AUSTRIA', 'v1795129995/austria.jpg'],
+        ['النرويج', 'NORWAY', 'v1795085323/norway.jpg'],
+        ['بريطانيا', 'UNITED KINGDOM', 'v1794956781/uk.jpg'],
+        ['أمريكا', 'USA', 'USA.png'],
+        ['المكسيك', 'MEXICO', 'mexico_logo.jpg'],
+        ['الباهاما', 'BAHAMAS', 'bahamas-logo.jpg'],
+        ['أستراليا', 'AUSTRALIA', 'Sydny.png'],
+        ['نيوزيلندا', 'NEW ZEALAND', 'New-Zealand.png'],
+        ['فيجي', 'FIJI', 'fiji.png'],
+    ];
+    // ٥ وجهات عشوائية كل مرة تنفتح الصفحة
+    const list = ALL.slice().sort(() => Math.random() - 0.5).slice(0, 5);
+    const DUR = 5000;
+    const slides = root.querySelector('.av-slides');
+    const tabs = root.querySelector('.av-tabs');
+    const cap = root.querySelector('.av-caption');
+    const title = root.querySelector('.av-title');
+    const sub = root.querySelector('.av-sub');
+    root.style.setProperty('--av-dur', DUR + 'ms');
+
+    const imgs = list.map(([ar], i) => {
+        const im = document.createElement('img');
+        im.alt = '';
+        im.decoding = 'async';
+        if (i === 0) im.src = C + list[0][2];
+        slides.appendChild(im);
+        return im;
+    });
+    const btns = list.map(([ar], i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'av-tab';
+        b.innerHTML = '<i><b></b></i><span></span>';
+        b.querySelector('span').textContent = ar;
+        b.addEventListener('click', () => go(i));
+        tabs.appendChild(b);
+        return b;
+    });
+
+    let cur = -1, timer = null;
+    function go(i) {
+        clearTimeout(timer);
+        const n = list.length;
+        i = ((i % n) + n) % n;
+        if (!imgs[i].src) imgs[i].src = C + list[i][2];
+        // جهّز الصورة اللي بعدها
+        const nx = (i + 1) % n;
+        if (!imgs[nx].src) imgs[nx].src = C + list[nx][2];
+        imgs.forEach((im, k) => im.classList.toggle('on', k === i));
+        btns.forEach((b, k) => {
+            b.classList.remove('on');
+            b.classList.toggle('done', k < i);
+        });
+        void btns[i].offsetWidth; // يعيد تشغيل شريط التقدم
+        btns[i].classList.add('on');
+        cap.classList.add('swap');
+        setTimeout(() => {
+            title.textContent = list[i][0];
+            sub.textContent = list[i][1];
+            cap.classList.remove('swap');
+        }, cur === -1 ? 0 : 250);
+        cur = i;
+        timer = setTimeout(() => go(cur + 1), DUR);
+    }
+    go(0);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) clearTimeout(timer);
+        else go(cur);
+    });
+})();
+
+// --- الدخول بحساب قوقل ---
+// حط هنا الـ Client ID من Google Cloud (نفس اللي في GOOGLE_CLIENT_ID على Render)
+const SF_GOOGLE_CLIENT_ID = '';
+
+(function googleSignIn() {
+    const block = document.getElementById('googleBlock');
+    const slot = document.getElementById('googleBtn');
+    if (!block || !slot || !SF_GOOGLE_CLIENT_ID) return;
+    const isSignup = !!document.getElementById('signupForm');
+
+    async function onCredential(resp) {
+        const loading = document.getElementById('loadingScreen');
+        if (loading) loading.style.display = 'flex';
+        try {
+            const r = await fetch('https://sofrh-1.onrender.com/auth/google', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ credential: resp.credential })
+            });
+            const data = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(data.detail || 'تعذر الدخول بقوقل');
+            if (typeof setPassName === 'function' && data.username) setPassName(data.username);
+            sfSetToken(data.token);
+            let avatar = '';
+            try {
+                const a = await fetch('https://sofrh-1.onrender.com/avatar');
+                avatar = (await a.json()).avatar || '';
+            } catch (_) {}
+            localStorage.setItem('safraUser', JSON.stringify({ name: data.username, email: data.email, avatar }));
+            if (avatar) localStorage.setItem('safraAvatar', avatar);
+            localStorage.removeItem('safraSessionOnly');
+            localStorage.setItem('safraRememberEmail', data.email);
+            showToast(data.created ? `حياك في سفرة يا ${data.username} ✨` : `أهلاً بك يا ${data.username} ✨`, 'success');
+            setTimeout(() => { window.location.href = '/'; }, 1500);
+        } catch (err) {
+            if (loading) loading.style.display = 'none';
+            showToast(err.message || 'تعذر الدخول بقوقل، حاول مرة ثانية', 'error');
+        }
+    }
+
+    function render() {
+        if (!window.google || !google.accounts || !google.accounts.id) return false;
+        google.accounts.id.initialize({
+            client_id: SF_GOOGLE_CLIENT_ID,
+            callback: onCredential,
+            ux_mode: 'popup',
+            context: isSignup ? 'signup' : 'signin',
+        });
+        const dark = document.documentElement.getAttribute('data-theme') !== 'light';
+        google.accounts.id.renderButton(slot, {
+            type: 'standard',
+            theme: dark ? 'filled_black' : 'outline',
+            size: 'large',
+            shape: 'pill',
+            text: isSignup ? 'signup_with' : 'continue_with',
+            logo_alignment: 'center',
+            locale: 'ar',
+            width: Math.min(400, Math.max(240, slot.clientWidth || 360)),
+        });
+        return true;
+    }
+
+    block.hidden = false;
+    if (!render()) {
+        // سكربت قوقل يتحمّل async — ننتظره شوي
+        let tries = 0;
+        const t = setInterval(() => {
+            if (render() || ++tries > 40) {
+                clearInterval(t);
+                if (tries > 40) block.hidden = true;
+            }
+        }, 150);
+    }
+})();
+
 // --- 3. التحقق من الجلسة ---
 function checkAuth() {
     const user = JSON.parse(localStorage.getItem("safraUser"));
