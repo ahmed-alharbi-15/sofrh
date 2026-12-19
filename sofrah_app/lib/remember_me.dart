@@ -1,11 +1,14 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+/// «تذكرني»: يحفظ الإيميل فقط. الجلسة نفسها تبقى بالتوكن (UserSession)،
+/// وكلمة المرور ما تنحفظ في الجهاز أبداً.
 class RememberMe {
   static const _storage = FlutterSecureStorage();
 
-  static Future<void> save(String email, String password) async {
+  static Future<void> save(String email) async {
     await _storage.write(key: 'remember_email', value: email);
-    await _storage.write(key: 'remember_password', value: password);
+    // تنظيف: نسخ قديمة كانت تحفظ كلمة المرور
+    await _storage.delete(key: 'remember_password');
   }
 
   static Future<void> clear() async {
@@ -13,10 +16,9 @@ class RememberMe {
     await _storage.delete(key: 'remember_password');
   }
 
-  static Future<Map<String, String>?> load() async {
-    final email = await _storage.read(key: 'remember_email');
-    final password = await _storage.read(key: 'remember_password');
-    if (email == null || password == null) return null;
-    return {'email': email, 'password': password};
+  static Future<String?> loadEmail() async {
+    // تنظيف: نسخ قديمة كانت تحفظ كلمة المرور
+    await _storage.delete(key: 'remember_password');
+    return _storage.read(key: 'remember_email');
   }
 }

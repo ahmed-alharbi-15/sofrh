@@ -58,8 +58,6 @@ class FavoritesStore extends ChangeNotifier {
     required String img,
     required String email,
   }) async {
-    // [DEBUG TEMP] — مؤقت لتشخيص المشاكل، احذفه بعد التحقق
-    debugPrint('[FavStore] toggle ▶ type=$type  id="$id"');
     if (id.isEmpty) return 'تعذر حفظ هذا العنصر'; // slug غير متاح بعد
     if (email.isEmpty) return 'سجّل دخولك أول عشان تحفظ';
 
@@ -83,8 +81,6 @@ class FavoritesStore extends ChangeNotifier {
           email: email, type: type, id: id, name: name, img: img);
     }
 
-    // [DEBUG TEMP] — مؤقت
-    debugPrint('[FavStore] toggle ◀ ok=$ok  wasFavorite=$wasFavorite');
     if (!ok) {
       // تراجع لو فشل الطلب
       if (wasFavorite) {

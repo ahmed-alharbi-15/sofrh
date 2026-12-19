@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'image_url.dart';
 import 'user_session.dart';
@@ -80,12 +79,9 @@ class FavoritesService {
             }),
           )
           .timeout(const Duration(seconds: 30));
-      // [DEBUG TEMP] — مؤقت لتشخيص المشاكل
-      debugPrint('[FavService] ADD ▶ status=\${response.statusCode} body=\${response.body}');
       await UserSession.handleUnauthorized(response.statusCode);
       return response.statusCode >= 200 && response.statusCode < 300;
-    } catch (e) {
-      debugPrint('[FavService] ADD ✗ error=\$e');
+    } catch (_) {
       return false;
     }
   }
@@ -103,12 +99,9 @@ class FavoritesService {
             body: jsonEncode({'email': email, 'type': type, 'id': id}),
           )
           .timeout(const Duration(seconds: 30));
-      // [DEBUG TEMP] — مؤقت لتشخيص المشاكل
-      debugPrint('[FavService] REMOVE ▶ status=\${response.statusCode} body=\${response.body}');
       await UserSession.handleUnauthorized(response.statusCode);
       return response.statusCode >= 200 && response.statusCode < 300;
-    } catch (e) {
-      debugPrint('[FavService] REMOVE ✗ error=\$e');
+    } catch (_) {
       return false;
     }
   }

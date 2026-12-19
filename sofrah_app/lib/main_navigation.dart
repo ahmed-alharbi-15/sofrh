@@ -386,6 +386,20 @@ class _MainNavigationState extends State<MainNavigation>
                   ),
                   const SizedBox(height: 8),
                   TextButton(
+                    onPressed: () => launchUrl(
+                      Uri.parse('https://www.sofraah.com/privacy'),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                    child: Text(
+                      'سياسة الخصوصية',
+                      style: AppText.sans(
+                        size: 13,
+                        weight: FontWeight.w600,
+                        color: cream.withValues(alpha: 0.75),
+                      ),
+                    ),
+                  ),
+                  TextButton(
                     onPressed: () => Navigator.pop(sheetContext, 'delete'),
                     child: Text(
                       'حذف الحساب',

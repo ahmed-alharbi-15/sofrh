@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+<script>
+(() => {
+  const theme = localStorage.getItem("theme");
+  document.documentElement.setAttribute("data-theme", theme === "light" ? "light" : "dark");
+})();
+</script>
+    <meta charset="UTF-8">
+  <link rel="icon" type="image/png" sizes="48x48" href="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_48,h_48,c_fill,f_png/v1795367026/logo_search.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_192,h_192,c_fill,f_png/v1795367026/logo_search.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_180,h_180,c_fill,f_png/v1795367026/logo_search.png">
+<script>
+    (function(){
+        var u=JSON.parse(localStorage.getItem('safraUser')||'null');
+        var av=localStorage.getItem('safraAvatar')||'';
+        document.documentElement.className+=u?' user-logged-in':' user-logged-out';
+        if(u){
+            var t=setInterval(function(){
+                var n=document.getElementById('userName');
+                var a=document.getElementById('userAvatar');
+                if(n){
+                    n.textContent=u.name||'';
+                    if(a&&(u.avatar||av)) a.src=u.avatar||av;
+                    clearInterval(t);
+                }
+            },1);
+        }
+    })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سياسة الخصوصية | سفرة</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="/navbar.css">
+    <link rel="stylesheet" href="/about/about.css">
+    
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description" content="سياسة الخصوصية في سفرة: وش البيانات اللي نجمعها، وكيف نستخدمها، وكيف تحذف حسابك.">
+
+    <meta name="author" content="سفرة">
+
+    <meta property="og:title" content="سياسة الخصوصية | سفرة">
+
+    <meta property="og:description" content="سياسة الخصوصية في سفرة وطريقة حذف الحساب.">
+
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="ar_SA">
+
+    <meta property="og:url" content="https://www.sofraah.com/privacy">
+
+    <meta property="og:image" content="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_1200,h_1200,c_fill,f_png/v1795367026/logo_search.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="1200">
+
+    <meta property="og:site_name" content="سفرة">
+
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="سياسة الخصوصية | سفرة">
+    <meta name="twitter:description" content="سياسة الخصوصية في سفرة وطريقة حذف الحساب.">
+    <meta name="twitter:image" content="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_1200,h_1200,c_fill,f_png/v1795367026/logo_search.png">
+
+    <link rel="canonical" href="https://www.sofraah.com/privacy">
+
+    <script src="/auth/auth.js" defer></script>
+</head>
+
+<body>
+
+    
+
+    <header class="sf-nav" id="sfNav">
+  <div class="sf-nav-in">
+    <a class="sf-logo" href="/" aria-label="سفرة — الرئيسية"><img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_600/logo-img.PNG" alt="سفرة"></a>
+    <nav class="sf-links" aria-label="التنقل الرئيسي"><a href="/">الرئيسية</a><a href="/countries">الدول</a><a href="/events">الفعاليات</a><a href="/recipes">الوصفات</a><a href="/plan">خطتي</a><a href="/about">عن سفرة</a></nav>
+    <div class="sf-actions">
+      <span class="sf-theme-slot" id="sfThemeSlot"></span>
+      <div class="auth-buttons" id="authButtons">
+        <a href="/login" class="login">تسجيل دخول</a>
+        <a href="/signup" class="signup">ابدأ سفرتك</a>
+      </div>
+      <div class="user-menu" id="userMenu" tabindex="0">
+        <img id="userAvatar" src="" alt="">
+        <span class="user-name" id="userName"></span>
+        <div class="user-dropdown">
+          <a href="/profile">الملف الشخصي</a>
+          <a href="/admin" class="admin-link" id="adminLink" style="display:none">لوحة التحكم</a>
+          <a href="#" id="logoutBtn">تسجيل خروج</a>
+        </div>
+      </div>
+      <button type="button" class="hamburger" id="menu-btn" aria-label="القائمة"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<div class="side-menu" id="side-menu" role="dialog" aria-label="القائمة">
+  <div class="sf-drawer-top">
+    <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_600/logo-img.PNG" alt="سفرة">
+    <button type="button" class="close-btn" id="close-btn" aria-label="إغلاق القائمة"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <ul><li><a href="/"><span>الرئيسية</span><span aria-hidden="true">←</span></a></li><li><a href="/countries"><span>الدول</span><span aria-hidden="true">←</span></a></li><li><a href="/events"><span>الفعاليات</span><span aria-hidden="true">←</span></a></li><li><a href="/recipes"><span>الوصفات</span><span aria-hidden="true">←</span></a></li><li><a href="/plan"><span>خطتي</span><span aria-hidden="true">←</span></a></li><li><a href="/about"><span>عن سفرة</span><span aria-hidden="true">←</span></a></li></ul>
+  <div class="sf-drawer-auth">
+    <a href="/login" class="sf-d-login">تسجيل دخول</a>
+    <a href="/signup" class="sf-d-signup">ابدأ سفرتك</a>
+  </div>
+</div>
+
+<section class="sf-sec" style="padding-top:120px"><div class="sf-wrap"><div style="display:flex;flex-direction:column;gap:28px;max-width:880px">
+  <div><span class="sf-eyebrow">آخر تحديث: 19 ديسمبر 2026</span><h1 class="sf-h2" style="margin-top:6px">سياسة الخصوصية</h1>
+  <p class="sf-muted" style="margin:10px 0 0">توضح هذه الصفحة البيانات اللي يجمعها موقع وتطبيق سفرة، وكيف نستخدمها ونحميها، وكيف تحذف حسابك. تنطبق على موقع sofraah.com وتطبيق سفرة على أندرويد و iOS.</p></div>
+
+  <div class="sf-card" style="padding:24px 28px;border-radius:22px;display:flex;flex-direction:column;gap:10px">
+    <h2 style="margin:0;font-size:20px;color:var(--brand)">البيانات اللي نجمعها</h2>
+    <ul class="sf-muted" style="margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px">
+      <li><b>بيانات الحساب:</b> الاسم، البريد الإلكتروني، ورقم الجوال إذا أضفته (اختياري).</li>
+      <li><b>كلمة المرور:</b> تُحفظ مشفّرة فقط، ولا نقدر نشوفها.</li>
+      <li><b>صورة الحساب:</b> إذا رفعتها، تُخزَّن على خدمة Cloudinary.</li>
+      <li><b>المفضلة:</b> الدول والوصفات والفعاليات اللي تحفظها.</li>
+      <li><b>رموز التحقق:</b> نرسل رمز للبريد عند التسجيل أو استعادة كلمة المرور، ويُحفظ مشفّر لفترة قصيرة.</li>
+      <li><b>آخر نشاط:</b> وقت آخر دخول، لأغراض تشغيلية.</li>
+      <li><b>محادثات المساعد الذكي:</b> الرسائل اللي تكتبها للمساعد تُرسل إلى خدمة Google Gemini عشان نولّد الرد.</li>
+    </ul>
+    <p class="sf-muted" style="margin:0">ما نجمع موقعك الجغرافي، ولا نستخدم إعلانات، ولا نبيع بياناتك لأي جهة.</p>
+  </div>
+
+  <div class="sf-card" style="padding:24px 28px;border-radius:22px;display:flex;flex-direction:column;gap:10px">
+    <h2 style="margin:0;font-size:20px;color:var(--brand)">كيف نستخدمها</h2>
+    <ul class="sf-muted" style="margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px">
+      <li>تسجيل الدخول وحماية حسابك.</li>
+      <li>حفظ مفضلتك ومزامنتها بين الموقع والتطبيق.</li>
+      <li>إرسال رموز التحقق والرسائل المتعلقة بحسابك.</li>
+      <li>تحسين الخدمة وإصلاح المشاكل.</li>
+    </ul>
+  </div>
+
+  <div class="sf-card" style="padding:24px 28px;border-radius:22px;display:flex;flex-direction:column;gap:10px">
+    <h2 style="margin:0;font-size:20px;color:var(--brand)">الجهات اللي تساعدنا في التشغيل</h2>
+    <ul class="sf-muted" style="margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px">
+      <li><b>Vercel:</b> استضافة الموقع.</li>
+      <li><b>Render:</b> استضافة الخادم وقاعدة البيانات.</li>
+      <li><b>Cloudinary:</b> تخزين الصور.</li>
+      <li><b>Resend:</b> إرسال رسائل البريد ورموز التحقق.</li>
+      <li><b>Google Gemini:</b> ردود المساعد الذكي.</li>
+      <li><b>Vercel Analytics:</b> إحصائيات زيارات عامة بدون ملفات تعريف إعلانية.</li>
+    </ul>
+    <p class="sf-muted" style="margin:0">كل الاتصالات بين جهازك وخوادمنا مشفّرة عبر HTTPS.</p>
+  </div>
+
+  <div class="sf-card" id="delete-account" style="padding:24px 28px;border-radius:22px;display:flex;flex-direction:column;gap:10px;border:1px solid #F28500">
+    <h2 style="margin:0;font-size:20px;color:var(--brand)">حذف الحساب والبيانات</h2>
+    <p class="sf-muted" style="margin:0"><b>من التطبيق:</b> اضغط أيقونة «حسابي» أعلى الشاشة ← حذف الحساب، ثم أدخل كلمة المرور للتأكيد.</p>
+    <p class="sf-muted" style="margin:0"><b>بدون التطبيق:</b> أرسل طلب حذف من نفس البريد المسجّل في حسابك إلى <a href="mailto:Sofrh.support@gmail.com?subject=%D8%B7%D9%84%D8%A8%20%D8%AD%D8%B0%D9%81%20%D8%A7%D9%84%D8%AD%D8%B3%D8%A7%D8%A8" style="color:#F28500">Sofrh.support@gmail.com</a> بعنوان «طلب حذف الحساب»، ونحذفه خلال 7 أيام.</p>
+    <p class="sf-muted" style="margin:0">عند الحذف نمسح نهائياً: بيانات الحساب، كلمة المرور المشفّرة، المفضلة، وصورة الحساب. ما نحتفظ بنسخة منها.</p>
+  </div>
+
+  <div class="sf-card" style="padding:24px 28px;border-radius:22px;display:flex;flex-direction:column;gap:10px">
+    <h2 style="margin:0;font-size:20px;color:var(--brand)">الأطفال والتواصل</h2>
+    <p class="sf-muted" style="margin:0">سفرة غير موجّه للأطفال تحت 13 سنة، وما نجمع بياناتهم عن قصد. لأي سؤال عن الخصوصية تواصل معنا على <a href="mailto:Sofrh.support@gmail.com" style="color:#F28500">Sofrh.support@gmail.com</a>. إذا عدّلنا هذه السياسة نحدّث تاريخ «آخر تحديث» أعلى الصفحة.</p>
+  </div>
+</div></div></section>
+
+<footer class="sf-foot">
+  <div class="sf-foot-in">
+    <div class="sf-foot-top">
+      <div class="sf-foot-brand"><img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_600/logo-img.PNG" alt="سفرة"><p>وجهتك للسفر والطعام حول العالم.</p></div>
+      <nav class="sf-foot-cols" aria-label="روابط التذييل">
+        <div><span>استكشف</span><a href="/countries">الدول</a><a href="/recipes">الوصفات</a><a href="/events">الفعاليات</a><a href="/plan">خطتي</a></div>
+        <div><span>سفرة</span><a href="/about">عن سفرة</a><a href="/privacy">سياسة الخصوصية</a><a href="/profile">الملف الشخصي</a><a href="https://x.com/sofrah_sa" target="_blank" rel="noopener">X — @sofrah_sa</a></div>
+        <div><span>تواصل</span><a class="mono" href="mailto:Sofrh.info@gmail.com">Sofrh.info@gmail.com</a><a class="mono" href="mailto:Sofrh.support@gmail.com">Sofrh.support@gmail.com</a></div>
+      </nav>
+    </div>
+    <div class="sf-foot-bottom"><span>© 2026 سفرة — جميع الحقوق محفوظة</span><span>صُنع بواسطة <a class="sf-shafra" href="https://shafra-taupe.vercel.app" target="_blank" rel="noopener">شفرة<img src="https://shafra-taupe.vercel.app/assets/shafra-icon.png" alt="" width="18" height="18"></a></span></div>
+  </div>
+</footer>
+
+
+<button id="scrollTopBtn" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+<script defer src="/_vercel/insights/script.js"></script>
+</body>
+
+</html>

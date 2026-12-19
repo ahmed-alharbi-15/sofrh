@@ -1940,6 +1940,19 @@ def save_app_config(data: SaveAppConfig, admin: CurrentUser = Depends(admin_user
 
 
 # --- حذف الحساب (الموقع والتطبيق) ---
+def _delete_avatar_from_cloudinary(url: Optional[str]) -> None:
+    """يحذف صورة الحساب من Cloudinary (مجلد sofrah_avatars فقط). أي خطأ ما يوقف حذف الحساب."""
+    if not url:
+        return
+    m = re.search(r"/image/upload/(?:[^/]+/)*?(?:v\d+/)?(sofrah_avatars/[^.?#]+)", url)
+    if not m:
+        return
+    try:
+        cloudinary.uploader.destroy(m.group(1), resource_type="image", invalidate=True)
+    except Exception as e:
+        print(f"[warn] delete avatar: {e!r}")
+
+
 class DeleteAccount(BaseModel):
     password: str                 # تأكيد: كلمة المرور الحالية
     email: Optional[str] = None   # يُتجاهل: الهوية من التوكن
@@ -1951,7 +1964,7 @@ def delete_account(data: DeleteAccount, user: CurrentUser = Depends(current_user
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT password FROM users WHERE id = %s", (user.id,))
+        cur.execute("SELECT password, avatar_url FROM users WHERE id = %s", (user.id,))
         row = cur.fetchone()
         if not row or not pwd_context.verify(data.password or "", row[0]):
             # 400 مو 401: 401 معناها الجلسة انتهت
@@ -1963,6 +1976,7 @@ def delete_account(data: DeleteAccount, user: CurrentUser = Depends(current_user
         cur.execute("DELETE FROM favorites WHERE email = %s", (user.email,))
         cur.execute("DELETE FROM users WHERE id = %s", (user.id,))
         conn.commit()
+        _delete_avatar_from_cloudinary(row[1])
         return {"status": "success", "message": "تم حذف الحساب"}
     except HTTPException:
         conn.rollback()

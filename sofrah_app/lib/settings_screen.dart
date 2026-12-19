@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'app_colors.dart';
 import 'user_session.dart';
 import 'avatar_service.dart';
 import 'account_avatar.dart';
-import 'remember_me.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -190,10 +190,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             await UserSession.saveToken(data['token'].toString());
           }
         } catch (_) {}
-        final saved = await RememberMe.load();
-        if (saved != null && saved['email'] == _email) {
-          await RememberMe.save(_email, next);
-        }
         if (!mounted) return;
         _currentPasswordController.clear();
         _newPasswordController.clear();
@@ -391,6 +387,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: _changingPassword
                     ? _spinner()
                     : const Text('تغيير كلمة المرور'),
+              ),
+              const SizedBox(height: 24),
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => launchUrl(
+                    Uri.parse('https://www.sofraah.com/privacy'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  icon: const Icon(Icons.privacy_tip_outlined, size: 18),
+                  label: const Text('سياسة الخصوصية'),
+                  style: TextButton.styleFrom(foregroundColor: textColor),
+                ),
               ),
             ],
           ),

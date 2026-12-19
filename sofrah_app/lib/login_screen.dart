@@ -35,11 +35,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _loadRemembered() async {
-    final saved = await RememberMe.load();
-    if (saved != null && mounted) {
+    final savedEmail = await RememberMe.loadEmail();
+    if (savedEmail != null && mounted) {
       setState(() {
-        _emailController.text = saved['email']!;
-        _passwordController.text = saved['password']!;
+        _emailController.text = savedEmail;
         _rememberMe = true;
       });
     }
@@ -97,7 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
         await UserSession.saveUser(name: name, email: email);
 
         if (_rememberMe) {
-          await RememberMe.save(email, password);
+          await RememberMe.save(email);
         } else {
           await RememberMe.clear();
         }
