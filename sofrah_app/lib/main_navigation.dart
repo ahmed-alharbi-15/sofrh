@@ -689,7 +689,13 @@ class _MainNavigationState extends State<MainNavigation>
                   children: [
                     GestureDetector(
                       onTap: () => _goTo(0),
-                      child: Image.network(kLogoUrl, height: 40),
+                      // اللوقو أبيض: في الوضع النهاري (بعد ما ينزل الشريط عن الصورة) نلوّنه بنفسجي عشان يبان
+                      child: (!isDark && !overHero)
+                          ? ColorFiltered(
+                              colorFilter: ColorFilter.mode(pal.brand, BlendMode.srcIn),
+                              child: Image.network(kLogoUrl, height: 40),
+                            )
+                          : Image.network(kLogoUrl, height: 40),
                     ),
                     const Spacer(),
                     _glassButton(

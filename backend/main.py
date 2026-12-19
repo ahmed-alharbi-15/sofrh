@@ -843,6 +843,54 @@ def get_recipes():
         cur.close()
         conn.close()
 
+# --- تفاصيل وصفة / فعالية واحدة (للتطبيق) ---
+@app.get("/recipes/{recipe_id}")
+def get_recipe(recipe_id: int):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT r.id, r.title, r.category, r.image_url, c.name,
+                   r.ingredients, r.spices, r.sauces, r.steps
+            FROM recipes r
+            LEFT JOIN countries c ON r.country_id = c.id
+            WHERE r.id = %s
+        """, (recipe_id,))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="الوصفة غير موجودة")
+        keys = ["id", "title", "category", "image_url", "country",
+                "ingredients", "spices", "sauces", "steps"]
+        return {k: (v if v is not None else "") for k, v in zip(keys, row)}
+    finally:
+        cur.close()
+        conn.close()
+
+
+@app.get("/events/{event_id}")
+def get_event(event_id: int):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT e.id, e.title, e.category, e.description, e.date_info,
+                   e.image_url, c.name, e.duration, e.weather, e.airport,
+                   e.activities, e.hotel_price, e.total_cost
+            FROM events e
+            LEFT JOIN countries c ON e.country_id = c.id
+            WHERE e.id = %s
+        """, (event_id,))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="الفعالية غير موجودة")
+        keys = ["id", "title", "category", "description", "date_info",
+                "image_url", "country", "duration", "weather", "airport",
+                "activities", "hotel_price", "total_cost"]
+        return {k: (v if v is not None else "") for k, v in zip(keys, row)}
+    finally:
+        cur.close()
+        conn.close()
+
 # --- رموز التحقق بالإيميل (تسجيل + نسيت كلمة المرور) ---
 OTP_TTL_MIN = 10          # صلاحية الرمز بالدقائق
 OTP_MAX_ATTEMPTS = 5      # عدد المحاولات المسموحة

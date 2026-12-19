@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'app_colors.dart';
 import 'image_url.dart';
 import 'countries_screen.dart' show hiddenCountryNames;
+import 'recipes_screen.dart' show splitPipeGroups;
 
 String normalizeArabic(String text) {
   return text
@@ -15,6 +16,7 @@ String normalizeArabic(String text) {
 }
 
 class EventItem {
+  final int id;
   final String title;
   final String category;
   final String description;
@@ -23,6 +25,7 @@ class EventItem {
   final String country;
 
   const EventItem({
+    this.id = 0,
     required this.title,
     required this.category,
     required this.description,
@@ -33,6 +36,7 @@ class EventItem {
 
   factory EventItem.fromJson(Map<String, dynamic> json) {
     return EventItem(
+      id: int.tryParse('${json['id'] ?? ''}') ?? 0,
       title: json['title'] ?? '',
       category: json['category'] ?? '',
       description: json['description'] ?? '',
@@ -163,35 +167,11 @@ class _EventsScreenState extends State<EventsScreen> {
   }
 }
 
+/// يفتح صفحة الفعالية كاملة (الاسم القديم باقي عشان الأماكن اللي تناديه)
 void showEventSheet(BuildContext context, EventItem event) {
-  showSfSheet<void>(context, (ctx) {
-    final pal = AppPalette.of(ctx);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 220,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: SfPhoto(url: event.imageUrl),
-          ),
-        ),
-        const SizedBox(height: 16),
-        if (event.dateInfo.isNotEmpty)
-          Text(event.dateInfo, style: AppText.eyebrow(pal.accentInk)),
-        const SizedBox(height: 6),
-        Text(event.title, style: AppText.h2(pal.brand)),
-        if (event.country.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(spacing: 6, children: [SfPill(event.country)]),
-        ],
-        if (event.description.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Text(event.description, style: AppText.body(pal.ink2)),
-        ],
-      ],
-    );
-  });
+  Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => EventDetailsScreen(event: event)),
+  );
 }
 
 class EventCard extends StatelessWidget {
@@ -252,6 +232,182 @@ class EventCard extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// صفحة الفعالية
+// ─────────────────────────────────────────────────────────────
+
+class EventDetails {
+  final String duration;
+  final String weather;
+  final String airport;
+  final String activities;
+  final String hotelPrice;
+  final String totalCost;
+
+  const EventDetails({
+    this.duration = '',
+    this.weather = '',
+    this.airport = '',
+    this.activities = '',
+    this.hotelPrice = '',
+    this.totalCost = '',
+  });
+}
+
+Future<EventDetails> fetchEventDetails(int id) async {
+  final response = await http
+      .get(Uri.parse('https://sofrh-1.onrender.com/events/$id'))
+      .timeout(const Duration(seconds: 30));
+  if (response.statusCode != 200) throw Exception('فشل تحميل الفعالية');
+  final j = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+  return EventDetails(
+    duration: '${j['duration'] ?? ''}',
+    weather: '${j['weather'] ?? ''}',
+    airport: '${j['airport'] ?? ''}',
+    activities: '${j['activities'] ?? ''}',
+    hotelPrice: '${j['hotel_price'] ?? ''}',
+    totalCost: '${j['total_cost'] ?? ''}',
+  );
+}
+
+class EventDetailsScreen extends StatefulWidget {
+  final EventItem event;
+
+  const EventDetailsScreen({super.key, required this.event});
+
+  @override
+  State<EventDetailsScreen> createState() => _EventDetailsScreenState();
+}
+
+class _EventDetailsScreenState extends State<EventDetailsScreen> {
+  late final Future<EventDetails> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.event.id == 0
+        ? Future<EventDetails>.error('no id')
+        : fetchEventDetails(widget.event.id);
+  }
+
+  Widget _infoTile(IconData icon, String label, String value, AppPalette pal) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: pal.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: pal.line),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: pal.accentInk),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: AppText.sans(size: 12, color: pal.ink3)),
+                Text(value, style: AppText.sans(size: 14, weight: FontWeight.w600, color: pal.ink)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = AppPalette.of(context);
+    final e = widget.event;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        body: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            SfPageHero(
+              image: e.imageUrl,
+              eyebrow: e.dateInfo.isEmpty ? 'فعالية' : e.dateInfo,
+              title: e.title,
+              subtitle: e.country,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 24, 18, 40),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (e.description.isNotEmpty)
+                    Text(e.description, style: AppText.body(pal.ink2)),
+                  FutureBuilder<EventDetails>(
+                    future: _future,
+                    builder: (context, snap) {
+                      if (snap.connectionState == ConnectionState.waiting) {
+                        return const SfMessage('نجهّز لك التفاصيل…', loading: true);
+                      }
+                      if (snap.hasError || snap.data == null) {
+                        return const SfMessage('تعذر تحميل تفاصيل الفعالية. جرّب مرة ثانية.');
+                      }
+                      final d = snap.data!;
+                      final tiles = <Widget>[
+                        if (d.duration.isNotEmpty) _infoTile(Icons.schedule, 'المدة', d.duration, pal),
+                        if (d.weather.isNotEmpty) _infoTile(Icons.wb_sunny_outlined, 'الطقس', d.weather, pal),
+                        if (d.airport.isNotEmpty) _infoTile(Icons.flight_land, 'أقرب مطار', d.airport, pal),
+                        if (d.hotelPrice.isNotEmpty) _infoTile(Icons.hotel_outlined, 'الفندق', d.hotelPrice, pal),
+                        if (d.totalCost.isNotEmpty) _infoTile(Icons.payments_outlined, 'التكلفة التقديرية', d.totalCost, pal),
+                      ];
+                      final acts = splitPipeGroups(d.activities, 2);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final t in tiles)
+                            Padding(padding: const EdgeInsets.only(top: 10), child: t),
+                          if (acts.isNotEmpty) ...[
+                            const SizedBox(height: 28),
+                            Text('الأنشطة والأسعار', style: AppText.h3(pal.brand)),
+                            const SizedBox(height: 10),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: pal.surface,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: pal.line),
+                              ),
+                              child: Column(
+                                children: [
+                                  for (var i = 0; i < acts.length; i++)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                      decoration: BoxDecoration(
+                                        border: i == acts.length - 1
+                                            ? null
+                                            : Border(bottom: BorderSide(color: pal.line)),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(child: Text(acts[i][0], style: AppText.body(pal.ink))),
+                                          if (acts[i].length > 1)
+                                            Text(acts[i][1], style: AppText.sans(size: 13, weight: FontWeight.w600, color: pal.accentInk)),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

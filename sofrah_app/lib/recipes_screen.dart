@@ -15,12 +15,14 @@ String normalizeArabicText(String text) {
 }
 
 class RecipeItem {
+  final int id;
   final String title;
   final String category;
   final String imageUrl;
   final String country;
 
   const RecipeItem({
+    this.id = 0,
     required this.title,
     required this.category,
     required this.imageUrl,
@@ -29,6 +31,7 @@ class RecipeItem {
 
   factory RecipeItem.fromJson(Map<String, dynamic> json) {
     return RecipeItem(
+      id: int.tryParse('${json['id'] ?? ''}') ?? 0,
       title: json['title'] ?? '',
       category: json['category'] ?? '',
       imageUrl: resolveImageUrl((json['image_url'] ?? '').toString()),
@@ -168,7 +171,10 @@ class RecipeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pal = AppPalette.of(context);
-    return Container(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => openRecipeDetails(context, recipe),
+      child: Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: pal.surface,
@@ -209,6 +215,217 @@ class RecipeCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// صفحة الوصفة
+// ─────────────────────────────────────────────────────────────
+
+/// يقسم نص مفصول بـ | إلى مجموعات (مثل: اسم|كمية|وحدة).
+/// لو العدد ما ينقسم صح، يرجع كل قطعة لحالها.
+List<List<String>> splitPipeGroups(String raw, int size) {
+  final parts = raw.split('|').map((e) => e.trim()).toList();
+  if (raw.trim().isEmpty) return [];
+  if (parts.length >= size && parts.length % size == 0) {
+    final out = <List<String>>[];
+    for (var i = 0; i < parts.length; i += size) {
+      final g = parts.sublist(i, i + size);
+      if (g.first.isNotEmpty) out.add(g);
+    }
+    return out;
+  }
+  return parts.where((e) => e.isNotEmpty).map((e) => [e]).toList();
+}
+
+class RecipeDetails {
+  final String ingredients;
+  final String spices;
+  final String sauces;
+  final String steps;
+
+  const RecipeDetails({
+    this.ingredients = '',
+    this.spices = '',
+    this.sauces = '',
+    this.steps = '',
+  });
+}
+
+Future<RecipeDetails> fetchRecipeDetails(int id) async {
+  final response = await http
+      .get(Uri.parse('https://sofrh-1.onrender.com/recipes/$id'))
+      .timeout(const Duration(seconds: 30));
+  if (response.statusCode != 200) throw Exception('فشل تحميل الوصفة');
+  final j = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+  return RecipeDetails(
+    ingredients: '${j['ingredients'] ?? ''}',
+    spices: '${j['spices'] ?? ''}',
+    sauces: '${j['sauces'] ?? ''}',
+    steps: '${j['steps'] ?? ''}',
+  );
+}
+
+void openRecipeDetails(BuildContext context, RecipeItem recipe) {
+  Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => RecipeDetailsScreen(recipe: recipe)),
+  );
+}
+
+class RecipeDetailsScreen extends StatefulWidget {
+  final RecipeItem recipe;
+
+  const RecipeDetailsScreen({super.key, required this.recipe});
+
+  @override
+  State<RecipeDetailsScreen> createState() => _RecipeDetailsScreenState();
+}
+
+class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
+  late final Future<RecipeDetails> _future;
+
+  static const Map<String, String> _categoryNames = {
+    'main-foods': 'طبق رئيسي',
+    'sweets': 'حلويات',
+    'snacks': 'سناكات',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.recipe.id == 0
+        ? Future<RecipeDetails>.error('no id')
+        : fetchRecipeDetails(widget.recipe.id);
+  }
+
+  Widget _list(String title, List<List<String>> rows, AppPalette pal) {
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: AppText.h3(pal.brand)),
+          const SizedBox(height: 10),
+          Container(
+            decoration: BoxDecoration(
+              color: pal.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: pal.line),
+            ),
+            child: Column(
+              children: [
+                for (var i = 0; i < rows.length; i++)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      border: i == rows.length - 1
+                          ? null
+                          : Border(bottom: BorderSide(color: pal.line)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(rows[i][0], style: AppText.body(pal.ink))),
+                        if (rows[i].length > 1)
+                          Text(
+                            rows[i].sublist(1).where((e) => e.isNotEmpty).join(' '),
+                            style: AppText.sans(size: 13, weight: FontWeight.w600, color: pal.accentInk),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _steps(String raw, AppPalette pal) {
+    final steps = raw.split('|').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    if (steps.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('طريقة التحضير', style: AppText.h3(pal.brand)),
+          const SizedBox(height: 12),
+          for (var i = 0; i < steps.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: pal.tint, borderRadius: BorderRadius.circular(8)),
+                    child: Text('${i + 1}', style: AppText.mono(size: 13, weight: FontWeight.w700, color: pal.brand)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(steps[i], style: AppText.body(pal.ink2))),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = AppPalette.of(context);
+    final r = widget.recipe;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        body: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            SfPageHero(
+              image: r.imageUrl,
+              eyebrow: r.country.isEmpty ? 'وصفة' : 'وصفة — ${r.country}',
+              title: r.title,
+              subtitle: _categoryNames[r.category] ?? '',
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 40),
+              child: FutureBuilder<RecipeDetails>(
+                future: _future,
+                builder: (context, snap) {
+                  if (snap.connectionState == ConnectionState.waiting) {
+                    return const Padding(
+                      padding: EdgeInsets.only(top: 28),
+                      child: SfMessage('نجهّز لك الوصفة…', loading: true),
+                    );
+                  }
+                  if (snap.hasError || snap.data == null) {
+                    return const Padding(
+                      padding: EdgeInsets.only(top: 28),
+                      child: SfMessage('تعذر تحميل تفاصيل الوصفة. جرّب مرة ثانية.'),
+                    );
+                  }
+                  final d = snap.data!;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _list('المكونات', splitPipeGroups(d.ingredients, 3), pal),
+                      _list('البهارات', splitPipeGroups(d.spices, 3), pal),
+                      _list('الصوصات', splitPipeGroups(d.sauces, 3), pal),
+                      _steps(d.steps, pal),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
