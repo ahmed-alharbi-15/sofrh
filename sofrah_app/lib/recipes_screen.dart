@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'app_colors.dart';
 import 'image_url.dart';
@@ -287,6 +288,113 @@ class RecipeDetailsScreen extends StatefulWidget {
 class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
   late final Future<RecipeDetails> _future;
 
+  // الكمية (مثل الموقع): تضرب المقادير الرقمية، من 1 إلى 100
+  int _servings = 1;
+  final TextEditingController _servCtrl = TextEditingController(text: '1');
+
+  @override
+  void dispose() {
+    _servCtrl.dispose();
+    super.dispose();
+  }
+
+  void _setServings(int n, {bool fromField = false}) {
+    final v = n.clamp(1, 100);
+    setState(() => _servings = v);
+    if (!fromField || '$v' != _servCtrl.text) {
+      _servCtrl.text = '$v';
+      _servCtrl.selection = TextSelection.collapsed(offset: _servCtrl.text.length);
+    }
+  }
+
+  /// يضرب الكمية لو كانت رقم (يقبل 0.5 و ½)، وإلا يرجعها زي ما هي
+  String _scaleQty(String qty) {
+    if (_servings == 1) return qty;
+    final cleaned = qty.trim().replaceAll('½', '0.5').replaceAll('¼', '0.25').replaceAll('٫', '.');
+    final n = double.tryParse(cleaned);
+    if (n == null) return qty;
+    final v = n * _servings;
+    return v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
+  Widget _servingsBox(AppPalette pal) {
+    Widget btn(String t, VoidCallback onTap) => Material(
+          color: pal.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: pal.line, width: 1.5),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: onTap,
+            child: SizedBox(
+              width: 38,
+              height: 38,
+              child: Center(child: Text(t, style: AppText.sans(size: 18, weight: FontWeight.w700, color: pal.brand))),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 6, 6),
+          decoration: BoxDecoration(color: pal.surface2, borderRadius: BorderRadius.circular(12)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('الكمية:', style: AppText.sans(size: 14, weight: FontWeight.w600, color: pal.ink2)),
+              const SizedBox(width: 10),
+              btn('−', () => _setServings(_servings - 1)),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 58,
+                height: 38,
+                child: TextField(
+                  controller: _servCtrl,
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(3),
+                  ],
+                  style: AppText.mono(size: 16, weight: FontWeight.w600, color: pal.ink),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 9),
+                    filled: true,
+                    fillColor: pal.surface,
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: pal.line, width: 1.5),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: Color(0xFFF28500), width: 1.5),
+                    ),
+                  ),
+                  onChanged: (v) {
+                    final n = int.tryParse(v);
+                    if (n != null && n >= 1) _setServings(n, fromField: true);
+                  },
+                  onSubmitted: (v) => _setServings(int.tryParse(v) ?? 1),
+                  onTapOutside: (_) {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    if ((int.tryParse(_servCtrl.text) ?? 0) < 1) _setServings(1);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              btn('+', () => _setServings(_servings + 1)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   static const Map<String, String> _categoryNames = {
     'main-foods': 'طبق رئيسي',
     'sweets': 'حلويات',
@@ -301,7 +409,7 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
         : fetchRecipeDetails(widget.recipe.id);
   }
 
-  Widget _list(String title, List<List<String>> rows, AppPalette pal) {
+  Widget _list(String title, List<List<String>> rows, AppPalette pal, {bool scale = false}) {
     if (rows.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 28),
@@ -331,7 +439,10 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
                         Expanded(child: Text(rows[i][0], style: AppText.body(pal.ink))),
                         if (rows[i].length > 1)
                           Text(
-                            rows[i].sublist(1).where((e) => e.isNotEmpty).join(' '),
+                            [
+                              if (rows[i].length > 1) scale ? _scaleQty(rows[i][1]) : rows[i][1],
+                              ...rows[i].skip(2),
+                            ].where((e) => e.isNotEmpty).join(' '),
                             style: AppText.sans(size: 13, weight: FontWeight.w600, color: pal.accentInk),
                           ),
                       ],
@@ -415,8 +526,10 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _list('المكونات', splitPipeGroups(d.ingredients, 3), pal),
-                      _list('البهارات', splitPipeGroups(d.spices, 3), pal),
+                      // مثل الموقع: الكمية تظهر للأطباق الرئيسية بس
+                      if (widget.recipe.category == 'main-foods') _servingsBox(pal),
+                      _list('المكونات', splitPipeGroups(d.ingredients, 3), pal, scale: true),
+                      _list('البهارات', splitPipeGroups(d.spices, 3), pal, scale: true),
                       _list('الصوصات', splitPipeGroups(d.sauces, 3), pal),
                       _steps(d.steps, pal),
                     ],

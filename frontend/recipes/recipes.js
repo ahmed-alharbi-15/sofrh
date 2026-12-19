@@ -121,24 +121,43 @@ const servMinus = document.querySelector(".serv-minus");
 const servPlus = document.querySelector(".serv-plus");
 const servCount = document.getElementById("servingsCount");
 
+// يحدّث الكمية ويعيد حساب المقادير (1 إلى 100)
+function setServings(n, fromInput = false) {
+    if (!Number.isFinite(n)) return;
+    n = Math.min(100, Math.max(1, Math.round(n)));
+    currentMultiplier = n;
+    if (servCount && !fromInput) servCount.value = n;
+    renderList("modalIngredients", baseIngredients, currentMultiplier);
+    renderList("modalSpices", baseSpices, currentMultiplier);
+}
+
 if (servMinus) {
     servMinus.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (currentMultiplier <= 1) return;
-        currentMultiplier--;
-        if (servCount) servCount.textContent = currentMultiplier;
-        renderList("modalIngredients", baseIngredients, currentMultiplier);
-        renderList("modalSpices", baseSpices, currentMultiplier);
+        setServings(currentMultiplier - 1);
     });
 }
 
 if (servPlus) {
     servPlus.addEventListener("click", (e) => {
         e.stopPropagation();
-        currentMultiplier++;
-        if (servCount) servCount.textContent = currentMultiplier;
-        renderList("modalIngredients", baseIngredients, currentMultiplier);
-        renderList("modalSpices", baseSpices, currentMultiplier);
+        setServings(currentMultiplier + 1);
+    });
+}
+
+if (servCount) {
+    // تقدر تكتب الرقم بنفسك
+    servCount.addEventListener("click", (e) => e.stopPropagation());
+    servCount.addEventListener("input", () => {
+        const n = parseInt(servCount.value, 10);
+        if (n >= 1) setServings(n, true);
+    });
+    servCount.addEventListener("change", () => {
+        const n = parseInt(servCount.value, 10);
+        setServings(Number.isNaN(n) ? 1 : n);
+    });
+    servCount.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") servCount.blur();
     });
 }
 
@@ -302,7 +321,7 @@ window.openRecipeFromData = function (btn) {
     baseSpices = parseTriples(spicesRaw);
 
     currentMultiplier = 1;
-    if (servCount) servCount.textContent = "1";
+    if (servCount) servCount.value = "1";
     renderList("modalIngredients", baseIngredients, 1);
     renderList("modalSpices", baseSpices, 1);
 

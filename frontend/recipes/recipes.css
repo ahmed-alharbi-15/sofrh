@@ -20,7 +20,9 @@
 .servings-box{display:flex;align-items:center;gap:10px;align-self:flex-start;padding:6px 6px 6px 14px;border-radius:12px;background:var(--surface2);font-weight:600;font-size:14px;color:var(--ink2)}
 .servings-box button{width:36px;height:36px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--brand);font-size:18px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0}
 .servings-box button:hover{border-color:#F28500}
-.servings-box #servingsCount{min-width:24px;text-align:center;font-family:var(--mono);font-size:16px;color:var(--ink)}
+.servings-box #servingsCount{width:56px;height:36px;text-align:center;font-family:var(--mono);font-size:16px;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:0 4px;-moz-appearance:textfield;appearance:textfield}
+.servings-box #servingsCount:focus{outline:none;border-color:#F28500}
+.servings-box #servingsCount::-webkit-outer-spin-button,.servings-box #servingsCount::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .steps-list{margin:0;padding:0;list-style:none;counter-reset:st;display:flex;flex-direction:column;gap:10px}
 .steps-list li{counter-increment:st;display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.8;color:var(--ink)}
 .steps-list li::before{content:counter(st,decimal-leading-zero);flex:none;min-width:28px;font-family:var(--mono);font-size:13px;font-weight:700;color:#F28500;line-height:1.9}
