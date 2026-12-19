@@ -2565,7 +2565,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                                                 "nameAr": "السلفادور",
                                 "nameEn": "El Salvador",
                                 "continent": "north_america",
-                                "img": "https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/elsalvador-logo.jpg",
+                                "img": "https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/v1766150000/elsalvador-logo.jpg",
                                 "dailyCost": 220,
                                 "durationMin": 4,
                                 "durationMax": 7,
