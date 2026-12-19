@@ -116,22 +116,8 @@
                     </div>
                     <div class="ticket-steps-rule"><span class="ticket-steps-fill" id="stepsFill"></span></div>
 
-                    <!-- Step 1: Budget -->
+                    <!-- Step 1: Trip type -->
                     <div class="wizard-step active" data-step="1">
-                        <h2>كم ميزانية سفرتك؟</h2>
-                        <p class="step-hint">للفرد، غير شامل سعر التذاكر</p>
-                        <div class="budget-slider-wrap">
-                            <input type="range" id="budgetRange" min="3000" max="30000" step="500" value="3000">
-                            <div class="budget-value"><span id="budgetDisplay">3,000</span> ريال</div>
-                            <div class="range-labels">
-                                <span>٣٠٠٠</span>
-                                <span>٣٠٠٠٠+</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Step 2: Trip type -->
-                    <div class="wizard-step" data-step="2">
                         <h2>وش نوع رحلتك؟</h2>
                         <div class="trip-type-grid">
                             <button type="button" class="trip-card" data-type="youth">
@@ -149,6 +135,20 @@
                                 <span class="trip-name">شهر عسل</span>
                                 <span class="trip-code">HONEYMOON</span>
                             </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Budget -->
+                    <div class="wizard-step" data-step="2">
+                        <h2>كم ميزانية سفرتك؟</h2>
+                        <p class="step-hint" id="budgetHint">ميزانية الرحلة كاملة لكل المسافرين، غير شامل تذاكر الطيران</p>
+                        <div class="budget-slider-wrap">
+                            <input type="range" id="budgetRange" min="3000" max="100000" step="500" value="3000">
+                            <div class="budget-value"><span id="budgetDisplay">3,000</span> ريال</div>
+                            <div class="range-labels">
+                                <span id="budgetMinLabel">٣٬٠٠٠</span>
+                                <span>١٠٠٬٠٠٠+</span>
+                            </div>
                         </div>
                     </div>
 

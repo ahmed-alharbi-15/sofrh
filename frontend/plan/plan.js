@@ -285,10 +285,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 420,
                                 "durationMin": 6,
                                 "durationMax": 10,
-                                "tripTypes": [
-                                        "youth",
-                                        "family"
-                                ],
+                                "tripTypes": ["youth", "family", "honeymoon"],
                                 "activities": [
                                         "amusement",
                                         "museums",
@@ -392,10 +389,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 230,
                                 "durationMin": 5,
                                 "durationMax": 9,
-                                "tripTypes": [
-                                        "youth",
-                                        "family"
-                                ],
+                                "tripTypes": ["youth", "family", "honeymoon"],
                                 "activities": [
                                         "beaches",
                                         "landmarks",
@@ -432,11 +426,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 230,
                                 "durationMin": 7,
                                 "durationMax": 12,
-                                "tripTypes": [
-                                        "youth",
-                                        "honeymoon",
-                                        "family"
-                                ],
+                                "tripTypes": ["youth", "family"],
                                 "activities": [
                                         "beaches",
                                         "sea",
@@ -518,28 +508,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "bestTime": "نوفمبر - فبراير"
                         },
-                        {
-                                "id": "hongkong",
-                                "ready": false,
-                                "nameAr": "هونغ كونغ",
-                                "nameEn": "Hong Kong",
-                                "continent": "asia",
-                                "img": "/img/coming-soon.jpg",
-                                "dailyCost": 650,
-                                "durationMin": 3,
-                                "durationMax": 5,
-                                "tripTypes": [
-                                        "youth",
-                                        "family"
-                                ],
-                                "activities": [
-                                        "amusement",
-                                        "landmarks",
-                                        "museums"
-                                ],
-                                "bestTime": "أكتوبر - ديسمبر"
-                        },
-                        {
+                                                {
                                 "id": "taiwan",
                                 "ready": false,
                                 "nameAr": "تايوان",
@@ -607,10 +576,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 190,
                                 "durationMin": 4,
                                 "durationMax": 7,
-                                "tripTypes": [
-                                        "youth",
-                                        "family"
-                                ],
+                                "tripTypes": ["youth", "family", "honeymoon"],
                                 "activities": [
                                         "mountains",
                                         "landmarks"
@@ -699,10 +665,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 700,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "honeymoon",
-                                        "youth"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "mountains",
                                         "landmarks"
@@ -923,11 +886,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 460,
                                 "durationMin": 6,
                                 "durationMax": 10,
-                                "tripTypes": [
-                                        "youth",
-                                        "family",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth", "family"],
                                 "activities": [
                                         "safari"
                                 ],
@@ -942,10 +901,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 750,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "youth",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "safari",
                                         "mountains"
@@ -1021,10 +977,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 350,
                                 "durationMin": 7,
                                 "durationMax": 12,
-                                "tripTypes": [
-                                        "youth",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "safari",
                                         "mountains"
@@ -1239,10 +1192,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 480,
                                 "durationMin": 6,
                                 "durationMax": 9,
-                                "tripTypes": [
-                                        "youth",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "safari"
                                 ],
@@ -1257,10 +1207,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 420,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "youth",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "safari",
                                         "landmarks"
@@ -1276,10 +1223,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 650,
                                 "durationMin": 5,
                                 "durationMax": 9,
-                                "tripTypes": [
-                                        "youth",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "safari"
                                 ],
@@ -1294,10 +1238,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 350,
                                 "durationMin": 5,
                                 "durationMax": 9,
-                                "tripTypes": [
-                                        "honeymoon",
-                                        "youth"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "sea"
@@ -1331,10 +1272,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 280,
                                 "durationMin": 7,
                                 "durationMax": 12,
-                                "tripTypes": [
-                                        "youth",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "safari"
@@ -1352,9 +1290,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 300,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "sea"
@@ -1370,10 +1306,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 350,
                                 "durationMin": 5,
                                 "durationMax": 9,
-                                "tripTypes": [
-                                        "honeymoon",
-                                        "family"
-                                ],
+                                "tripTypes": ["family"],
                                 "activities": [
                                         "beaches",
                                         "sea",
@@ -1733,10 +1666,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 300,
                                 "durationMin": 4,
                                 "durationMax": 7,
-                                "tripTypes": [
-                                        "youth",
-                                        "family"
-                                ],
+                                "tripTypes": ["youth", "family", "honeymoon"],
                                 "activities": [
                                         "landmarks",
                                         "museums"
@@ -1868,10 +1798,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 500,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "honeymoon",
-                                        "youth"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "mountains",
                                         "landmarks"
@@ -1887,11 +1814,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 560,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "family",
-                                        "youth",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["family", "youth"],
                                 "activities": [
                                         "landmarks",
                                         "mountains"
@@ -2190,9 +2113,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 180,
                                 "durationMin": 4,
                                 "durationMax": 7,
-                                "tripTypes": [
-                                        "youth"
-                                ],
+                                "tripTypes": ["youth", "honeymoon"],
                                 "activities": [
                                         "mountains",
                                         "landmarks"
@@ -2434,10 +2355,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 340,
                                 "durationMin": 6,
                                 "durationMax": 10,
-                                "tripTypes": [
-                                        "youth",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "safari",
                                         "beaches",
@@ -2474,10 +2392,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 260,
                                 "durationMin": 6,
                                 "durationMax": 9,
-                                "tripTypes": [
-                                        "youth",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "landmarks"
@@ -2513,10 +2428,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 380,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "honeymoon",
-                                        "youth"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "sea",
@@ -2606,10 +2518,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 350,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "honeymoon",
-                                        "youth"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "sea"
@@ -2685,10 +2594,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 420,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "youth",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "sea"
@@ -2724,10 +2630,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 315,
                                 "durationMin": 8,
                                 "durationMax": 14,
-                                "tripTypes": [
-                                        "youth",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "mountains",
                                         "landmarks"
@@ -2761,10 +2664,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 350,
                                 "durationMin": 7,
                                 "durationMax": 12,
-                                "tripTypes": [
-                                        "youth",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "mountains",
                                         "landmarks"
@@ -2852,10 +2752,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 350,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "family",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["family"],
                                 "activities": [
                                         "beaches",
                                         "landmarks"
@@ -2983,9 +2880,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 420,
                                 "durationMin": 5,
                                 "durationMax": 9,
-                                "tripTypes": [
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "sea"
@@ -3001,9 +2896,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 420,
                                 "durationMin": 5,
                                 "durationMax": 9,
-                                "tripTypes": [
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "sea"
@@ -3019,10 +2912,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 450,
                                 "durationMin": 5,
                                 "durationMax": 9,
-                                "tripTypes": [
-                                        "honeymoon",
-                                        "youth"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "sea"
@@ -3056,9 +2946,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 650,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "sea",
@@ -3076,9 +2964,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 600,
                                 "durationMin": 5,
                                 "durationMax": 9,
-                                "tripTypes": [
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "sea",
@@ -3476,11 +3362,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 700,
                                 "durationMin": 1,
                                 "durationMax": 2,
-                                "tripTypes": [
-                                        "family",
-                                        "youth",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["family", "youth"],
                                 "activities": [
                                         "landmarks",
                                         "museums"
@@ -3496,10 +3378,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 550,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "honeymoon",
-                                        "family"
-                                ],
+                                "tripTypes": ["family"],
                                 "activities": [
                                         "beaches",
                                         "sea",
@@ -3534,10 +3413,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 400,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "youth",
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "mountains",
                                         "beaches",
@@ -3591,10 +3467,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 500,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "honeymoon",
-                                        "family"
-                                ],
+                                "tripTypes": ["family"],
                                 "activities": [
                                         "beaches",
                                         "sea",
@@ -3682,10 +3555,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 500,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "honeymoon",
-                                        "youth"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "sea"
@@ -3701,10 +3571,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 480,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "honeymoon",
-                                        "youth"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "sea"
@@ -3737,10 +3604,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 550,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "honeymoon",
-                                        "family"
-                                ],
+                                "tripTypes": ["family"],
                                 "activities": [
                                         "beaches",
                                         "sea",
@@ -3777,9 +3641,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 550,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "honeymoon"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "sea",
@@ -3796,10 +3658,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 400,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "honeymoon",
-                                        "youth"
-                                ],
+                                "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
                                         "sea"
@@ -3868,8 +3727,8 @@ document.addEventListener("DOMContentLoaded", () => {
         function isActive(c) { const s = liveStatuses[statusId(c.id)]; if (s) return s === 'active'; return c.ready !== false; }
 
         const stepsMeta = [
-                { ar: "الميزانية", code: "BUDGET" },
                 { ar: "نوع الرحلة", code: "TRIP TYPE" },
+                { ar: "الميزانية", code: "BUDGET" },
                 { ar: "المسافرين والمدة", code: "TRAVELERS" },
                 { ar: "الفندق", code: "HOTEL" },
                 { ar: "الوجهة", code: "DESTINATION" },
@@ -3953,13 +3812,48 @@ document.addEventListener("DOMContentLoaded", () => {
         `;
         }
 
+        // ===== حساب التكلفة (نفس المعادلة في التطبيق) =====
+        // dailyCost = تكلفة الفرد باليوم (إقامة متوسطة + أكل + تنقل + أنشطة)، بدون الطيران
+        // الفندق يرفع التكلفة، وكل مسافر إضافي يكلف أقل لأنهم يتشاركون الغرف
+        const TYPE_MIN_BUDGET = { youth: 3000, family: 15000, honeymoon: 15000 };
+        const TYPE_MIN_PEOPLE = { youth: 1, family: 2, honeymoon: 2 };
+        const HOTEL_FACTOR = { 3: 1, 4: 1.35, 5: 1.9 };
+
+        function tripCost(country) {
+                const hotel = state.hotelStars ? HOTEL_FACTOR[state.hotelStars] : 1;
+                const people = 1 + 0.7 * (state.people - 1);
+                return Math.round(country.dailyCost * hotel * people * state.duration);
+        }
+
+        // الدول المناسبة لنوع الرحلة (شهر العسل: الدول المهيأة له فقط)
+        function fitsTripType(country) {
+                return !state.tripType || country.tripTypes.includes(state.tripType);
+        }
+
+        function minBudgetFor() {
+                return TYPE_MIN_BUDGET[state.tripType] || 3000;
+        }
+
         // ===== التحكم بالميزانية =====
         function updateBudgetTrack() {
                 if (!budgetRange) return;
                 const min = parseInt(budgetRange.min, 10);
                 const max = parseInt(budgetRange.max, 10);
                 const percent = ((state.budget - min) / (max - min)) * 100;
-                budgetRange.style.background = `linear-gradient(to right, var(--caramel) 0%, var(--caramel) ${percent}%, var(--cream-soft) ${percent}%, var(--cream-soft) 100%)`;
+                // الصفحة من اليمين لليسار: التعبئة تبدأ من اليمين مع النقطة
+                const dir = getComputedStyle(budgetRange).direction === "rtl" ? "to left" : "to right";
+                budgetRange.style.background = `linear-gradient(${dir}, var(--caramel) 0%, var(--caramel) ${percent}%, var(--cream-soft) ${percent}%, var(--cream-soft) 100%)`;
+        }
+
+        function syncBudgetUI() {
+                if (budgetRange) {
+                        budgetRange.min = minBudgetFor();
+                        budgetRange.value = state.budget;
+                }
+                if (budgetDisplay) budgetDisplay.textContent = formatNumber(state.budget);
+                const minLabel = document.getElementById("budgetMinLabel");
+                if (minLabel) minLabel.textContent = arabicDigits(formatNumber(minBudgetFor()));
+                updateBudgetTrack();
         }
 
         budgetRange?.addEventListener("input", () => {
@@ -3970,26 +3864,20 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         updateBudgetTrack();
 
-        // ===== نوع الرحلة =====
+        // ===== نوع الرحلة (أول خطوة) =====
         document.querySelectorAll(".trip-card").forEach((card) => {
                 card.addEventListener("click", () => {
                         document.querySelectorAll(".trip-card").forEach((c) => c.classList.remove("active"));
                         card.classList.add("active");
                         state.tripType = card.dataset.type;
 
-                        // شهر العسل: أشخاص يبدأ من ٢ والميزانية من ٢٠٠٠٠
-                        if (state.tripType === "honeymoon") {
-                                if (state.people < 2) {
-                                        state.people = 2;
-                                        if (peopleDisplay) peopleDisplay.textContent = state.people;
-                                }
-                                if (state.budget < 20000) {
-                                        state.budget = 20000;
-                                        if (budgetRange) budgetRange.value = 20000;
-                                        if (budgetDisplay) budgetDisplay.textContent = formatNumber(20000);
-                                        updateBudgetTrack();
-                                }
-                        }
+                        // كل نوع له أقل ميزانية وأقل عدد مسافرين
+                        state.budget = Math.max(minBudgetFor(), state.budget);
+                        const minPeople = TYPE_MIN_PEOPLE[state.tripType] || 1;
+                        if (state.tripType === "honeymoon") state.people = 2;
+                        else if (state.people < minPeople) state.people = minPeople;
+                        if (peopleDisplay) peopleDisplay.textContent = state.people;
+                        syncBudgetUI();
 
                         updateNextButtonState();
                         renderTicketStub();
@@ -3998,6 +3886,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // ===== عدد المسافرين =====
         increasePeople?.addEventListener("click", () => {
+                if (state.tripType === "honeymoon") return; // شهر العسل شخصين
                 if (state.people < 20) {
                         state.people++;
                         if (peopleDisplay) peopleDisplay.textContent = state.people;
@@ -4005,7 +3894,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
         });
         decreasePeople?.addEventListener("click", () => {
-                const minPeople = state.tripType === "honeymoon" ? 2 : 1;
+                const minPeople = TYPE_MIN_PEOPLE[state.tripType] || 1;
                 if (state.people > minPeople) {
                         state.people--;
                         if (peopleDisplay) peopleDisplay.textContent = state.people;
@@ -4129,7 +4018,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         function updateNextButtonState() {
                 if (!nextBtn) return;
-                if (state.step === 2) {
+                if (state.step === 1) {
                         nextBtn.disabled = !state.tripType;
                 } else if (state.step === 6) {
                         nextBtn.disabled = state.activities.length === 0;
@@ -4177,9 +4066,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 state.isSkipAll = false;
                 state.activities = [];
 
-                if (budgetRange) budgetRange.value = 3000;
-                if (budgetDisplay) budgetDisplay.textContent = "3,000";
-                updateBudgetTrack();
+                syncBudgetUI();
                 if (peopleDisplay) peopleDisplay.textContent = "1";
                 if (durationDisplay) durationDisplay.textContent = "5";
                 document.querySelectorAll(".trip-card").forEach((c) => c.classList.remove("active"));
@@ -4213,31 +4100,28 @@ document.addEventListener("DOMContentLoaded", () => {
                 return Math.min(100, Math.max(0, score));
         }
 
-        // ===== ملاحظة الميزانية (تحذير أو إيجابي) =====
+        // ===== ملاحظة الميزانية =====
         function budgetNoteHtml(country) {
-                const daysAffordable = Math.floor(state.budget / country.dailyCost);
-
-                if (daysAffordable >= state.duration) {
-                        return `
+                const cost = tripCost(country);
+                const left = state.budget - cost;
+                return `
             <div class="bp-note ok">
                 <span class="note-icon">✅</span>
-                <span>ميزانيتك (${formatNumber(state.budget)} ريال) تكفي رحلتك كاملة (${arabicDigits(state.duration)} ${state.duration === 1 ? "يوم" : "أيام"})، وتزيد.</span>
+                <span>التكلفة التقريبية ${formatNumber(cost)} ريال لـ${arabicDigits(state.people)} ${state.people === 1 ? "مسافر" : "مسافرين"} و${arabicDigits(state.duration)} ${state.duration === 1 ? "يوم" : "أيام"} (بدون الطيران)${left >= 500 ? `، ويبقى لك ${formatNumber(left)} ريال` : ""}.</span>
             </div>`;
-                }
+        }
 
-                if (daysAffordable <= 0) {
-                        return `
-            <div class="bp-note warn">
-                <span class="note-icon">⚠️</span>
-                <span>ميزانيتك (${formatNumber(state.budget)} ريال) أقل من تكلفة يوم واحد هنا. جرّب تزود الميزانية أو تختار وجهة أوفر.</span>
-            </div>`;
-                }
-
+        // رسالة لطيفة لما تكون الاختيارات أكبر من الميزانية
+        function impossibleHtml(pool) {
+                const costs = pool.map(tripCost);
+                const need = costs.length ? Math.ceil(Math.min(...costs) / 500) * 500 : 0;
                 return `
-        <div class="bp-note warn">
-            <span class="note-icon">⚠️</span>
-            <span>ميزانيتك ما تكفي ${arabicDigits(state.duration)} ${state.duration === 1 ? "يوم" : "أيام"}. تقدر تقعد <strong>${arabicDigits(daysAffordable)} ${daysAffordable === 1 ? "يوم" : "أيام"}</strong> بهذا المبلغ.</span>
-        </div>`;
+            <div class="no-results plan-impossible">
+                <div style="font-size:42px;line-height:1.2">🌴</div>
+                <h3 style="margin:8px 0 6px">في الجنة إن شاء الله 😄</h3>
+                <p style="margin:0">ميزانيتك (${formatNumber(state.budget)} ريال) ما تكفي ${arabicDigits(state.duration)} ${state.duration === 1 ? "يوم" : "أيام"}${state.hotelStars ? ` في فندق ${arabicDigits(state.hotelStars)} نجوم` : ""} لـ${arabicDigits(state.people)} ${state.people === 1 ? "مسافر" : "مسافرين"}.</p>
+                ${need ? `<p style="margin:6px 0 0">أقل ميزانية تقريبية لهالخيارات: <strong>${formatNumber(need)} ريال</strong>. جرّب تقلل الأيام أو نجوم الفندق، أو تزود الميزانية.</p>` : ""}
+            </div>`;
         }
 
         // ===== كرت بطاقة الصعود =====
@@ -4328,20 +4212,9 @@ document.addEventListener("DOMContentLoaded", () => {
         // ===== منع تكرار نفس الدولة مرتين متتاليتين بالاختيار العشوائي =====
         function pickRandomCountry() {
                 const lastId = localStorage.getItem("sofrhLastRandomCountry");
-                let pool = countries.filter((c) => Math.floor(state.budget / c.dailyCost) >= state.duration);
-                pool = pool.filter((c) => isActive(c));
-                if (pool.length === 0) {
-                        pool = countries.filter((c) => Math.floor(state.budget / c.dailyCost) >= 1);
-                        pool = pool.filter((c) => isActive(c));
-                }
-                if (pool.length === 0) {
-                        pool = countries.filter((c) => isActive(c));
-                }
-                // تصفية حسب القارة لو مختارة
-                if (state.continent) {
-                        const continentPool = pool.filter((c) => (c._continent || c.continent) === state.continent);
-                        if (continentPool.length > 0) pool = continentPool;
-                }
+                let pool = countries.filter((c) => isActive(c) && fitsTripType(c) && tripCost(c) <= state.budget);
+                if (state.continent) pool = pool.filter((c) => (c._continent || c.continent) === state.continent);
+                if (pool.length === 0) return null;
                 if (pool.length > 1 && lastId) {
                         const filtered = pool.filter((c) => c.id !== lastId);
                         if (filtered.length > 0) pool = filtered;
@@ -4426,6 +4299,21 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (resultsContiFilter) resultsContiFilter.style.display = "none";
                 currentFilterContinent = null;
 
+                // الدول المناسبة لنوع الرحلة والقارة، واللي تكفيها الميزانية فعلاً
+                const eligible = countries.filter((c) => isActive(c) && fitsTripType(c)
+                        && (!state.continent || (c._continent || c.continent) === state.continent));
+                const affordable = eligible.filter((c) => tripCost(c) <= state.budget);
+
+                if (affordable.length === 0) {
+                        if (resultsTitle) resultsTitle.textContent = "نراجع خطتك";
+                        if (resultsSubtitle) resultsSubtitle.textContent = "";
+                        if (resultsSearchWrap) resultsSearchWrap.style.display = "none";
+                        if (rerollBtn) rerollBtn.style.display = "none";
+                        resultsGrid.classList.remove("random-mode");
+                        resultsGrid.innerHTML = impossibleHtml(eligible);
+                        return;
+                }
+
                 if (state.isRandom) {
                         const picked = pickRandomCountry();
                         const scoredCountry = { ...picked, score: calculateMatch(picked) };
@@ -4443,19 +4331,17 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (rerollBtn) rerollBtn.style.display = "none";
                 if (resultsSearchWrap) resultsSearchWrap.style.display = "block";
 
-                let pool = countries;
+                const pool = affordable;
                 if (state.continent) {
-                        pool = countries.filter((c) => (c._continent || c.continent) === state.continent);
                         if (resultsTitle) resultsTitle.textContent = `أفضل وجهات ${continentNames[state.continent] || ""} لك`;
                 } else {
                         if (resultsTitle) resultsTitle.textContent = "أفضل وجهات العالم لك";
                 }
                 if (resultsSubtitle) {
-                        resultsSubtitle.textContent = `كل الدول ظاهرة مرتبة من الأقرب لاختياراتك — ${arabicDigits(pool.length)} وجهة`;
+                        resultsSubtitle.textContent = `وجهات تكفيها ميزانيتك، مرتبة من الأقرب لاختياراتك — ${arabicDigits(pool.length)} وجهة`;
                 }
 
                 currentResultsList = pool
-                        .filter((c) => isActive(c))
                         .map((c) => ({ ...c, score: calculateMatch(c) }))
                         .sort((a, b) => b.score - a.score);
                 currentResultsSkipMode = false;

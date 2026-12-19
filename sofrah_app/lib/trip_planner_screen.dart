@@ -165,15 +165,15 @@ const _activities = [
 ];
 
 const _stepsMeta = [
-  ['الميزانية', 'BUDGET'],
   ['نوع الرحلة', 'TRIP TYPE'],
+  ['الميزانية', 'BUDGET'],
   ['المسافرين والمدة', 'TRAVELERS'],
   ['الفندق', 'HOTEL'],
   ['الوجهة', 'DESTINATION'],
   ['الفعاليات', 'ACTIVITIES'],
 ];
 
-String _ar(num n) {
+String _ar(Object n) {
   const d = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
   return '$n'.split('').map((c) => int.tryParse(c) != null ? d[int.parse(c)] : c).join();
 }
@@ -192,6 +192,20 @@ String _tripLabel(String? t) =>
     t == 'youth' ? 'شبابية' : t == 'family' ? 'عائلية' : t == 'honeymoon' ? 'شهر عسل' : '—';
 
 String _days(int n) => n == 1 ? 'يوم' : 'أيام';
+
+// ── حساب التكلفة (نفس معادلة plan.js في الموقع) ───────────────────────
+// dailyCost = تكلفة الفرد باليوم بدون الطيران. الفندق يرفعها، وكل مسافر
+// إضافي يكلف أقل لأنهم يتشاركون الغرف.
+const _typeMinBudget = {'youth': 3000, 'family': 15000, 'honeymoon': 15000};
+const _typeMinPeople = {'youth': 1, 'family': 2, 'honeymoon': 2};
+const _hotelFactor = {3: 1.0, 4: 1.35, 5: 1.9};
+const _maxBudget = 100000;
+
+int _tripCost(PlanCountry c, {required int people, required int duration, int? stars}) {
+  final hotel = stars == null ? 1.0 : (_hotelFactor[stars] ?? 1.0);
+  final ppl = 1 + 0.7 * (people - 1);
+  return (c.dailyCost * hotel * ppl * duration).round();
+}
 
 // ═══════════════════════════════════════════════════════════════════════
 
@@ -237,8 +251,19 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     } catch (_) {}
   }
 
+  int get _minBudget => _typeMinBudget[_tripType] ?? 3000;
+
+  int _cost(PlanCountry c) => _tripCost(c, people: _people, duration: _duration, stars: _hotelStars);
+
+  bool _fits(PlanCountry c) => _tripType == null || c.tripTypes.contains(_tripType);
+
+  /// الدول المناسبة لنوع الرحلة والقارة
+  List<PlanCountry> _eligible(List<PlanCountry> all) => all
+      .where((c) => c.isActive && _fits(c) && (_continent == null || c.continent == _continent))
+      .toList();
+
   bool get _nextEnabled {
-    if (_step == 2) return _tripType != null;
+    if (_step == 1) return _tripType != null;
     if (_step == 6) return _acts.isNotEmpty;
     return true;
   }
@@ -275,18 +300,12 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   }
 
   PlanCountry? _pickRandom(List<PlanCountry> all) {
-    var pool = all.where((c) => c.isActive && _budget ~/ c.dailyCost >= _duration).toList();
-    if (pool.isEmpty) pool = all.where((c) => c.isActive && _budget ~/ c.dailyCost >= 1).toList();
-    if (pool.isEmpty) pool = all.where((c) => c.isActive).toList();
-    if (_continent != null) {
-      final cp = pool.where((c) => c.continent == _continent).toList();
-      if (cp.isNotEmpty) pool = cp;
-    }
+    var pool = _eligible(all).where((c) => _cost(c) <= _budget).toList();
+    if (pool.isEmpty) return null;
     if (pool.length > 1 && _lastRandomId != null) {
       final f = pool.where((c) => c.id != _lastRandomId).toList();
       if (f.isNotEmpty) pool = f;
     }
-    if (pool.isEmpty) return null;
     final pick = pool[Random().nextInt(pool.length)];
     _lastRandomId = pick.id;
     return pick;
@@ -505,36 +524,6 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     switch (_step) {
       case 1:
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _q(pal, 'كم ميزانيتك للفرد؟', 'بدون تذاكر الطيران'),
-          Center(
-            child: Text.rich(TextSpan(children: [
-              TextSpan(text: _fmt(_budget), style: AppText.mono(size: 34, weight: FontWeight.w700, color: pal.brand)),
-              TextSpan(text: '  ﷼', style: AppText.sans(size: 18, weight: FontWeight.w600, color: pal.ink3)),
-            ])),
-          ),
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              activeTrackColor: AppColors.accent,
-              inactiveTrackColor: pal.soft,
-              thumbColor: AppColors.accent,
-              overlayColor: AppColors.accent.withValues(alpha: 0.15),
-            ),
-            child: Slider(
-              min: 3000,
-              max: 30000,
-              divisions: 54,
-              value: _budget.toDouble().clamp(3000.0, 30000.0),
-              onChanged: (v) => setState(() => _budget = v.round()),
-            ),
-          ),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text('٣,٠٠٠', style: AppText.mono(size: 12, color: pal.ink3)),
-            Text('٣٠,٠٠٠+', style: AppText.mono(size: 12, color: pal.ink3)),
-          ]),
-        ]);
-
-      case 2:
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _q(pal, 'وش نوع رحلتك؟'),
           Row(children: [
             for (final t in _tripTypes)
@@ -546,9 +535,13 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                     selected: _tripType == t[0],
                     onTap: () => setState(() {
                       _tripType = t[0];
+                      // كل نوع له أقل ميزانية وأقل عدد مسافرين (شهر العسل شخصين)
+                      if (_budget < _minBudget) _budget = _minBudget;
+                      final minP = _typeMinPeople[_tripType] ?? 1;
                       if (_tripType == 'honeymoon') {
-                        if (_people < 2) _people = 2;
-                        if (_budget < 20000) _budget = 20000;
+                        _people = 2;
+                      } else if (_people < minP) {
+                        _people = minP;
                       }
                     }),
                     child: Column(children: [
@@ -563,12 +556,42 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           ]),
         ]);
 
+      case 2:
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _q(pal, 'كم ميزانية سفرتك؟', 'ميزانية الرحلة كاملة لكل المسافرين، بدون تذاكر الطيران'),
+          Center(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: _fmt(_budget), style: AppText.mono(size: 34, weight: FontWeight.w700, color: pal.brand)),
+              TextSpan(text: '  ﷼', style: AppText.sans(size: 18, weight: FontWeight.w600, color: pal.ink3)),
+            ])),
+          ),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: AppColors.accent,
+              inactiveTrackColor: pal.soft,
+              thumbColor: AppColors.accent,
+              overlayColor: AppColors.accent.withValues(alpha: 0.15),
+            ),
+            child: Slider(
+              min: _minBudget.toDouble(),
+              max: _maxBudget.toDouble(),
+              divisions: (_maxBudget - _minBudget) ~/ 500,
+              value: _budget.toDouble().clamp(_minBudget.toDouble(), _maxBudget.toDouble()),
+              onChanged: (v) => setState(() => _budget = (v / 500).round() * 500),
+            ),
+          ),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text(_ar(_fmt(_minBudget)), style: AppText.mono(size: 12, color: pal.ink3)),
+            Text('${_ar(_fmt(_maxBudget))}+', style: AppText.mono(size: 12, color: pal.ink3)),
+          ]),
+        ]);
+
       case 3:
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _q(pal, 'كم عدد المسافرين، وكم مدة الإقامة؟', 'حدد العدد والمدة بالأيام'),
           _counter(pal, 'عدد المسافرين', 'PAX', _people,
-              dec: _people > (_tripType == 'honeymoon' ? 2 : 1) ? () => setState(() => _people--) : null,
-              inc: _people < 20 ? () => setState(() => _people++) : null),
+              dec: _people > (_typeMinPeople[_tripType] ?? 1) ? () => setState(() => _people--) : null,
+              inc: _tripType != 'honeymoon' && _people < 20 ? () => setState(() => _people++) : null),
           const SizedBox(height: 10),
           _counter(pal, 'مدة الإقامة', 'NIGHTS', _duration,
               dec: _duration > 1 ? () => setState(() => _duration--) : null,
@@ -806,10 +829,55 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         });
       if (_filterContinent != null) list = list.where((c) => c.continent == _filterContinent).toList();
     } else {
-      final pool = _continent != null ? all.where((c) => c.continent == _continent).toList() : all;
+      final pool = _eligible(all).where((c) => _cost(c) <= _budget).toList();
       title = _continent != null ? 'أفضل وجهات ${_continentNames[_continent]} لك' : 'أفضل وجهات العالم لك';
-      subtitle = 'مرتبة من الأقرب لاختياراتك — ${_ar(pool.where((c) => c.isActive).length)} وجهة متاحة';
-      list = pool.where((c) => c.isActive).toList()..sort((a, b) => _match(b).compareTo(_match(a)));
+      subtitle = 'وجهات تكفيها ميزانيتك، مرتبة من الأقرب لاختياراتك — ${_ar(pool.length)} وجهة';
+      list = pool..sort((a, b) => _match(b).compareTo(_match(a)));
+    }
+
+    // اختيارات أكبر من الميزانية: لا نتائج، رسالة لطيفة
+    if (!skip && _eligible(all).every((c) => _cost(c) > _budget)) {
+      final costs = _eligible(all).map(_cost).toList();
+      final need = costs.isEmpty ? 0 : ((costs.reduce(min) / 500).ceil() * 500);
+      final hotel = _hotelStars == null ? '' : ' في فندق ${_ar(_hotelStars!)} نجوم';
+      final ppl = '${_ar(_people)} ${_people == 1 ? 'مسافر' : 'مسافرين'}';
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: pal.surface,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: pal.line),
+          ),
+          child: Column(children: [
+            const Text('🌴', style: TextStyle(fontSize: 42)),
+            const SizedBox(height: 8),
+            Text('في الجنة إن شاء الله 😄', textAlign: TextAlign.center, style: AppText.h2(pal.brand)),
+            const SizedBox(height: 8),
+            Text(
+              'ميزانيتك (${_fmt(_budget)} ريال) ما تكفي ${_ar(_duration)} ${_days(_duration)}$hotel لـ$ppl.',
+              textAlign: TextAlign.center,
+              style: AppText.body(pal.ink2),
+            ),
+            if (need > 0) ...[
+              const SizedBox(height: 6),
+              Text(
+                'أقل ميزانية تقريبية لهالخيارات: ${_fmt(need)} ريال. جرّب تقلل الأيام أو نجوم الفندق، أو تزود الميزانية.',
+                textAlign: TextAlign.center,
+                style: AppText.small(pal.ink3),
+              ),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 14),
+        SfPrimaryButton(
+          label: 'عدّل خطتي',
+          onPressed: () => setState(() {
+            _mode = _Mode.wizard;
+            _step = 2;
+          }),
+        ),
+      ]);
     }
 
     if (_mode != _Mode.random && _query.isNotEmpty) {
@@ -902,6 +970,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               classLabel: _tripLabel(_tripType),
               budget: _budget,
               duration: _duration,
+              people: _people,
+              cost: _cost(list[i]),
               onOpen: () => _openCountry(list[i]),
               onSave: skip ? null : () => _savePlan(list[i]),
             ),
@@ -921,6 +991,8 @@ class _PassCard extends StatelessWidget {
   final String classLabel;
   final int budget;
   final int duration;
+  final int people;
+  final int cost;
   final VoidCallback onOpen;
   final VoidCallback? onSave;
 
@@ -934,6 +1006,8 @@ class _PassCard extends StatelessWidget {
     required this.classLabel,
     required this.budget,
     required this.duration,
+    required this.people,
+    required this.cost,
     required this.onOpen,
     required this.onSave,
   });
@@ -958,13 +1032,11 @@ class _PassCard extends StatelessWidget {
 
     Widget? note;
     if (!skipMode) {
-      final affordable = budget ~/ c.dailyCost;
-      final ok = affordable >= duration;
+      final left = budget - cost;
+      final ok = left >= 0;
       final text = ok
-          ? 'ميزانيتك (${_fmt(budget)} ريال) تكفي رحلتك كاملة (${_ar(duration)} ${_days(duration)})، وتزيد.'
-          : affordable <= 0
-              ? 'ميزانيتك (${_fmt(budget)} ريال) أقل من تكلفة يوم واحد هنا. جرّب تزود الميزانية أو تختار وجهة أوفر.'
-              : 'ميزانيتك ما تكفي ${_ar(duration)} ${_days(duration)}. تقدر تقعد ${_ar(affordable)} ${_days(affordable)} بهذا المبلغ.';
+          ? 'التكلفة التقريبية ${_fmt(cost)} ريال لـ${_ar(people)} ${people == 1 ? 'مسافر' : 'مسافرين'} و${_ar(duration)} ${_days(duration)} (بدون الطيران)${left >= 500 ? '، ويبقى لك ${_fmt(left)} ريال' : ''}.'
+          : 'التكلفة التقريبية ${_fmt(cost)} ريال، أكثر من ميزانيتك.';
       note = Container(
         margin: const EdgeInsets.only(top: 12),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
