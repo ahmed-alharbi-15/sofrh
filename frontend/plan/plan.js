@@ -26,6 +26,12 @@ document.addEventListener("DOMContentLoaded", () => {
         // الأرقام مبنية على متوسطات بيانات سفر حقيقية منشورة (مثل Budget Your Trip) ومحوّلة لتقريب بالريال السعودي
         // ملاحظة: تم استبعاد عدد قليل من الدول التي تشهد حالياً نزاعات مسلحة فعلية لعدم وجود بنية سياحية آمنة فيها
         // عدّل القيم والصور لاحقاً حسب بياناتك الفعلية — مسار الصور img/{id}.jpg
+        // meta: وصف مخفي ما يظهر للمستخدم، يستخدمه الكود للفلترة والترتيب فقط
+        //   fit: مناسبة الدولة لكل نوع رحلة 0-3 (honeymoon / family / youth)
+        //   strength: قوة الدولة في كل فعالية 0-3 (beaches, sea, mountains, safari, amusement, resorts, museums, landmarks)
+        //   tier: فئة الميزانية من dailyCost (economy ≤180، mid ≤350، premium ≤600، luxury أعلى)
+        //   halal: سهولة الأكل الحلال 0-3 · region: منطقة للتنويع · months: أفضل شهور الزيارة · themes: طابع الرحلة
+        //   tripTypes و activities تحت مشتقة من meta (نوع الرحلة: honeymoon/family ≥2، youth ≥1 — الفعالية ≥2)
         const countries =
                 [
                         {
@@ -39,15 +45,19 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 7,
                                 "tripTypes": [
                                         "family",
-                                        "honeymoon"
+                                        "honeymoon",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "beaches",
                                         "amusement",
                                         "resorts",
-                                        "landmarks"
+                                        "landmarks",
+                                        "sea",
+                                        "museums"
                                 ],
-                                "bestTime": "نوفمبر - مارس"
+                                "bestTime": "نوفمبر - مارس",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 3, "sea": 2, "mountains": 1, "safari": 1, "amusement": 3, "resorts": 3, "museums": 2, "landmarks": 3}, "tier": "premium", "halal": 3, "region": "gulf", "months": [11,12,1,2,3], "themes": ["city", "shopping", "desert", "luxury"]}
                         },
                         {
                                 "id": "qatar",
@@ -60,15 +70,18 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 6,
                                 "tripTypes": [
                                         "family",
-                                        "honeymoon"
+                                        "honeymoon",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "beaches",
                                         "museums",
                                         "landmarks",
-                                        "resorts"
+                                        "resorts",
+                                        "amusement"
                                 ],
-                                "bestTime": "نوفمبر - مارس"
+                                "bestTime": "نوفمبر - مارس",
+                                "meta": {"fit": {"honeymoon": 2, "family": 3, "youth": 2}, "strength": {"beaches": 2, "sea": 1, "mountains": 0, "safari": 0, "amusement": 2, "resorts": 3, "museums": 3, "landmarks": 2}, "tier": "premium", "halal": 3, "region": "gulf", "months": [11,12,1,2,3], "themes": ["city", "shopping", "culture", "desert"]}
                         },
                         {
                                 "id": "kuwait",
@@ -84,10 +97,12 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "youth"
                                 ],
                                 "activities": [
-                                        "beaches",
-                                        "landmarks"
+                                        "landmarks",
+                                        "amusement",
+                                        "museums"
                                 ],
-                                "bestTime": "نوفمبر - مارس"
+                                "bestTime": "نوفمبر - مارس",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 2}, "strength": {"beaches": 1, "sea": 1, "mountains": 0, "safari": 0, "amusement": 2, "resorts": 1, "museums": 2, "landmarks": 2}, "tier": "mid", "halal": 3, "region": "gulf", "months": [11,12,1,2,3], "themes": ["city", "shopping", "food"]}
                         },
                         {
                                 "id": "bahrain",                                "nameAr": "البحرين",
@@ -104,9 +119,13 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "beaches",
                                         "landmarks",
-                                        "amusement"
+                                        "amusement",
+                                        "sea",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "نوفمبر - مارس"
+                                "bestTime": "نوفمبر - مارس",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 2}, "strength": {"beaches": 2, "sea": 2, "mountains": 0, "safari": 0, "amusement": 2, "resorts": 2, "museums": 2, "landmarks": 2}, "tier": "mid", "halal": 3, "region": "gulf", "months": [11,12,1,2,3], "themes": ["city", "culture", "food"]}
                         },
                         {
                                 "id": "oman",                                "nameAr": "عمان",
@@ -125,9 +144,12 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "mountains",
                                         "beaches",
                                         "sea",
-                                        "landmarks"
+                                        "landmarks",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "أكتوبر - أبريل"
+                                "bestTime": "أكتوبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 3, "sea": 3, "mountains": 3, "safari": 1, "amusement": 0, "resorts": 3, "museums": 2, "landmarks": 3}, "tier": "mid", "halal": 3, "region": "gulf", "months": [10,11,12,1,2,3,4], "themes": ["nature", "desert", "relax", "diving", "adventure"]}
                         },
                         {
                                 "id": "saudi",
@@ -147,9 +169,13 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "landmarks",
                                         "mountains",
                                         "beaches",
-                                        "resorts"
+                                        "resorts",
+                                        "sea",
+                                        "amusement",
+                                        "museums"
                                 ],
-                                "bestTime": "أكتوبر - أبريل"
+                                "bestTime": "أكتوبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 2, "family": 3, "youth": 3}, "strength": {"beaches": 2, "sea": 3, "mountains": 3, "safari": 1, "amusement": 2, "resorts": 2, "museums": 2, "landmarks": 3}, "tier": "mid", "halal": 3, "region": "gulf", "months": [10,11,12,1,2,3,4], "themes": ["religious", "culture", "desert", "nature", "diving"]}
                         },
                         {
                                 "id": "jordan",                                "nameAr": "الأردن",
@@ -167,9 +193,12 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "landmarks",
                                         "mountains",
-                                        "sea"
+                                        "sea",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "مارس - مايو"
+                                "bestTime": "مارس - مايو",
+                                "meta": {"fit": {"honeymoon": 2, "family": 3, "youth": 3}, "strength": {"beaches": 1, "sea": 2, "mountains": 2, "safari": 1, "amusement": 0, "resorts": 2, "museums": 2, "landmarks": 3}, "tier": "premium", "halal": 3, "region": "levant", "months": [3,4,5,9,10,11], "themes": ["culture", "desert", "adventure"]}
                         },
                         {
                                 "id": "lebanon",
@@ -180,16 +209,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 250,
                                 "durationMin": 4,
                                 "durationMax": 7,
-                                "tripTypes": [
-                                        "youth",
-                                        "family"
-                                ],
+                                "tripTypes": ["youth", "family"],
                                 "activities": [
                                         "mountains",
                                         "landmarks",
-                                        "beaches"
+                                        "beaches",
+                                        "sea",
+                                        "museums"
                                 ],
-                                "bestTime": "أبريل - يونيو"
+                                "bestTime": "أبريل - يونيو",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 2, "sea": 2, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 1, "museums": 2, "landmarks": 3}, "tier": "mid", "halal": 3, "region": "levant", "months": [4,5,6,9,10], "themes": ["food", "culture", "nature"]}
                         },
                         {
                                 "id": "turkey",
@@ -211,9 +240,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "mountains",
                                         "landmarks",
                                         "museums",
-                                        "amusement"
+                                        "amusement",
+                                        "resorts"
                                 ],
-                                "bestTime": "أبريل - يونيو"
+                                "bestTime": "أبريل - يونيو",
+                                "meta": {"fit": {"honeymoon": 2, "family": 3, "youth": 3}, "strength": {"beaches": 2, "sea": 2, "mountains": 2, "safari": 0, "amusement": 2, "resorts": 2, "museums": 3, "landmarks": 3}, "tier": "mid", "halal": 3, "region": "turkey_caucasus", "months": [4,5,6,9,10], "themes": ["culture", "shopping", "food", "city"]}
                         },
                         {
                                 "id": "maldives",
@@ -225,14 +256,17 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 5,
                                 "durationMax": 10,
                                 "tripTypes": [
-                                        "honeymoon"
+                                        "honeymoon",
+                                        "family",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "beaches",
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "نوفمبر - أبريل"
+                                "bestTime": "نوفمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 3, "family": 2, "youth": 1}, "strength": {"beaches": 3, "sea": 3, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 3, "museums": 0, "landmarks": 0}, "tier": "luxury", "halal": 2, "region": "indian_ocean", "months": [11,12,1,2,3,4], "themes": ["islands", "relax", "diving", "luxury"]}
                         },
                         {
                                 "id": "srilanka",
@@ -243,18 +277,17 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 200,
                                 "durationMin": 7,
                                 "durationMax": 12,
-                                "tripTypes": [
-                                        "family",
-                                        "youth"
-                                ],
+                                "tripTypes": ["family", "youth"],
                                 "activities": [
                                         "safari",
                                         "mountains",
                                         "beaches",
                                         "sea",
-                                        "landmarks"
+                                        "landmarks",
+                                        "resorts"
                                 ],
-                                "bestTime": "ديسمبر - مارس"
+                                "bestTime": "ديسمبر - مارس",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 3, "sea": 2, "mountains": 2, "safari": 3, "amusement": 0, "resorts": 2, "museums": 1, "landmarks": 3}, "tier": "mid", "halal": 1, "region": "south_asia", "months": [12,1,2,3,4], "themes": ["nature", "culture", "wildlife"]}
                         },
                         {
                                 "id": "china",
@@ -272,9 +305,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "museums",
                                         "landmarks",
-                                        "amusement"
+                                        "amusement",
+                                        "mountains"
                                 ],
-                                "bestTime": "مارس - مايو"
+                                "bestTime": "مارس - مايو",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 2, "safari": 1, "amusement": 3, "resorts": 1, "museums": 3, "landmarks": 3}, "tier": "mid", "halal": 1, "region": "east_asia", "months": [4,5,9,10], "themes": ["culture", "city", "food", "shopping"]}
                         },
                         {
                                 "id": "korea",
@@ -285,13 +320,19 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 420,
                                 "durationMin": 6,
                                 "durationMax": 10,
-                                "tripTypes": ["youth", "family", "honeymoon"],
+                                "tripTypes": [
+                                        "youth",
+                                        "family",
+                                        "honeymoon"
+                                ],
                                 "activities": [
                                         "amusement",
                                         "museums",
-                                        "landmarks"
+                                        "landmarks",
+                                        "mountains"
                                 ],
-                                "bestTime": "مارس - مايو"
+                                "bestTime": "مارس - مايو",
+                                "meta": {"fit": {"honeymoon": 2, "family": 3, "youth": 3}, "strength": {"beaches": 1, "sea": 1, "mountains": 2, "safari": 0, "amusement": 3, "resorts": 1, "museums": 2, "landmarks": 2}, "tier": "premium", "halal": 1, "region": "east_asia", "months": [4,5,6,9,10,11], "themes": ["city", "shopping", "culture", "food"]}
                         },
                         {
                                 "id": "japan",
@@ -311,9 +352,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "landmarks",
                                         "museums",
                                         "amusement",
-                                        "mountains"
+                                        "mountains",
+                                        "resorts"
                                 ],
-                                "bestTime": "مارس - مايو"
+                                "bestTime": "مارس - مايو",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 1, "sea": 1, "mountains": 3, "safari": 0, "amusement": 3, "resorts": 2, "museums": 3, "landmarks": 3}, "tier": "premium", "halal": 1, "region": "east_asia", "months": [3,4,5,10,11], "themes": ["culture", "city", "food", "shopping", "snow"]}
                         },
                         {
                                 "id": "thailand",
@@ -333,9 +376,12 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "beaches",
                                         "sea",
                                         "landmarks",
-                                        "amusement"
+                                        "amusement",
+                                        "mountains",
+                                        "resorts"
                                 ],
-                                "bestTime": "نوفمبر - فبراير"
+                                "bestTime": "نوفمبر - فبراير",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 3, "sea": 3, "mountains": 2, "safari": 1, "amusement": 2, "resorts": 3, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 2, "region": "southeast_asia", "months": [11,12,1,2,3], "themes": ["islands", "food", "shopping", "relax", "diving"]}
                         },
                         {
                                 "id": "vietnam",
@@ -346,17 +392,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 225,
                                 "durationMin": 7,
                                 "durationMax": 12,
-                                "tripTypes": [
-                                        "youth",
-                                        "family"
-                                ],
+                                "tripTypes": ["youth", "family"],
                                 "activities": [
                                         "beaches",
                                         "sea",
                                         "mountains",
-                                        "landmarks"
+                                        "landmarks",
+                                        "resorts"
                                 ],
-                                "bestTime": "فبراير - أبريل"
+                                "bestTime": "فبراير - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 2, "sea": 3, "mountains": 3, "safari": 0, "amusement": 1, "resorts": 2, "museums": 1, "landmarks": 3}, "tier": "mid", "halal": 1, "region": "southeast_asia", "months": [2,3,4,8,9,10], "themes": ["nature", "food", "culture"]}
                         },
                         {
                                 "id": "indonesia",
@@ -376,9 +421,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "beaches",
                                         "sea",
                                         "mountains",
-                                        "landmarks"
+                                        "landmarks",
+                                        "resorts"
                                 ],
-                                "bestTime": "أبريل - أكتوبر"
+                                "bestTime": "أبريل - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 2, "youth": 3}, "strength": {"beaches": 3, "sea": 3, "mountains": 3, "safari": 1, "amusement": 1, "resorts": 3, "museums": 1, "landmarks": 3}, "tier": "mid", "halal": 3, "region": "southeast_asia", "months": [4,5,6,7,8,9,10], "themes": ["islands", "nature", "relax", "diving"]}
                         },
                         {
                                 "id": "malaysia",
@@ -389,13 +436,22 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 230,
                                 "durationMin": 5,
                                 "durationMax": 9,
-                                "tripTypes": ["youth", "family", "honeymoon"],
+                                "tripTypes": [
+                                        "youth",
+                                        "family",
+                                        "honeymoon"
+                                ],
                                 "activities": [
                                         "beaches",
                                         "landmarks",
-                                        "amusement"
+                                        "amusement",
+                                        "sea",
+                                        "mountains",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "يونيو - أغسطس"
+                                "bestTime": "يونيو - أغسطس",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 3, "sea": 2, "mountains": 2, "safari": 1, "amusement": 3, "resorts": 3, "museums": 2, "landmarks": 3}, "tier": "mid", "halal": 3, "region": "southeast_asia", "months": [3,4,5,6,7,8,9,10], "themes": ["nature", "shopping", "city", "islands", "food"]}
                         },
                         {
                                 "id": "singapore",
@@ -406,16 +462,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 580,
                                 "durationMin": 3,
                                 "durationMax": 5,
-                                "tripTypes": [
-                                        "family",
-                                        "youth"
-                                ],
+                                "tripTypes": ["family", "youth"],
                                 "activities": [
                                         "amusement",
                                         "landmarks",
-                                        "museums"
+                                        "museums",
+                                        "resorts"
                                 ],
-                                "bestTime": "فبراير - أبريل"
+                                "bestTime": "فبراير - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 3, "youth": 3}, "strength": {"beaches": 1, "sea": 1, "mountains": 0, "safari": 0, "amusement": 3, "resorts": 2, "museums": 3, "landmarks": 3}, "tier": "premium", "halal": 2, "region": "southeast_asia", "months": [2,3,4,7,8,9], "themes": ["city", "shopping", "food"]}
                         },
                         {
                                 "id": "philippines",
@@ -430,9 +485,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "beaches",
                                         "sea",
-                                        "landmarks"
+                                        "mountains",
+                                        "resorts"
                                 ],
-                                "bestTime": "ديسمبر - مايو"
+                                "bestTime": "ديسمبر - مايو",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 3, "sea": 3, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 2, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 1, "region": "southeast_asia", "months": [12,1,2,3,4,5], "themes": ["islands", "diving", "nature"]}
                         },
                         {
                                 "id": "india",
@@ -450,9 +507,13 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "landmarks",
                                         "museums",
-                                        "mountains"
+                                        "mountains",
+                                        "beaches",
+                                        "safari",
+                                        "resorts"
                                 ],
-                                "bestTime": "أكتوبر - مارس"
+                                "bestTime": "أكتوبر - مارس",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 2, "sea": 1, "mountains": 3, "safari": 3, "amusement": 1, "resorts": 2, "museums": 3, "landmarks": 3}, "tier": "economy", "halal": 2, "region": "south_asia", "months": [10,11,12,1,2,3], "themes": ["culture", "food", "religious", "nature"]}
                         },
                         {
                                 "id": "nepal",                                "nameAr": "نيبال",
@@ -467,9 +528,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "activities": [
                                         "mountains",
-                                        "landmarks"
+                                        "landmarks",
+                                        "safari"
                                 ],
-                                "bestTime": "أكتوبر - نوفمبر"
+                                "bestTime": "أكتوبر - نوفمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 2, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "economy", "halal": 1, "region": "south_asia", "months": [3,4,5,10,11], "themes": ["adventure", "nature", "snow"]}
                         },
                         {
                                 "id": "cambodia",
@@ -481,14 +544,14 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 4,
                                 "durationMax": 7,
                                 "tripTypes": [
-                                        "youth",
-                                        "family"
+                                        "youth"
                                 ],
                                 "activities": [
                                         "landmarks",
                                         "museums"
                                 ],
-                                "bestTime": "نوفمبر - فبراير"
+                                "bestTime": "نوفمبر - فبراير",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 1, "sea": 1, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 1, "museums": 2, "landmarks": 3}, "tier": "mid", "halal": 1, "region": "southeast_asia", "months": [11,12,1,2,3], "themes": ["culture"]}
                         },
                         {
                                 "id": "laos",
@@ -506,7 +569,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "نوفمبر - فبراير"
+                                "bestTime": "نوفمبر - فبراير",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 1, "museums": 1, "landmarks": 2}, "tier": "economy", "halal": 1, "region": "southeast_asia", "months": [11,12,1,2,3], "themes": ["nature", "culture"]}
                         },
                                                 {
                                 "id": "taiwan",
@@ -525,9 +589,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "mountains",
                                         "landmarks",
-                                        "amusement"
+                                        "amusement",
+                                        "museums"
                                 ],
-                                "bestTime": "أكتوبر - ديسمبر"
+                                "bestTime": "أكتوبر - ديسمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 1, "sea": 1, "mountains": 3, "safari": 0, "amusement": 2, "resorts": 0, "museums": 2, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "east_asia", "months": [10,11,12,1,2,3,4], "themes": ["food", "city", "nature"]}
                         },
                         {
                                 "id": "georgia",                                "nameAr": "جورجيا",
@@ -544,9 +610,12 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "activities": [
                                         "mountains",
-                                        "landmarks"
+                                        "landmarks",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 1, "sea": 1, "mountains": 3, "safari": 0, "amusement": 1, "resorts": 2, "museums": 2, "landmarks": 2}, "tier": "economy", "halal": 1, "region": "turkey_caucasus", "months": [5,6,7,8,9,10], "themes": ["nature", "food", "snow"]}
                         },
                         {
                                 "id": "armenia",
@@ -563,9 +632,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "activities": [
                                         "mountains",
-                                        "landmarks"
+                                        "landmarks",
+                                        "museums"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 1, "museums": 2, "landmarks": 3}, "tier": "economy", "halal": 1, "region": "turkey_caucasus", "months": [5,6,7,8,9,10], "themes": ["culture", "nature"]}
                         },
                         {
                                 "id": "azerbaijan",
@@ -576,12 +647,19 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 190,
                                 "durationMin": 4,
                                 "durationMax": 7,
-                                "tripTypes": ["youth", "family", "honeymoon"],
+                                "tripTypes": [
+                                        "youth",
+                                        "family",
+                                        "honeymoon"
+                                ],
                                 "activities": [
                                         "mountains",
-                                        "landmarks"
+                                        "landmarks",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "أبريل - يونيو"
+                                "bestTime": "أبريل - يونيو",
+                                "meta": {"fit": {"honeymoon": 2, "family": 3, "youth": 3}, "strength": {"beaches": 1, "sea": 1, "mountains": 3, "safari": 0, "amusement": 1, "resorts": 2, "museums": 2, "landmarks": 3}, "tier": "mid", "halal": 3, "region": "turkey_caucasus", "months": [4,5,6,9,10], "themes": ["city", "nature", "culture", "snow"]}
                         },
                         {
                                 "id": "kazakhstan",
@@ -593,13 +671,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 5,
                                 "durationMax": 9,
                                 "tripTypes": [
-                                        "youth"
+                                        "youth",
+                                        "family"
                                 ],
                                 "activities": [
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 1, "resorts": 1, "museums": 1, "landmarks": 2}, "tier": "economy", "halal": 2, "region": "central_asia", "months": [5,6,7,8,9], "themes": ["nature", "snow", "city"]}
                         },
                         {
                                 "id": "iran",
@@ -611,15 +691,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 6,
                                 "durationMax": 10,
                                 "tripTypes": [
-                                        "youth",
-                                        "family"
+                                        "youth"
                                 ],
                                 "activities": [
                                         "landmarks",
                                         "museums",
                                         "mountains"
                                 ],
-                                "bestTime": "مارس - مايو"
+                                "bestTime": "مارس - مايو",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 2}, "strength": {"beaches": 1, "sea": 1, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 0, "museums": 3, "landmarks": 3}, "tier": "economy", "halal": 3, "region": "west_asia", "months": [3,4,5,9,10,11], "themes": ["culture", "religious"]}
                         },
                         {
                                 "id": "pakistan",
@@ -637,7 +717,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "مارس - مايو"
+                                "bestTime": "مارس - مايو",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "economy", "halal": 3, "region": "south_asia", "months": [4,5,6,7,8,9,10], "themes": ["nature", "adventure", "religious"]}
                         },
                         {
                                 "id": "bangladesh",
@@ -654,7 +735,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "landmarks"
                                 ],
-                                "bestTime": "أكتوبر - مارس"
+                                "bestTime": "أكتوبر - مارس",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 2}, "strength": {"beaches": 1, "sea": 1, "mountains": 0, "safari": 1, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "economy", "halal": 3, "region": "south_asia", "months": [11,12,1,2], "themes": ["nature"]}
                         },
                         {
                                 "id": "bhutan",
@@ -670,7 +752,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "مارس - مايو"
+                                "bestTime": "مارس - مايو",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 1, "museums": 1, "landmarks": 3}, "tier": "luxury", "halal": 0, "region": "south_asia", "months": [3,4,5,10,11], "themes": ["nature", "culture"]}
                         },
                         {
                                 "id": "myanmar",
@@ -688,7 +771,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "landmarks",
                                         "museums"
                                 ],
-                                "bestTime": "نوفمبر - فبراير"
+                                "bestTime": "نوفمبر - فبراير",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 2}, "strength": {"beaches": 1, "sea": 1, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 2, "landmarks": 3}, "tier": "economy", "halal": 1, "region": "southeast_asia", "months": [11,12,1,2], "themes": ["culture"]}
                         },
                         {
                                 "id": "brunei",
@@ -700,13 +784,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 3,
                                 "durationMax": 5,
                                 "tripTypes": [
-                                        "family"
+                                        "family",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "landmarks",
-                                        "mountains"
+                                        "museums"
                                 ],
-                                "bestTime": "مارس - أبريل"
+                                "bestTime": "مارس - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 3, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 1, "amusement": 1, "resorts": 1, "museums": 2, "landmarks": 2}, "tier": "mid", "halal": 3, "region": "southeast_asia", "months": [1,2,3,4,5], "themes": ["religious", "culture", "nature"]}
                         },
                         {
                                 "id": "mongolia",
@@ -724,7 +810,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "mountains",
                                         "safari"
                                 ],
-                                "bestTime": "يونيو - سبتمبر"
+                                "bestTime": "يونيو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 2, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 1}, "tier": "economy", "halal": 1, "region": "central_asia", "months": [6,7,8], "themes": ["adventure", "nature"]}
                         },
                         {
                                 "id": "uzbekistan",
@@ -743,7 +830,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "landmarks",
                                         "museums"
                                 ],
-                                "bestTime": "مارس - مايو"
+                                "bestTime": "مارس - مايو",
+                                "meta": {"fit": {"honeymoon": 1, "family": 3, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 1, "museums": 3, "landmarks": 3}, "tier": "economy", "halal": 3, "region": "central_asia", "months": [4,5,9,10], "themes": ["culture", "religious", "food"]}
                         },
                         {
                                 "id": "kyrgyzstan",
@@ -760,7 +848,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "mountains"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "economy", "halal": 3, "region": "central_asia", "months": [6,7,8,9], "themes": ["adventure", "nature"]}
                         },
                         {
                                 "id": "tajikistan",
@@ -777,7 +866,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "mountains"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "economy", "halal": 3, "region": "central_asia", "months": [6,7,8,9], "themes": ["adventure", "nature"]}
                         },
                         {
                                 "id": "turkmenistan",
@@ -794,7 +884,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "landmarks"
                                 ],
-                                "bestTime": "مارس - مايو"
+                                "bestTime": "مارس - مايو",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 3, "region": "central_asia", "months": [4,5,9,10], "themes": ["culture", "desert"]}
                         },
                         {
                                 "id": "timorleste",
@@ -812,7 +903,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "beaches",
                                         "sea"
                                 ],
-                                "bestTime": "مايو - نوفمبر"
+                                "bestTime": "مايو - نوفمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 2}, "strength": {"beaches": 2, "sea": 3, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "economy", "halal": 1, "region": "southeast_asia", "months": [5,6,7,8,9,10,11], "themes": ["diving", "nature"]}
                         },
                         {
                                 "id": "egypt",
@@ -832,9 +924,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "landmarks",
                                         "museums",
                                         "sea",
-                                        "beaches"
+                                        "beaches",
+                                        "resorts"
                                 ],
-                                "bestTime": "أكتوبر - أبريل"
+                                "bestTime": "أكتوبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 3, "sea": 3, "mountains": 1, "safari": 1, "amusement": 1, "resorts": 3, "museums": 3, "landmarks": 3}, "tier": "economy", "halal": 3, "region": "north_africa", "months": [10,11,12,1,2,3,4], "themes": ["culture", "diving", "relax", "religious"]}
                         },
                         {
                                 "id": "morocco",
@@ -853,9 +947,12 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "landmarks",
                                         "mountains",
-                                        "beaches"
+                                        "beaches",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "مارس - مايو"
+                                "bestTime": "مارس - مايو",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 2, "sea": 1, "mountains": 3, "safari": 1, "amusement": 0, "resorts": 2, "museums": 2, "landmarks": 3}, "tier": "mid", "halal": 3, "region": "north_africa", "months": [3,4,5,9,10,11], "themes": ["culture", "food", "desert", "shopping"]}
                         },
                         {
                                 "id": "tunisia",
@@ -866,16 +963,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 150,
                                 "durationMin": 5,
                                 "durationMax": 9,
-                                "tripTypes": [
-                                        "family",
-                                        "youth"
-                                ],
+                                "tripTypes": ["family", "youth"],
                                 "activities": [
                                         "beaches",
                                         "sea",
-                                        "landmarks"
+                                        "landmarks",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "مارس - مايو"
+                                "bestTime": "مارس - مايو",
+                                "meta": {"fit": {"honeymoon": 1, "family": 3, "youth": 3}, "strength": {"beaches": 3, "sea": 2, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 2, "museums": 2, "landmarks": 2}, "tier": "economy", "halal": 3, "region": "north_africa", "months": [4,5,6,9,10], "themes": ["relax", "culture", "desert"]}
                         },
                         {
                                 "id": "kenya",
@@ -888,9 +985,13 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 10,
                                 "tripTypes": ["youth", "family"],
                                 "activities": [
-                                        "safari"
+                                        "safari",
+                                        "beaches",
+                                        "sea",
+                                        "resorts"
                                 ],
-                                "bestTime": "يونيو - أكتوبر"
+                                "bestTime": "يونيو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 2, "sea": 2, "mountains": 1, "safari": 3, "amusement": 0, "resorts": 2, "museums": 0, "landmarks": 1}, "tier": "premium", "halal": 1, "region": "east_africa", "months": [1,2,7,8,9,10], "themes": ["wildlife", "adventure"]}
                         },
                         {
                                 "id": "rwanda",
@@ -901,12 +1002,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 750,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth"
+                                ],
                                 "activities": [
                                         "safari",
                                         "mountains"
                                 ],
-                                "bestTime": "يونيو - سبتمبر"
+                                "bestTime": "يونيو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 3, "amusement": 0, "resorts": 1, "museums": 1, "landmarks": 1}, "tier": "luxury", "halal": 1, "region": "east_africa", "months": [6,7,8,9,12,1,2], "themes": ["wildlife", "nature"]}
                         },
                         {
                                 "id": "southafrica",
@@ -926,9 +1030,13 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "safari",
                                         "landmarks",
                                         "mountains",
-                                        "beaches"
+                                        "beaches",
+                                        "sea",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 2, "sea": 2, "mountains": 3, "safari": 3, "amusement": 1, "resorts": 2, "museums": 2, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "southern_africa", "months": [9,10,11,12,1,2,3,4], "themes": ["wildlife", "nature", "city", "food"]}
                         },
                         {
                                 "id": "tanzania",
@@ -946,9 +1054,13 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "activities": [
                                         "safari",
-                                        "beaches"
+                                        "beaches",
+                                        "sea",
+                                        "mountains",
+                                        "resorts"
                                 ],
-                                "bestTime": "يونيو - أكتوبر"
+                                "bestTime": "يونيو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 3, "sea": 3, "mountains": 2, "safari": 3, "amusement": 0, "resorts": 3, "museums": 0, "landmarks": 1}, "tier": "luxury", "halal": 2, "region": "east_africa", "months": [1,2,6,7,8,9,10], "themes": ["wildlife", "islands", "relax"]}
                         },
                         {
                                 "id": "ethiopia",
@@ -966,7 +1078,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "أكتوبر - يناير"
+                                "bestTime": "أكتوبر - يناير",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 1, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 3}, "tier": "economy", "halal": 2, "region": "horn_africa", "months": [10,11,12,1,2,3], "themes": ["culture", "adventure"]}
                         },
                         {
                                 "id": "namibia",
@@ -977,12 +1090,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 350,
                                 "durationMin": 7,
                                 "durationMax": 12,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth"
+                                ],
                                 "activities": [
                                         "safari",
-                                        "mountains"
+                                        "mountains",
+                                        "landmarks"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 1, "mountains": 2, "safari": 3, "amusement": 0, "resorts": 1, "museums": 0, "landmarks": 2}, "tier": "mid", "halal": 0, "region": "southern_africa", "months": [5,6,7,8,9,10], "themes": ["desert", "wildlife", "adventure"]}
                         },
                         {
                                 "id": "uganda",
@@ -1000,7 +1117,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "safari",
                                         "mountains"
                                 ],
-                                "bestTime": "يونيو - سبتمبر"
+                                "bestTime": "يونيو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 2, "safari": 3, "amusement": 0, "resorts": 1, "museums": 0, "landmarks": 1}, "tier": "premium", "halal": 1, "region": "east_africa", "months": [6,7,8,9,12,1,2], "themes": ["wildlife", "adventure"]}
                         },
                         {
                                 "id": "seychelles",
@@ -1012,14 +1130,17 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 5,
                                 "durationMax": 9,
                                 "tripTypes": [
-                                        "honeymoon"
+                                        "honeymoon",
+                                        "family",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "beaches",
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "أبريل - مايو"
+                                "bestTime": "أبريل - مايو",
+                                "meta": {"fit": {"honeymoon": 3, "family": 2, "youth": 1}, "strength": {"beaches": 3, "sea": 3, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 3, "museums": 0, "landmarks": 0}, "tier": "luxury", "halal": 1, "region": "indian_ocean", "months": [4,5,10,11], "themes": ["islands", "relax", "diving", "luxury"]}
                         },
                         {
                                 "id": "mauritius",
@@ -1032,14 +1153,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 10,
                                 "tripTypes": [
                                         "honeymoon",
-                                        "family"
+                                        "family",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "beaches",
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "مايو - ديسمبر"
+                                "bestTime": "مايو - ديسمبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 2}, "strength": {"beaches": 3, "sea": 3, "mountains": 1, "safari": 0, "amusement": 1, "resorts": 3, "museums": 1, "landmarks": 1}, "tier": "premium", "halal": 2, "region": "indian_ocean", "months": [5,6,7,8,9,10,11,12], "themes": ["islands", "relax"]}
                         },
                         {
                                 "id": "algeria",
@@ -1058,7 +1181,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "landmarks",
                                         "mountains"
                                 ],
-                                "bestTime": "مارس - مايو"
+                                "bestTime": "مارس - مايو",
+                                "meta": {"fit": {"honeymoon": 0, "family": 2, "youth": 3}, "strength": {"beaches": 1, "sea": 1, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 3}, "tier": "economy", "halal": 3, "region": "north_africa", "months": [3,4,5,10,11], "themes": ["desert", "culture"]}
                         },
                         {
                                 "id": "nigeria",
@@ -1072,10 +1196,9 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "landmarks"
-                                ],
-                                "bestTime": "نوفمبر - فبراير"
+                                "activities": [],
+                                "bestTime": "نوفمبر - فبراير",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 1}, "tier": "mid", "halal": 2, "region": "west_africa", "months": [11,12,1,2], "themes": ["city"]}
                         },
                         {
                                 "id": "ghana",
@@ -1093,7 +1216,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "beaches",
                                         "landmarks"
                                 ],
-                                "bestTime": "نوفمبر - مارس"
+                                "bestTime": "نوفمبر - مارس",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 2}, "strength": {"beaches": 2, "sea": 1, "mountains": 0, "safari": 1, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 2, "region": "west_africa", "months": [11,12,1,2,3], "themes": ["culture"]}
                         },
                         {
                                 "id": "senegal",
@@ -1111,7 +1235,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "beaches",
                                         "landmarks"
                                 ],
-                                "bestTime": "نوفمبر - مايو"
+                                "bestTime": "نوفمبر - مايو",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 2, "sea": 1, "mountains": 0, "safari": 1, "amusement": 0, "resorts": 1, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 3, "region": "west_africa", "months": [11,12,1,2,3,4,5], "themes": ["culture"]}
                         },
                         {
                                 "id": "ivorycoast",
@@ -1126,10 +1251,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "youth"
                                 ],
                                 "activities": [
-                                        "beaches",
-                                        "landmarks"
+                                        "beaches"
                                 ],
-                                "bestTime": "نوفمبر - فبراير"
+                                "bestTime": "نوفمبر - فبراير",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 2}, "strength": {"beaches": 2, "sea": 1, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 1, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 2, "region": "west_africa", "months": [11,12,1,2,3], "themes": []}
                         },
                         {
                                 "id": "cameroon",
@@ -1147,7 +1272,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "mountains",
                                         "safari"
                                 ],
-                                "bestTime": "نوفمبر - فبراير"
+                                "bestTime": "نوفمبر - فبراير",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 1, "sea": 0, "mountains": 2, "safari": 2, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 2, "region": "central_africa", "months": [11,12,1,2], "themes": ["nature"]}
                         },
                         {
                                 "id": "gabon",
@@ -1164,7 +1290,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "safari"
                                 ],
-                                "bestTime": "يونيو - سبتمبر"
+                                "bestTime": "يونيو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 1, "sea": 1, "mountains": 1, "safari": 2, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "central_africa", "months": [6,7,8,9], "themes": ["wildlife"]}
                         },
                         {
                                 "id": "congo",
@@ -1181,7 +1308,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "safari"
                                 ],
-                                "bestTime": "يونيو - سبتمبر"
+                                "bestTime": "يونيو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 2, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "central_africa", "months": [6,7,8,9], "themes": ["wildlife"]}
                         },
                         {
                                 "id": "zambia",
@@ -1192,11 +1320,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 480,
                                 "durationMin": 6,
                                 "durationMax": 9,
-                                "tripTypes": ["youth"],
-                                "activities": [
-                                        "safari"
+                                "tripTypes": [
+                                        "youth"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "activities": [
+                                        "safari",
+                                        "landmarks"
+                                ],
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 3, "amusement": 0, "resorts": 1, "museums": 0, "landmarks": 2}, "tier": "premium", "halal": 1, "region": "southern_africa", "months": [5,6,7,8,9,10], "themes": ["wildlife", "adventure"]}
                         },
                         {
                                 "id": "zimbabwe",
@@ -1207,12 +1339,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 420,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth"
+                                ],
                                 "activities": [
                                         "safari",
                                         "landmarks"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 3, "amusement": 0, "resorts": 1, "museums": 0, "landmarks": 2}, "tier": "premium", "halal": 1, "region": "southern_africa", "months": [5,6,7,8,9,10], "themes": ["wildlife"]}
                         },
                         {
                                 "id": "botswana",
@@ -1225,9 +1360,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 9,
                                 "tripTypes": ["youth"],
                                 "activities": [
-                                        "safari"
+                                        "safari",
+                                        "resorts"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 3, "amusement": 0, "resorts": 2, "museums": 0, "landmarks": 0}, "tier": "luxury", "halal": 1, "region": "southern_africa", "months": [5,6,7,8,9,10], "themes": ["wildlife", "luxury"]}
                         },
                         {
                                 "id": "mozambique",
@@ -1238,12 +1375,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 350,
                                 "durationMin": 5,
                                 "durationMax": 9,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth"
+                                ],
                                 "activities": [
                                         "beaches",
-                                        "sea"
+                                        "sea",
+                                        "resorts"
                                 ],
-                                "bestTime": "مايو - نوفمبر"
+                                "bestTime": "مايو - نوفمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 3, "sea": 3, "mountains": 0, "safari": 1, "amusement": 0, "resorts": 2, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 1, "region": "southern_africa", "months": [5,6,7,8,9,10,11], "themes": ["islands", "diving"]}
                         },
                         {
                                 "id": "malawi",
@@ -1258,10 +1399,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "youth"
                                 ],
                                 "activities": [
-                                        "safari",
-                                        "beaches"
+                                        "safari"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 3}, "strength": {"beaches": 1, "sea": 1, "mountains": 1, "safari": 2, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "mid", "halal": 1, "region": "southern_africa", "months": [5,6,7,8,9,10], "themes": ["nature"]}
                         },
                         {
                                 "id": "madagascar",
@@ -1272,12 +1413,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 280,
                                 "durationMin": 7,
                                 "durationMax": 12,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth"
+                                ],
                                 "activities": [
                                         "beaches",
-                                        "safari"
+                                        "safari",
+                                        "sea"
                                 ],
-                                "bestTime": "أبريل - نوفمبر"
+                                "bestTime": "أبريل - نوفمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 2, "sea": 2, "mountains": 1, "safari": 2, "amusement": 0, "resorts": 1, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 1, "region": "indian_ocean", "months": [4,5,6,7,8,9,10,11], "themes": ["nature", "wildlife"]}
                         },
                         {
                                 "id": "comoros",
@@ -1290,12 +1435,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 300,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth"
+                                ],
                                 "activities": [
                                         "beaches",
                                         "sea"
                                 ],
-                                "bestTime": "مايو - نوفمبر"
+                                "bestTime": "مايو - نوفمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 0, "youth": 2}, "strength": {"beaches": 2, "sea": 2, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 1, "museums": 0, "landmarks": 0}, "tier": "mid", "halal": 3, "region": "indian_ocean", "months": [5,6,7,8,9,10], "themes": ["islands"]}
                         },
                         {
                                 "id": "capeverde",
@@ -1306,13 +1454,17 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 350,
                                 "durationMin": 5,
                                 "durationMax": 9,
-                                "tripTypes": ["family"],
+                                "tripTypes": [
+                                        "family",
+                                        "youth"
+                                ],
                                 "activities": [
                                         "beaches",
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "نوفمبر - يونيو"
+                                "bestTime": "نوفمبر - يونيو",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 2}, "strength": {"beaches": 3, "sea": 2, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 2, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 0, "region": "west_africa", "months": [11,12,1,2,3,4,5,6], "themes": ["relax", "islands"]}
                         },
                         {
                                 "id": "gambia",
@@ -1324,13 +1476,13 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 5,
                                 "durationMax": 8,
                                 "tripTypes": [
-                                        "youth",
-                                        "family"
+                                        "youth"
                                 ],
                                 "activities": [
                                         "beaches"
                                 ],
-                                "bestTime": "نوفمبر - مايو"
+                                "bestTime": "نوفمبر - مايو",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 2}, "strength": {"beaches": 2, "sea": 1, "mountains": 0, "safari": 1, "amusement": 0, "resorts": 1, "museums": 0, "landmarks": 0}, "tier": "mid", "halal": 3, "region": "west_africa", "months": [11,12,1,2,3,4,5], "themes": ["relax"]}
                         },
                         {
                                 "id": "benin",
@@ -1347,7 +1499,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "landmarks"
                                 ],
-                                "bestTime": "نوفمبر - فبراير"
+                                "bestTime": "نوفمبر - فبراير",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 1, "sea": 0, "mountains": 0, "safari": 1, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 2, "region": "west_africa", "months": [11,12,1,2,3], "themes": ["culture"]}
                         },
                         {
                                 "id": "togo",
@@ -1361,11 +1514,9 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "beaches",
-                                        "landmarks"
-                                ],
-                                "bestTime": "نوفمبر - مارس"
+                                "activities": [],
+                                "bestTime": "نوفمبر - مارس",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 1, "sea": 0, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 2, "region": "west_africa", "months": [11,12,1,2,3], "themes": []}
                         },
                         {
                                 "id": "djibouti",
@@ -1380,10 +1531,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "youth"
                                 ],
                                 "activities": [
-                                        "sea",
-                                        "mountains"
+                                        "sea"
                                 ],
-                                "bestTime": "نوفمبر - فبراير"
+                                "bestTime": "نوفمبر - فبراير",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 2}, "strength": {"beaches": 1, "sea": 2, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 3, "region": "horn_africa", "months": [11,12,1,2], "themes": ["diving", "desert"]}
                         },
                         {
                                 "id": "angola",
@@ -1398,10 +1549,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "youth"
                                 ],
                                 "activities": [
-                                        "beaches",
-                                        "landmarks"
+                                        "beaches"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 2, "sea": 1, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "premium", "halal": 1, "region": "southern_africa", "months": [5,6,7,8,9], "themes": []}
                         },
                         {
                                 "id": "mauritania",
@@ -1416,10 +1567,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "youth"
                                 ],
                                 "activities": [
-                                        "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "نوفمبر - فبراير"
+                                "bestTime": "نوفمبر - فبراير",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 1, "sea": 0, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 2}, "tier": "mid", "halal": 3, "region": "north_africa", "months": [11,12,1,2,3], "themes": ["desert"]}
                         },
                         {
                                 "id": "guinea",
@@ -1433,11 +1584,9 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "beaches",
-                                        "mountains"
-                                ],
-                                "bestTime": "نوفمبر - مارس"
+                                "activities": [],
+                                "bestTime": "نوفمبر - مارس",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 1, "sea": 0, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "mid", "halal": 3, "region": "west_africa", "months": [11,12,1,2,3,4], "themes": []}
                         },
                         {
                                 "id": "iceland",
@@ -1456,7 +1605,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "يونيو - أغسطس"
+                                "bestTime": "يونيو - أغسطس",
+                                "meta": {"fit": {"honeymoon": 3, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 1, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 1, "museums": 1, "landmarks": 2}, "tier": "luxury", "halal": 0, "region": "northern_europe", "months": [6,7,8], "themes": ["nature", "adventure", "snow"]}
                         },
                         {
                                 "id": "uk",
@@ -1474,9 +1624,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "activities": [
                                         "landmarks",
-                                        "museums"
+                                        "museums",
+                                        "amusement"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 3, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 0, "amusement": 2, "resorts": 1, "museums": 3, "landmarks": 3}, "tier": "luxury", "halal": 2, "region": "western_europe", "months": [5,6,7,8,9], "themes": ["city", "shopping", "culture"]}
                         },
                         {
                                 "id": "france",
@@ -1494,9 +1646,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "activities": [
                                         "landmarks",
-                                        "museums"
+                                        "museums",
+                                        "beaches",
+                                        "sea",
+                                        "mountains",
+                                        "amusement",
+                                        "resorts"
                                 ],
-                                "bestTime": "أبريل - يونيو"
+                                "bestTime": "أبريل - يونيو",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 2, "sea": 2, "mountains": 2, "safari": 0, "amusement": 3, "resorts": 2, "museums": 3, "landmarks": 3}, "tier": "premium", "halal": 1, "region": "western_europe", "months": [4,5,6,9,10], "themes": ["city", "culture", "food", "shopping"]}
                         },
                         {
                                 "id": "italy",
@@ -1515,9 +1673,13 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "landmarks",
                                         "museums",
-                                        "beaches"
+                                        "beaches",
+                                        "sea",
+                                        "mountains",
+                                        "resorts"
                                 ],
-                                "bestTime": "أبريل - يونيو"
+                                "bestTime": "أبريل - يونيو",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 3, "sea": 3, "mountains": 2, "safari": 0, "amusement": 1, "resorts": 2, "museums": 3, "landmarks": 3}, "tier": "luxury", "halal": 1, "region": "southern_europe", "months": [4,5,6,9,10], "themes": ["culture", "food"]}
                         },
                         {
                                 "id": "spain",
@@ -1536,9 +1698,14 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "beaches",
                                         "landmarks",
-                                        "museums"
+                                        "museums",
+                                        "sea",
+                                        "mountains",
+                                        "amusement",
+                                        "resorts"
                                 ],
-                                "bestTime": "أبريل - يونيو"
+                                "bestTime": "أبريل - يونيو",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 3, "sea": 3, "mountains": 2, "safari": 0, "amusement": 2, "resorts": 2, "museums": 3, "landmarks": 3}, "tier": "premium", "halal": 1, "region": "southern_europe", "months": [4,5,6,9,10], "themes": ["culture", "food", "relax"]}
                         },
                         {
                                 "id": "germany",
@@ -1555,9 +1722,12 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "activities": [
                                         "landmarks",
-                                        "museums"
+                                        "museums",
+                                        "mountains",
+                                        "amusement"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 3, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 2, "safari": 0, "amusement": 2, "resorts": 1, "museums": 3, "landmarks": 3}, "tier": "premium", "halal": 1, "region": "western_europe", "months": [5,6,7,8,9], "themes": ["city", "culture"]}
                         },
                         {
                                 "id": "switzerland",
@@ -1570,13 +1740,17 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 9,
                                 "tripTypes": [
                                         "honeymoon",
-                                        "family"
+                                        "family",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "mountains",
-                                        "landmarks"
+                                        "landmarks",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "يونيو - سبتمبر"
+                                "bestTime": "يونيو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 1, "resorts": 2, "museums": 2, "landmarks": 2}, "tier": "luxury", "halal": 1, "region": "western_europe", "months": [6,7,8,9,12,1,2,3], "themes": ["nature", "snow", "luxury"]}
                         },
                         {
                                 "id": "greece",
@@ -1595,9 +1769,12 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "beaches",
                                         "sea",
-                                        "landmarks"
+                                        "landmarks",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 2, "youth": 3}, "strength": {"beaches": 3, "sea": 3, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 2, "museums": 3, "landmarks": 3}, "tier": "premium", "halal": 1, "region": "southern_europe", "months": [5,6,9,10], "themes": ["islands", "culture", "relax"]}
                         },
                         {
                                 "id": "portugal",
@@ -1615,9 +1792,13 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "activities": [
                                         "beaches",
-                                        "landmarks"
+                                        "landmarks",
+                                        "sea",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "أبريل - يونيو"
+                                "bestTime": "أبريل - يونيو",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 3, "sea": 2, "mountains": 1, "safari": 0, "amusement": 1, "resorts": 2, "museums": 2, "landmarks": 3}, "tier": "mid", "halal": 1, "region": "southern_europe", "months": [4,5,6,9,10], "themes": ["relax", "food", "culture"]}
                         },
                         {
                                 "id": "netherlands",
@@ -1628,15 +1809,14 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 560,
                                 "durationMin": 4,
                                 "durationMax": 7,
-                                "tripTypes": [
-                                        "family",
-                                        "youth"
-                                ],
+                                "tripTypes": ["family", "youth"],
                                 "activities": [
                                         "landmarks",
-                                        "museums"
+                                        "museums",
+                                        "amusement"
                                 ],
-                                "bestTime": "أبريل - يونيو"
+                                "bestTime": "أبريل - يونيو",
+                                "meta": {"fit": {"honeymoon": 1, "family": 3, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 0, "amusement": 2, "resorts": 0, "museums": 3, "landmarks": 2}, "tier": "premium", "halal": 1, "region": "western_europe", "months": [4,5,9], "themes": ["city", "culture"]}
                         },
                         {
                                 "id": "austria",
@@ -1649,13 +1829,17 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 8,
                                 "tripTypes": [
                                         "family",
-                                        "honeymoon"
+                                        "honeymoon",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "mountains",
-                                        "landmarks"
+                                        "landmarks",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "يونيو - سبتمبر"
+                                "bestTime": "يونيو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 1, "resorts": 2, "museums": 3, "landmarks": 2}, "tier": "premium", "halal": 1, "region": "western_europe", "months": [6,7,8,9,12,1,2,3], "themes": ["nature", "snow", "culture"]}
                         },
                         {
                                 "id": "czechrepublic",
@@ -1666,12 +1850,17 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 300,
                                 "durationMin": 4,
                                 "durationMax": 7,
-                                "tripTypes": ["youth", "family", "honeymoon"],
+                                "tripTypes": [
+                                        "youth",
+                                        "family",
+                                        "honeymoon"
+                                ],
                                 "activities": [
                                         "landmarks",
                                         "museums"
                                 ],
-                                "bestTime": "أبريل - يونيو"
+                                "bestTime": "أبريل - يونيو",
+                                "meta": {"fit": {"honeymoon": 3, "family": 2, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 1, "museums": 2, "landmarks": 3}, "tier": "mid", "halal": 1, "region": "central_europe", "months": [4,5,6,9,10], "themes": ["city", "culture"]}
                         },
                         {
                                 "id": "hungary",
@@ -1682,15 +1871,14 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 270,
                                 "durationMin": 4,
                                 "durationMax": 7,
-                                "tripTypes": [
-                                        "youth",
-                                        "family"
-                                ],
+                                "tripTypes": ["youth", "family"],
                                 "activities": [
                                         "landmarks",
-                                        "museums"
+                                        "museums",
+                                        "resorts"
                                 ],
-                                "bestTime": "أبريل - يونيو"
+                                "bestTime": "أبريل - يونيو",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 2, "museums": 2, "landmarks": 3}, "tier": "mid", "halal": 1, "region": "central_europe", "months": [4,5,6,9,10], "themes": ["city", "culture"]}
                         },
                         {
                                 "id": "poland",
@@ -1707,9 +1895,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "activities": [
                                         "landmarks",
-                                        "museums"
+                                        "museums",
+                                        "mountains"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 1, "sea": 0, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 0, "museums": 2, "landmarks": 3}, "tier": "mid", "halal": 1, "region": "central_europe", "months": [5,6,7,8,9], "themes": ["city", "culture"]}
                         },
                         {
                                 "id": "croatia",
@@ -1728,9 +1918,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "beaches",
                                         "sea",
-                                        "landmarks"
+                                        "landmarks",
+                                        "resorts"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 2, "youth": 3}, "strength": {"beaches": 3, "sea": 3, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 2, "museums": 1, "landmarks": 3}, "tier": "mid", "halal": 1, "region": "balkans", "months": [5,6,9], "themes": ["islands", "relax", "culture"]}
                         },
                         {
                                 "id": "norway",
@@ -1743,13 +1935,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 10,
                                 "tripTypes": [
                                         "honeymoon",
-                                        "youth"
+                                        "youth",
+                                        "family"
                                 ],
                                 "activities": [
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "يونيو - أغسطس"
+                                "bestTime": "يونيو - أغسطس",
+                                "meta": {"fit": {"honeymoon": 3, "family": 2, "youth": 3}, "strength": {"beaches": 0, "sea": 1, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 1, "museums": 1, "landmarks": 2}, "tier": "luxury", "halal": 1, "region": "northern_europe", "months": [6,7,8], "themes": ["nature", "snow"]}
                         },
                         {
                                 "id": "sweden",
@@ -1766,9 +1960,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "activities": [
                                         "landmarks",
-                                        "mountains"
+                                        "mountains",
+                                        "museums"
                                 ],
-                                "bestTime": "مايو - أغسطس"
+                                "bestTime": "مايو - أغسطس",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 0, "sea": 1, "mountains": 2, "safari": 0, "amusement": 1, "resorts": 0, "museums": 2, "landmarks": 2}, "tier": "premium", "halal": 1, "region": "northern_europe", "months": [6,7,8], "themes": ["nature", "city"]}
                         },
                         {
                                 "id": "denmark",
@@ -1785,9 +1981,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "activities": [
                                         "landmarks",
-                                        "museums"
+                                        "museums",
+                                        "amusement"
                                 ],
-                                "bestTime": "مايو - أغسطس"
+                                "bestTime": "مايو - أغسطس",
+                                "meta": {"fit": {"honeymoon": 1, "family": 3, "youth": 2}, "strength": {"beaches": 0, "sea": 1, "mountains": 0, "safari": 0, "amusement": 2, "resorts": 0, "museums": 2, "landmarks": 2}, "tier": "premium", "halal": 1, "region": "northern_europe", "months": [6,7,8], "themes": ["city"]}
                         },
                         {
                                 "id": "finland",
@@ -1798,12 +1996,12 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 500,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": ["youth"],
+                                "tripTypes": ["youth", "family"],
                                 "activities": [
-                                        "mountains",
-                                        "landmarks"
+                                        "mountains"
                                 ],
-                                "bestTime": "ديسمبر - مارس"
+                                "bestTime": "ديسمبر - مارس",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 2, "safari": 0, "amusement": 1, "resorts": 1, "museums": 1, "landmarks": 1}, "tier": "premium", "halal": 1, "region": "northern_europe", "months": [12,1,2,3,6,7,8], "themes": ["snow", "nature"]}
                         },
                         {
                                 "id": "ireland",
@@ -1814,12 +2012,17 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 560,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": ["family", "youth"],
+                                "tripTypes": [
+                                        "family",
+                                        "youth"
+                                ],
                                 "activities": [
                                         "landmarks",
-                                        "mountains"
+                                        "mountains",
+                                        "museums"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 0, "sea": 1, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 0, "museums": 2, "landmarks": 2}, "tier": "premium", "halal": 1, "region": "western_europe", "months": [5,6,7,8,9], "themes": ["nature"]}
                         },
                         {
                                 "id": "russia",
@@ -1839,7 +2042,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "landmarks",
                                         "museums"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 0, "amusement": 1, "resorts": 1, "museums": 3, "landmarks": 3}, "tier": "mid", "halal": 2, "region": "eastern_europe", "months": [5,6,7,8,9], "themes": ["culture", "city", "snow"]}
                         },
                         {
                                 "id": "ukraine",
@@ -1858,7 +2062,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "landmarks",
                                         "museums"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 2, "landmarks": 2}, "tier": "economy", "halal": 1, "region": "eastern_europe", "months": [5,6,7,8,9], "themes": []}
                         },
                         {
                                 "id": "serbia",
@@ -1876,7 +2081,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "landmarks",
                                         "museums"
                                 ],
-                                "bestTime": "أبريل - أكتوبر"
+                                "bestTime": "أبريل - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 2, "landmarks": 2}, "tier": "economy", "halal": 2, "region": "balkans", "months": [5,6,7,8,9], "themes": ["city"]}
                         },
                         {
                                 "id": "belgium",
@@ -1895,7 +2101,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "landmarks",
                                         "museums"
                                 ],
-                                "bestTime": "أبريل - سبتمبر"
+                                "bestTime": "أبريل - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 0, "amusement": 1, "resorts": 0, "museums": 2, "landmarks": 3}, "tier": "premium", "halal": 1, "region": "western_europe", "months": [5,6,7,8,9], "themes": ["city", "food"]}
                         },
                         {
                                 "id": "luxembourg",
@@ -1907,12 +2114,14 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 2,
                                 "durationMax": 4,
                                 "tripTypes": [
-                                        "family"
+                                        "family",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "landmarks"
                                 ],
-                                "bestTime": "أبريل - سبتمبر"
+                                "bestTime": "أبريل - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "premium", "halal": 1, "region": "western_europe", "months": [5,6,7,8,9], "themes": []}
                         },
                         {
                                 "id": "monaco",
@@ -1925,14 +2134,17 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 2,
                                 "durationMax": 4,
                                 "tripTypes": [
-                                        "honeymoon"
+                                        "honeymoon",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "beaches",
                                         "landmarks",
-                                        "resorts"
+                                        "resorts",
+                                        "sea"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 1, "youth": 1}, "strength": {"beaches": 2, "sea": 2, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 3, "museums": 1, "landmarks": 2}, "tier": "luxury", "halal": 1, "region": "southern_europe", "months": [5,6,7,8,9], "themes": ["luxury"]}
                         },
                         {
                                 "id": "andorra",
@@ -1950,7 +2162,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "mountains"
                                 ],
-                                "bestTime": "ديسمبر - مارس"
+                                "bestTime": "ديسمبر - مارس",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 1, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "southern_europe", "months": [12,1,2,3,6,7,8], "themes": ["snow", "shopping"]}
                         },
                         {
                                 "id": "liechtenstein",
@@ -1962,12 +2175,13 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 2,
                                 "durationMax": 4,
                                 "tripTypes": [
-                                        "family"
+                                        "youth"
                                 ],
                                 "activities": [
                                         "mountains"
                                 ],
-                                "bestTime": "يونيو - سبتمبر"
+                                "bestTime": "يونيو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 1}, "tier": "premium", "halal": 1, "region": "western_europe", "months": [6,7,8,9], "themes": []}
                         },
                         {
                                 "id": "malta",
@@ -1986,9 +2200,12 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "beaches",
                                         "sea",
-                                        "landmarks"
+                                        "landmarks",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 2, "youth": 3}, "strength": {"beaches": 2, "sea": 3, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 2, "museums": 2, "landmarks": 3}, "tier": "premium", "halal": 1, "region": "southern_europe", "months": [5,6,9,10], "themes": ["diving", "culture"]}
                         },
                         {
                                 "id": "cyprus",
@@ -2001,14 +2218,17 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 8,
                                 "tripTypes": [
                                         "family",
-                                        "honeymoon"
+                                        "honeymoon",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "beaches",
                                         "sea",
-                                        "landmarks"
+                                        "landmarks",
+                                        "resorts"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 2}, "strength": {"beaches": 3, "sea": 2, "mountains": 1, "safari": 0, "amusement": 1, "resorts": 2, "museums": 1, "landmarks": 2}, "tier": "premium", "halal": 1, "region": "southern_europe", "months": [4,5,6,9,10], "themes": ["relax"]}
                         },
                         {
                                 "id": "slovenia",
@@ -2021,13 +2241,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 7,
                                 "tripTypes": [
                                         "family",
-                                        "honeymoon"
+                                        "honeymoon",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 2, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 1, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "central_europe", "months": [5,6,7,8,9], "themes": ["nature"]}
                         },
                         {
                                 "id": "slovakia",
@@ -2046,7 +2268,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "central_europe", "months": [5,6,7,8,9,12,1,2], "themes": ["nature", "snow"]}
                         },
                         {
                                 "id": "romania",
@@ -2065,7 +2288,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 3}, "tier": "mid", "halal": 1, "region": "eastern_europe", "months": [5,6,7,8,9], "themes": ["nature", "culture"]}
                         },
                         {
                                 "id": "bulgaria",
@@ -2082,9 +2306,12 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "activities": [
                                         "beaches",
-                                        "mountains"
+                                        "mountains",
+                                        "sea",
+                                        "landmarks"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 2, "sea": 2, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 1, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 2, "region": "balkans", "months": [6,7,8,9,12,1,2], "themes": ["relax", "snow"]}
                         },
                         {
                                 "id": "albania",
@@ -2095,14 +2322,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 170,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": [
-                                        "youth"
-                                ],
+                                "tripTypes": ["youth", "family"],
                                 "activities": [
                                         "beaches",
-                                        "mountains"
+                                        "mountains",
+                                        "sea",
+                                        "landmarks"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 3, "sea": 2, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 1, "museums": 1, "landmarks": 2}, "tier": "economy", "halal": 3, "region": "balkans", "months": [6,7,8,9], "themes": ["relax", "nature"]}
                         },
                         {
                                 "id": "bosnia",
@@ -2113,12 +2341,17 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 180,
                                 "durationMin": 4,
                                 "durationMax": 7,
-                                "tripTypes": ["youth", "honeymoon"],
+                                "tripTypes": [
+                                        "youth",
+                                        "honeymoon",
+                                        "family"
+                                ],
                                 "activities": [
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 2, "family": 3, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 1, "museums": 1, "landmarks": 2}, "tier": "economy", "halal": 3, "region": "balkans", "months": [5,6,7,8,9], "themes": ["nature", "culture"]}
                         },
                         {
                                 "id": "montenegro",
@@ -2131,13 +2364,18 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 7,
                                 "tripTypes": [
                                         "youth",
-                                        "honeymoon"
+                                        "honeymoon",
+                                        "family"
                                 ],
                                 "activities": [
                                         "beaches",
-                                        "mountains"
+                                        "mountains",
+                                        "sea",
+                                        "resorts",
+                                        "landmarks"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 2, "youth": 3}, "strength": {"beaches": 2, "sea": 2, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 2, "museums": 0, "landmarks": 2}, "tier": "mid", "halal": 2, "region": "balkans", "months": [5,6,7,8,9], "themes": ["nature", "relax"]}
                         },
                         {
                                 "id": "northmacedonia",
@@ -2155,7 +2393,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "economy", "halal": 2, "region": "balkans", "months": [5,6,7,8,9], "themes": ["nature"]}
                         },
                         {
                                 "id": "moldova",
@@ -2169,10 +2408,9 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "landmarks"
-                                ],
-                                "bestTime": "مايو - سبتمبر"
+                                "activities": [],
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 1}, "tier": "economy", "halal": 1, "region": "eastern_europe", "months": [5,6,7,8,9], "themes": []}
                         },
                         {
                                 "id": "belarus",
@@ -2189,7 +2427,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "landmarks"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "economy", "halal": 1, "region": "eastern_europe", "months": [5,6,7,8,9], "themes": []}
                         },
                         {
                                 "id": "lithuania",
@@ -2207,7 +2446,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "landmarks"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 1, "sea": 1, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "northern_europe", "months": [5,6,7,8,9], "themes": ["city"]}
                         },
                         {
                                 "id": "latvia",
@@ -2225,7 +2465,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "landmarks"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 1, "sea": 1, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "northern_europe", "months": [5,6,7,8,9], "themes": ["city"]}
                         },
                         {
                                 "id": "estonia",
@@ -2243,7 +2484,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "landmarks"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 1, "sea": 1, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "northern_europe", "months": [5,6,7,8,9], "themes": ["city"]}
                         },
                         {
                                 "id": "sanmarino",
@@ -2256,12 +2498,14 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 2,
                                 "durationMax": 3,
                                 "tripTypes": [
-                                        "family"
+                                        "family",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "landmarks"
                                 ],
-                                "bestTime": "أبريل - سبتمبر"
+                                "bestTime": "أبريل - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "southern_europe", "months": [5,6,7,8,9], "themes": []}
                         },
                         {
                                 "id": "kosovo",
@@ -2276,10 +2520,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "youth"
                                 ],
                                 "activities": [
-                                        "landmarks",
                                         "mountains"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 1}, "tier": "economy", "halal": 3, "region": "balkans", "months": [5,6,7,8,9], "themes": []}
                         },
                         {
                                 "id": "usa",
@@ -2300,9 +2544,12 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "amusement",
                                         "museums",
                                         "mountains",
-                                        "beaches"
+                                        "beaches",
+                                        "sea",
+                                        "resorts"
                                 ],
-                                "bestTime": "أبريل - يونيو"
+                                "bestTime": "أبريل - يونيو",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 2, "sea": 2, "mountains": 3, "safari": 1, "amusement": 3, "resorts": 2, "museums": 3, "landmarks": 3}, "tier": "luxury", "halal": 2, "region": "north_america", "months": [4,5,6,9,10], "themes": ["city", "shopping", "nature"]}
                         },
                         {
                                 "id": "canada",
@@ -2321,9 +2568,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "mountains",
                                         "landmarks",
-                                        "museums"
+                                        "museums",
+                                        "resorts"
                                 ],
-                                "bestTime": "يونيو - سبتمبر"
+                                "bestTime": "يونيو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 0, "sea": 1, "mountains": 3, "safari": 1, "amusement": 1, "resorts": 2, "museums": 2, "landmarks": 2}, "tier": "luxury", "halal": 2, "region": "north_america", "months": [6,7,8,9,12,1,2], "themes": ["nature", "snow", "city"]}
                         },
                         {
                                 "id": "mexico",
@@ -2342,9 +2591,12 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "beaches",
                                         "sea",
-                                        "landmarks"
+                                        "landmarks",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "نوفمبر - أبريل"
+                                "bestTime": "نوفمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 3, "family": 2, "youth": 3}, "strength": {"beaches": 3, "sea": 3, "mountains": 1, "safari": 0, "amusement": 1, "resorts": 3, "museums": 2, "landmarks": 3}, "tier": "mid", "halal": 1, "region": "central_america", "months": [11,12,1,2,3,4], "themes": ["relax", "culture", "food"]}
                         },
                         {
                                 "id": "costarica",
@@ -2355,13 +2607,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 340,
                                 "durationMin": 6,
                                 "durationMax": 10,
-                                "tripTypes": ["youth"],
+                                "tripTypes": ["youth", "family"],
                                 "activities": [
                                         "safari",
                                         "beaches",
-                                        "mountains"
+                                        "mountains",
+                                        "sea",
+                                        "resorts"
                                 ],
-                                "bestTime": "ديسمبر - أبريل"
+                                "bestTime": "ديسمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 2, "sea": 2, "mountains": 2, "safari": 3, "amusement": 0, "resorts": 2, "museums": 0, "landmarks": 0}, "tier": "mid", "halal": 1, "region": "central_america", "months": [12,1,2,3,4], "themes": ["nature", "adventure", "wildlife"]}
                         },
                         {
                                 "id": "panama",
@@ -2379,9 +2634,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "beaches",
                                         "mountains",
-                                        "landmarks"
+                                        "landmarks",
+                                        "sea"
                                 ],
-                                "bestTime": "ديسمبر - أبريل"
+                                "bestTime": "ديسمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 2, "sea": 2, "mountains": 2, "safari": 1, "amusement": 0, "resorts": 1, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "central_america", "months": [12,1,2,3,4], "themes": ["nature", "city"]}
                         },
                         {
                                 "id": "cuba",
@@ -2392,12 +2649,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 260,
                                 "durationMin": 6,
                                 "durationMax": 9,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth"
+                                ],
                                 "activities": [
                                         "beaches",
-                                        "landmarks"
+                                        "landmarks",
+                                        "sea"
                                 ],
-                                "bestTime": "نوفمبر - أبريل"
+                                "bestTime": "نوفمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 3, "sea": 2, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 1, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "caribbean", "months": [11,12,1,2,3,4], "themes": ["culture"]}
                         },
                         {
                                 "id": "dominican",
@@ -2410,14 +2671,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 9,
                                 "tripTypes": [
                                         "honeymoon",
-                                        "family"
+                                        "family",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "beaches",
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "ديسمبر - أبريل"
+                                "bestTime": "ديسمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 2}, "strength": {"beaches": 3, "sea": 2, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 3, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 1, "region": "caribbean", "months": [12,1,2,3,4], "themes": ["relax"]}
                         },
                         {
                                 "id": "jamaica",
@@ -2434,7 +2697,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "ديسمبر - أبريل"
+                                "bestTime": "ديسمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 3, "sea": 2, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 3, "museums": 0, "landmarks": 1}, "tier": "premium", "halal": 1, "region": "caribbean", "months": [12,1,2,3,4], "themes": ["relax"]}
                         },
                         {
                                 "id": "guatemala",
@@ -2452,7 +2716,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "نوفمبر - أبريل"
+                                "bestTime": "نوفمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 3}, "tier": "mid", "halal": 1, "region": "central_america", "months": [11,12,1,2,3,4], "themes": ["culture", "nature"]}
                         },
                         {
                                 "id": "honduras",
@@ -2468,9 +2733,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "activities": [
                                         "beaches",
-                                        "mountains"
+                                        "sea"
                                 ],
-                                "bestTime": "نوفمبر - أبريل"
+                                "bestTime": "نوفمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 3}, "strength": {"beaches": 2, "sea": 3, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 1, "region": "central_america", "months": [2,3,4,5], "themes": ["diving"]}
                         },
                         {
                                 "id": "elsalvador",
@@ -2488,7 +2754,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "beaches",
                                         "mountains"
                                 ],
-                                "bestTime": "نوفمبر - أبريل"
+                                "bestTime": "نوفمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 3}, "strength": {"beaches": 2, "sea": 1, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 1, "region": "central_america", "months": [11,12,1,2,3,4], "themes": []}
                         },
                         {
                                 "id": "nicaragua",
@@ -2506,7 +2773,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "beaches",
                                         "mountains"
                                 ],
-                                "bestTime": "نوفمبر - أبريل"
+                                "bestTime": "نوفمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 3}, "strength": {"beaches": 2, "sea": 1, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 1, "region": "central_america", "months": [11,12,1,2,3,4], "themes": []}
                         },
                         {
                                 "id": "belize",
@@ -2521,9 +2789,12 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": ["youth"],
                                 "activities": [
                                         "beaches",
-                                        "sea"
+                                        "sea",
+                                        "resorts",
+                                        "landmarks"
                                 ],
-                                "bestTime": "ديسمبر - أبريل"
+                                "bestTime": "ديسمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 2, "sea": 3, "mountains": 1, "safari": 1, "amusement": 0, "resorts": 2, "museums": 0, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "central_america", "months": [12,1,2,3,4], "themes": ["diving"]}
                         },
                         {
                                 "id": "bahamas",
@@ -2536,14 +2807,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 8,
                                 "tripTypes": [
                                         "honeymoon",
-                                        "family"
+                                        "family",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "beaches",
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "ديسمبر - أبريل"
+                                "bestTime": "ديسمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 1}, "strength": {"beaches": 3, "sea": 3, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 3, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "caribbean", "months": [12,1,2,3,4], "themes": ["islands", "relax", "luxury"]}
                         },
                         {
                                 "id": "trinidad",
@@ -2555,14 +2828,14 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 4,
                                 "durationMax": 7,
                                 "tripTypes": [
-                                        "youth",
-                                        "family"
+                                        "youth"
                                 ],
                                 "activities": [
                                         "beaches",
                                         "sea"
                                 ],
-                                "bestTime": "يناير - مايو"
+                                "bestTime": "يناير - مايو",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 2}, "strength": {"beaches": 2, "sea": 2, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 2, "region": "caribbean", "months": [1,2,3,4,5], "themes": []}
                         },
                         {
                                 "id": "barbados",
@@ -2575,14 +2848,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 8,
                                 "tripTypes": [
                                         "honeymoon",
-                                        "family"
+                                        "family",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "beaches",
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "ديسمبر - أبريل"
+                                "bestTime": "ديسمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 3, "family": 2, "youth": 1}, "strength": {"beaches": 3, "sea": 3, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 3, "museums": 0, "landmarks": 1}, "tier": "premium", "halal": 1, "region": "caribbean", "months": [12,1,2,3,4], "themes": ["islands", "relax"]}
                         },
                         {
                                 "id": "puertorico",
@@ -2594,12 +2869,18 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 420,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth",
+                                        "family"
+                                ],
                                 "activities": [
                                         "beaches",
-                                        "sea"
+                                        "sea",
+                                        "resorts",
+                                        "landmarks"
                                 ],
-                                "bestTime": "ديسمبر - أبريل"
+                                "bestTime": "ديسمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 3, "sea": 2, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 2, "museums": 1, "landmarks": 2}, "tier": "premium", "halal": 1, "region": "caribbean", "months": [12,1,2,3,4], "themes": []}
                         },
                         {
                                 "id": "brazil",
@@ -2610,16 +2891,17 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 300,
                                 "durationMin": 8,
                                 "durationMax": 14,
-                                "tripTypes": [
-                                        "youth",
-                                        "family"
-                                ],
+                                "tripTypes": ["youth", "family"],
                                 "activities": [
                                         "beaches",
                                         "landmarks",
-                                        "mountains"
+                                        "mountains",
+                                        "sea",
+                                        "safari",
+                                        "resorts"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 3}, "strength": {"beaches": 3, "sea": 2, "mountains": 2, "safari": 2, "amusement": 1, "resorts": 2, "museums": 1, "landmarks": 3}, "tier": "mid", "halal": 1, "region": "south_america", "months": [4,5,6,9,10,11], "themes": ["nature", "city", "culture"]}
                         },
                         {
                                 "id": "argentina",
@@ -2633,9 +2915,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": ["youth"],
                                 "activities": [
                                         "mountains",
-                                        "landmarks"
+                                        "landmarks",
+                                        "museums"
                                 ],
-                                "bestTime": "أكتوبر - أبريل"
+                                "bestTime": "أكتوبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 1, "amusement": 0, "resorts": 1, "museums": 2, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "south_america", "months": [10,11,12,1,2,3,4], "themes": ["nature", "food", "adventure"]}
                         },
                         {
                                 "id": "peru",
@@ -2651,9 +2935,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "activities": [
                                         "mountains",
-                                        "landmarks"
+                                        "landmarks",
+                                        "museums"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 0, "museums": 2, "landmarks": 3}, "tier": "mid", "halal": 1, "region": "south_america", "months": [5,6,7,8,9], "themes": ["culture", "adventure"]}
                         },
                         {
                                 "id": "chile",
@@ -2664,12 +2950,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 350,
                                 "durationMin": 7,
                                 "durationMax": 12,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth"
+                                ],
                                 "activities": [
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "أكتوبر - أبريل"
+                                "bestTime": "أكتوبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 0, "sea": 1, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 1, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "south_america", "months": [10,11,12,1,2,3,4], "themes": ["nature", "adventure"]}
                         },
                         {
                                 "id": "colombia",
@@ -2686,9 +2975,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "beaches",
                                         "mountains",
-                                        "landmarks"
+                                        "landmarks",
+                                        "sea"
                                 ],
-                                "bestTime": "ديسمبر - مارس"
+                                "bestTime": "ديسمبر - مارس",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 2, "sea": 2, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 1, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "south_america", "months": [12,1,2,3,7,8], "themes": ["nature", "culture"]}
                         },
                         {
                                 "id": "ecuador",
@@ -2707,7 +2998,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "safari",
                                         "landmarks"
                                 ],
-                                "bestTime": "يونيو - سبتمبر"
+                                "bestTime": "يونيو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 3}, "strength": {"beaches": 1, "sea": 1, "mountains": 3, "safari": 3, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "south_america", "months": [6,7,8,9], "themes": ["wildlife", "nature"]}
                         },
                         {
                                 "id": "bolivia",
@@ -2725,7 +3017,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 3}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "economy", "halal": 1, "region": "south_america", "months": [5,6,7,8,9,10], "themes": ["adventure"]}
                         },
                         {
                                 "id": "paraguay",                                "nameAr": "باراغواي",
@@ -2738,10 +3031,9 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "landmarks"
-                                ],
-                                "bestTime": "مايو - أكتوبر"
+                                "activities": [],
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 1}, "tier": "mid", "halal": 1, "region": "south_america", "months": [5,6,7,8,9], "themes": []}
                         },
                         {
                                 "id": "uruguay",
@@ -2752,12 +3044,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 350,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": ["family"],
+                                "tripTypes": [
+                                        "family",
+                                        "youth"
+                                ],
                                 "activities": [
                                         "beaches",
                                         "landmarks"
                                 ],
-                                "bestTime": "ديسمبر - مارس"
+                                "bestTime": "ديسمبر - مارس",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 2}, "strength": {"beaches": 2, "sea": 1, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 1, "museums": 1, "landmarks": 2}, "tier": "mid", "halal": 1, "region": "south_america", "months": [12,1,2,3], "themes": ["relax"]}
                         },
                         {
                                 "id": "guyana",                                "nameAr": "غيانا",
@@ -2774,7 +3070,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "mountains",
                                         "safari"
                                 ],
-                                "bestTime": "سبتمبر - أبريل"
+                                "bestTime": "سبتمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 2, "safari": 2, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "mid", "halal": 2, "region": "south_america", "months": [9,10,11], "themes": ["nature"]}
                         },
                         {
                                 "id": "suriname",                                "nameAr": "سورينام",
@@ -2788,10 +3085,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "youth"
                                 ],
                                 "activities": [
-                                        "mountains",
                                         "safari"
                                 ],
-                                "bestTime": "أغسطس - نوفمبر"
+                                "bestTime": "أغسطس - نوفمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 2, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 2, "region": "south_america", "months": [9,10,11], "themes": []}
                         },
                         {
                                 "id": "australia",
@@ -2810,9 +3107,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "beaches",
                                         "landmarks",
-                                        "safari"
+                                        "safari",
+                                        "sea",
+                                        "mountains",
+                                        "amusement",
+                                        "resorts",
+                                        "museums"
                                 ],
-                                "bestTime": "سبتمبر - نوفمبر"
+                                "bestTime": "سبتمبر - نوفمبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 3}, "strength": {"beaches": 3, "sea": 3, "mountains": 2, "safari": 2, "amusement": 2, "resorts": 2, "museums": 2, "landmarks": 2}, "tier": "luxury", "halal": 2, "region": "australasia", "months": [9,10,11,3,4,5], "themes": ["nature", "city", "wildlife"]}
                         },
                         {
                                 "id": "newzealand",
@@ -2825,13 +3128,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 14,
                                 "tripTypes": [
                                         "youth",
-                                        "honeymoon"
+                                        "honeymoon",
+                                        "family"
                                 ],
                                 "activities": [
                                         "mountains",
                                         "landmarks"
                                 ],
-                                "bestTime": "ديسمبر - فبراير"
+                                "bestTime": "ديسمبر - فبراير",
+                                "meta": {"fit": {"honeymoon": 3, "family": 2, "youth": 3}, "strength": {"beaches": 1, "sea": 1, "mountains": 3, "safari": 0, "amusement": 1, "resorts": 1, "museums": 1, "landmarks": 2}, "tier": "premium", "halal": 2, "region": "australasia", "months": [12,1,2,3], "themes": ["nature", "adventure"]}
                         },
                         {
                                 "id": "fiji",
@@ -2844,14 +3149,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMax": 9,
                                 "tripTypes": [
                                         "honeymoon",
-                                        "family"
+                                        "family",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "beaches",
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 3, "youth": 2}, "strength": {"beaches": 3, "sea": 3, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 3, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 2, "region": "pacific", "months": [5,6,7,8,9,10], "themes": ["islands", "relax"]}
                         },
                         {
                                 "id": "papuanewguinea",
@@ -2867,9 +3174,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                 ],
                                 "activities": [
                                         "mountains",
-                                        "safari"
+                                        "sea"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 1, "sea": 2, "mountains": 2, "safari": 1, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "pacific", "months": [5,6,7,8,9,10], "themes": ["adventure"]}
                         },
                         {
                                 "id": "samoa",
@@ -2880,12 +3188,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 420,
                                 "durationMin": 5,
                                 "durationMax": 9,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth"
+                                ],
                                 "activities": [
                                         "beaches",
                                         "sea"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 2}, "strength": {"beaches": 3, "sea": 2, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 1, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "pacific", "months": [5,6,7,8,9,10], "themes": ["islands"]}
                         },
                         {
                                 "id": "tonga",
@@ -2896,12 +3207,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 420,
                                 "durationMin": 5,
                                 "durationMax": 9,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth"
+                                ],
                                 "activities": [
                                         "beaches",
                                         "sea"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 2}, "strength": {"beaches": 3, "sea": 2, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 1, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "pacific", "months": [5,6,7,8,9,10], "themes": ["islands"]}
                         },
                         {
                                 "id": "vanuatu",
@@ -2912,12 +3226,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 450,
                                 "durationMin": 5,
                                 "durationMax": 9,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth"
+                                ],
                                 "activities": [
                                         "beaches",
                                         "sea"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 2}, "strength": {"beaches": 3, "sea": 3, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 1, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "pacific", "months": [5,6,7,8,9,10], "themes": ["islands", "diving"]}
                         },
                         {
                                 "id": "solomonislands",
@@ -2935,7 +3252,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "beaches",
                                         "sea"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 2, "sea": 3, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "pacific", "months": [5,6,7,8,9,10], "themes": ["diving"]}
                         },
                         {
                                 "id": "palau",
@@ -2952,7 +3270,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "نوفمبر - أبريل"
+                                "bestTime": "نوفمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 2}, "strength": {"beaches": 2, "sea": 3, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 2, "museums": 0, "landmarks": 0}, "tier": "luxury", "halal": 1, "region": "pacific", "months": [11,12,1,2,3,4], "themes": ["diving"]}
                         },
                         {
                                 "id": "cookislands",
@@ -2970,7 +3289,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 1}, "strength": {"beaches": 3, "sea": 3, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 2, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "pacific", "months": [5,6,7,8,9,10], "themes": ["islands"]}
                         },
                         {
                                 "id": "frenchpolynesia",
@@ -2983,14 +3303,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 5,
                                 "durationMax": 9,
                                 "tripTypes": [
-                                        "honeymoon"
+                                        "honeymoon",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "beaches",
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 3, "family": 1, "youth": 1}, "strength": {"beaches": 3, "sea": 3, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 3, "museums": 0, "landmarks": 0}, "tier": "luxury", "halal": 1, "region": "pacific", "months": [5,6,7,8,9,10], "themes": ["islands", "luxury"]}
                         },
                         {
                                 "id": "afghanistan",
@@ -3005,11 +3327,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "youth"
                                 ],
                                 "activities": [
-                                        "mountains",
-                                        "landmarks"
+                                        "mountains"
                                 ],
                                 "bestTime": "أبريل - يونيو",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 1}, "tier": "economy", "halal": 3, "region": "central_asia", "months": [4,5,6,7,8,9,10], "themes": []}
                         },
                         {
                                 "id": "burkinafaso",
@@ -3023,12 +3345,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "mountains",
-                                        "landmarks"
-                                ],
+                                "activities": [],
                                 "bestTime": "نوفمبر - فبراير",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "economy", "halal": 3, "region": "west_africa", "months": [11,12,1,2], "themes": []}
                         },
                         {
                                 "id": "centralafricanrepublic",
@@ -3042,11 +3362,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "safari"
-                                ],
+                                "activities": [],
                                 "bestTime": "ديسمبر - فبراير",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 1, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "mid", "halal": 2, "region": "central_africa", "months": [12,1,2,3], "themes": []}
                         },
                         {
                                 "id": "chad",
@@ -3060,12 +3379,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "safari",
-                                        "mountains"
-                                ],
+                                "activities": [],
                                 "bestTime": "نوفمبر - فبراير",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 1, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "economy", "halal": 3, "region": "central_africa", "months": [11,12,1,2], "themes": []}
                         },
                         {
                                 "id": "democraticrepubliccongo",
@@ -3080,11 +3397,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "youth"
                                 ],
                                 "activities": [
-                                        "safari",
-                                        "mountains"
+                                        "safari"
                                 ],
                                 "bestTime": "يونيو - سبتمبر",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 2, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "mid", "halal": 1, "region": "central_africa", "months": [6,7,8,9], "themes": []}
                         },
                         {
                                 "id": "eritrea",
@@ -3098,12 +3415,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "landmarks",
-                                        "beaches"
-                                ],
+                                "activities": [],
                                 "bestTime": "أكتوبر - فبراير",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 1, "sea": 1, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 3, "region": "horn_africa", "months": [10,11,12,1,2,3], "themes": []}
                         },
                         {
                                 "id": "haiti",
@@ -3117,12 +3432,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "beaches",
-                                        "landmarks"
-                                ],
+                                "activities": [],
                                 "bestTime": "ديسمبر - أبريل",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 1, "sea": 1, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 1, "region": "caribbean", "months": [12,1,2,3,4], "themes": []}
                         },
                         {
                                 "id": "iraq",
@@ -3142,7 +3455,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "museums"
                                 ],
                                 "bestTime": "مارس - مايو",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 2, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 2, "landmarks": 3}, "tier": "economy", "halal": 3, "region": "west_asia", "months": [11,12,1,2,3], "themes": ["religious", "culture"]}
                         },
                         {
                                 "id": "libya",
@@ -3157,11 +3471,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "youth"
                                 ],
                                 "activities": [
-                                        "landmarks",
-                                        "beaches"
+                                        "landmarks"
                                 ],
                                 "bestTime": "مارس - مايو",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 1, "sea": 1, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "economy", "halal": 3, "region": "north_africa", "months": [10,11,12,1,2,3,4], "themes": []}
                         },
                         {
                                 "id": "mali",
@@ -3175,12 +3489,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "landmarks",
-                                        "mountains"
-                                ],
+                                "activities": [],
                                 "bestTime": "نوفمبر - فبراير",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "economy", "halal": 3, "region": "west_africa", "months": [11,12,1,2], "themes": []}
                         },
                         {
                                 "id": "niger",
@@ -3194,12 +3506,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "landmarks",
-                                        "mountains"
-                                ],
+                                "activities": [],
                                 "bestTime": "نوفمبر - فبراير",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "economy", "halal": 3, "region": "west_africa", "months": [11,12,1,2], "themes": []}
                         },
                         {
                                 "id": "northkorea",
@@ -3213,12 +3523,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "landmarks",
-                                        "museums"
-                                ],
+                                "activities": [],
                                 "bestTime": "أبريل - أكتوبر",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 1}, "tier": "premium", "halal": 0, "region": "east_asia", "months": [4,5,6,7,8,9,10], "themes": []}
                         },
                         {
                                 "id": "somalia",
@@ -3232,12 +3540,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "beaches",
-                                        "landmarks"
-                                ],
+                                "activities": [],
                                 "bestTime": "ديسمبر - فبراير",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 1, "sea": 1, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "economy", "halal": 3, "region": "horn_africa", "months": [12,1,2,3], "themes": []}
                         },
                         {
                                 "id": "southsudan",
@@ -3251,11 +3557,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "safari"
-                                ],
+                                "activities": [],
                                 "bestTime": "نوفمبر - فبراير",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 1, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "mid", "halal": 2, "region": "east_africa", "months": [12,1,2,3], "themes": []}
                         },
                         {
                                 "id": "sudan",
@@ -3269,12 +3574,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "landmarks",
-                                        "safari"
-                                ],
+                                "activities": [],
                                 "bestTime": "نوفمبر - فبراير",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 1, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "economy", "halal": 3, "region": "north_africa", "months": [11,12,1,2], "themes": []}
                         },
                         {
                                 "id": "syria",
@@ -3293,7 +3596,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "museums"
                                 ],
                                 "bestTime": "مارس - مايو",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 2, "landmarks": 3}, "tier": "economy", "halal": 3, "region": "levant", "months": [3,4,5,9,10,11], "themes": []}
                         },
                         {
                                 "id": "venezuela",                                "nameAr": "فنزويلا",
@@ -3307,12 +3611,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "youth"
                                 ],
                                 "activities": [
-                                        "mountains",
-                                        "beaches",
-                                        "landmarks"
+                                        "mountains"
                                 ],
                                 "bestTime": "ديسمبر - أبريل",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 1, "sea": 1, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "economy", "halal": 1, "region": "south_america", "months": [12,1,2,3,4], "themes": []}
                         },
                         {
                                 "id": "yemen",
@@ -3327,11 +3630,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "youth"
                                 ],
                                 "activities": [
-                                        "landmarks",
-                                        "mountains"
+                                        "landmarks"
                                 ],
                                 "bestTime": "أكتوبر - مارس",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 1, "sea": 1, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 1, "landmarks": 2}, "tier": "economy", "halal": 3, "region": "gulf", "months": [10,11,12,1,2,3], "themes": []}
                         },
                         {
                                 "id": "palestine",
@@ -3343,15 +3646,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 4,
                                 "durationMax": 7,
                                 "tripTypes": [
-                                        "youth",
-                                        "family"
+                                        "youth"
                                 ],
                                 "activities": [
                                         "landmarks",
                                         "museums"
                                 ],
                                 "bestTime": "مارس - مايو",
-                                "advisory": true
+                                "advisory": true,
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 1}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 2, "landmarks": 3}, "tier": "mid", "halal": 3, "region": "levant", "months": [3,4,5,9,10,11], "themes": ["religious", "culture"]}
                         },
                         {
                                 "id": "vaticancity",
@@ -3362,12 +3665,16 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 700,
                                 "durationMin": 1,
                                 "durationMax": 2,
-                                "tripTypes": ["family", "youth"],
+                                "tripTypes": [
+                                        "family",
+                                        "youth"
+                                ],
                                 "activities": [
                                         "landmarks",
                                         "museums"
                                 ],
-                                "bestTime": "أبريل - يونيو"
+                                "bestTime": "أبريل - يونيو",
+                                "meta": {"fit": {"honeymoon": 0, "family": 2, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 3, "landmarks": 3}, "tier": "luxury", "halal": 1, "region": "southern_europe", "months": [4,5,6,9,10], "themes": ["culture"]}
                         },
                         {
                                 "id": "antiguabarbuda",
@@ -3378,13 +3685,14 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 550,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": ["family"],
+                                "tripTypes": ["family", "youth"],
                                 "activities": [
                                         "beaches",
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "ديسمبر - أبريل"
+                                "bestTime": "ديسمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 1}, "strength": {"beaches": 3, "sea": 3, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 3, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "caribbean", "months": [12,1,2,3,4], "themes": ["islands", "relax"]}
                         },
                         {
                                 "id": "burundi",
@@ -3398,11 +3706,9 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "safari",
-                                        "mountains"
-                                ],
-                                "bestTime": "يونيو - أغسطس"
+                                "activities": [],
+                                "bestTime": "يونيو - أغسطس",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 1, "safari": 1, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "economy", "halal": 1, "region": "east_africa", "months": [6,7,8,9], "themes": []}
                         },
                         {
                                 "id": "dominica",
@@ -3413,13 +3719,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 400,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth"
+                                ],
                                 "activities": [
                                         "mountains",
-                                        "beaches",
                                         "sea"
                                 ],
-                                "bestTime": "ديسمبر - يونيو"
+                                "bestTime": "ديسمبر - يونيو",
+                                "meta": {"fit": {"honeymoon": 1, "family": 0, "youth": 3}, "strength": {"beaches": 1, "sea": 2, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 1, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "caribbean", "months": [1,2,3,4,5], "themes": ["nature"]}
                         },
                         {
                                 "id": "equatorialguinea",
@@ -3433,11 +3741,9 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "beaches",
-                                        "mountains"
-                                ],
-                                "bestTime": "ديسمبر - فبراير"
+                                "activities": [],
+                                "bestTime": "ديسمبر - فبراير",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 1, "sea": 0, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "central_africa", "months": [12,1,2], "themes": []}
                         },
                         {
                                 "id": "eswatini",
@@ -3449,14 +3755,14 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 4,
                                 "durationMax": 7,
                                 "tripTypes": [
-                                        "youth",
-                                        "family"
+                                        "youth"
                                 ],
                                 "activities": [
                                         "safari",
                                         "mountains"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 1, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 2, "safari": 2, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 1}, "tier": "mid", "halal": 1, "region": "southern_africa", "months": [5,6,7,8,9], "themes": ["wildlife"]}
                         },
                         {
                                 "id": "grenada",
@@ -3467,13 +3773,14 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 500,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": ["family"],
+                                "tripTypes": ["family", "youth"],
                                 "activities": [
                                         "beaches",
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "ديسمبر - أبريل"
+                                "bestTime": "ديسمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 1}, "strength": {"beaches": 3, "sea": 2, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 2, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "caribbean", "months": [1,2,3,4,5], "themes": ["islands"]}
                         },
                         {
                                 "id": "guineabissau",
@@ -3491,7 +3798,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "beaches",
                                         "sea"
                                 ],
-                                "bestTime": "ديسمبر - مايو"
+                                "bestTime": "ديسمبر - مايو",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 2, "sea": 2, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "mid", "halal": 3, "region": "west_africa", "months": [11,12,1,2,3,4,5], "themes": ["islands"]}
                         },
                         {
                                 "id": "kiribati",
@@ -3509,7 +3817,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "beaches",
                                         "sea"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 2, "sea": 2, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "pacific", "months": [5,6,7,8,9,10], "themes": []}
                         },
                         {
                                 "id": "lesotho",
@@ -3526,7 +3835,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "mountains"
                                 ],
-                                "bestTime": "مايو - سبتمبر"
+                                "bestTime": "مايو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 0, "sea": 0, "mountains": 3, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "mid", "halal": 1, "region": "southern_africa", "months": [5,6,7,8,9], "themes": ["snow", "adventure"]}
                         },
                         {
                                 "id": "liberia",
@@ -3540,11 +3850,9 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "beaches",
-                                        "mountains"
-                                ],
-                                "bestTime": "نوفمبر - مارس"
+                                "activities": [],
+                                "bestTime": "نوفمبر - مارس",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 1, "sea": 0, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "mid", "halal": 1, "region": "west_africa", "months": [11,12,1,2,3,4], "themes": []}
                         },
                         {
                                 "id": "marshallislands",
@@ -3555,12 +3863,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 500,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth"
+                                ],
                                 "activities": [
                                         "beaches",
                                         "sea"
                                 ],
-                                "bestTime": "ديسمبر - أبريل"
+                                "bestTime": "ديسمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 2, "sea": 2, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "pacific", "months": [5,6,7,8,9,10], "themes": []}
                         },
                         {
                                 "id": "micronesia",
@@ -3571,12 +3882,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 480,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth"
+                                ],
                                 "activities": [
                                         "beaches",
                                         "sea"
                                 ],
-                                "bestTime": "ديسمبر - أبريل"
+                                "bestTime": "ديسمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 2, "sea": 3, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "pacific", "months": [5,6,7,8,9,10], "themes": ["diving"]}
                         },
                         {
                                 "id": "nauru",
@@ -3590,10 +3904,9 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "tripTypes": [
                                         "youth"
                                 ],
-                                "activities": [
-                                        "beaches"
-                                ],
-                                "bestTime": "مايو - أكتوبر"
+                                "activities": [],
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 1, "sea": 1, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "pacific", "months": [5,6,7,8,9,10], "themes": []}
                         },
                         {
                                 "id": "stkittsnevis",
@@ -3604,13 +3917,14 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 550,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": ["family"],
+                                "tripTypes": ["family", "youth"],
                                 "activities": [
                                         "beaches",
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "ديسمبر - أبريل"
+                                "bestTime": "ديسمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 2, "youth": 1}, "strength": {"beaches": 3, "sea": 2, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 2, "museums": 0, "landmarks": 1}, "tier": "premium", "halal": 1, "region": "caribbean", "months": [12,1,2,3,4], "themes": ["islands"]}
                         },
                         {
                                 "id": "stlucia",
@@ -3622,7 +3936,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "durationMin": 5,
                                 "durationMax": 8,
                                 "tripTypes": [
-                                        "honeymoon"
+                                        "honeymoon",
+                                        "youth"
                                 ],
                                 "activities": [
                                         "beaches",
@@ -3630,7 +3945,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "resorts",
                                         "mountains"
                                 ],
-                                "bestTime": "ديسمبر - أبريل"
+                                "bestTime": "ديسمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 3, "family": 1, "youth": 1}, "strength": {"beaches": 3, "sea": 3, "mountains": 2, "safari": 0, "amusement": 0, "resorts": 3, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "caribbean", "months": [12,1,2,3,4], "themes": ["islands", "relax"]}
                         },
                         {
                                 "id": "stvincentgrenadines",
@@ -3647,7 +3963,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "sea",
                                         "resorts"
                                 ],
-                                "bestTime": "ديسمبر - أبريل"
+                                "bestTime": "ديسمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 1, "family": 1, "youth": 2}, "strength": {"beaches": 3, "sea": 3, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 2, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "caribbean", "months": [12,1,2,3,4], "themes": ["islands"]}
                         },
                         {
                                 "id": "saotomeprincipe",
@@ -3658,12 +3975,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "dailyCost": 400,
                                 "durationMin": 5,
                                 "durationMax": 8,
-                                "tripTypes": ["youth"],
+                                "tripTypes": [
+                                        "youth"
+                                ],
                                 "activities": [
                                         "beaches",
                                         "sea"
                                 ],
-                                "bestTime": "يونيو - سبتمبر"
+                                "bestTime": "يونيو - سبتمبر",
+                                "meta": {"fit": {"honeymoon": 1, "family": 0, "youth": 2}, "strength": {"beaches": 2, "sea": 2, "mountains": 1, "safari": 0, "amusement": 0, "resorts": 1, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "central_africa", "months": [6,7,8,9], "themes": ["islands"]}
                         },
                         {
                                 "id": "sierraleone",
@@ -3680,7 +4000,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "activities": [
                                         "beaches"
                                 ],
-                                "bestTime": "نوفمبر - أبريل"
+                                "bestTime": "نوفمبر - أبريل",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 2}, "strength": {"beaches": 2, "sea": 1, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "mid", "halal": 3, "region": "west_africa", "months": [11,12,1,2,3,4], "themes": []}
                         },
                         {
                                 "id": "tuvalu",
@@ -3698,7 +4019,8 @@ document.addEventListener("DOMContentLoaded", () => {
                                         "beaches",
                                         "sea"
                                 ],
-                                "bestTime": "مايو - أكتوبر"
+                                "bestTime": "مايو - أكتوبر",
+                                "meta": {"fit": {"honeymoon": 0, "family": 0, "youth": 1}, "strength": {"beaches": 2, "sea": 2, "mountains": 0, "safari": 0, "amusement": 0, "resorts": 0, "museums": 0, "landmarks": 0}, "tier": "premium", "halal": 1, "region": "pacific", "months": [5,6,7,8,9,10], "themes": []}
                         }
                 ];
 
@@ -4082,22 +4404,74 @@ document.addEventListener("DOMContentLoaded", () => {
                 wizard?.scrollIntoView({ behavior: "smooth" });
         });
 
-        // ===== حساب نسبة التطابق (حسب نوع الرحلة والفعاليات فقط) =====
+        // ===== حساب نسبة التطابق من الوصف المخفي (meta) =====
+        // meta.fit: مدى مناسبة الدولة لكل نوع رحلة (0-3)
+        // meta.strength: قوة الدولة في كل فعالية (0-3) — مو بس موجود/مو موجود
+        // الوزن: نوع الرحلة 35 + الفعاليات 45 + المدة 10 + الميزانية 6 + الموسم 4
         function calculateMatch(country) {
-                let score = 0;
-
-                if (country.tripTypes.includes(state.tripType)) {
-                        score += Math.round(40 - (country.tripTypes.length - 1) * 5);
-                } else {
-                        score += 5;
+                const meta = country.meta;
+                if (!meta) {
+                        let s = country.tripTypes.includes(state.tripType) ? 35 : 5;
+                        if (state.activities.length > 0) {
+                                const matched = state.activities.filter((a) => country.activities.includes(a)).length;
+                                s += Math.round((matched / state.activities.length) * 45);
+                        }
+                        return Math.min(100, s);
                 }
+
+                let score = 0;
+                const fit = state.tripType ? (meta.fit[state.tripType] || 0) : 2;
+                score += (fit / 3) * 35;
 
                 if (state.activities.length > 0) {
-                        const matched = state.activities.filter((a) => country.activities.includes(a)).length;
-                        score += Math.round((matched / state.activities.length) * 60);
+                        const sum = state.activities.reduce((t, a) => t + (meta.strength[a] || 0), 0);
+                        score += (sum / (state.activities.length * 3)) * 45;
+                } else {
+                        score += 22;
                 }
 
-                return Math.min(100, Math.max(0, score));
+                // المدة: لو أيامك داخل المدة المناسبة للدولة تاخذ النقاط كاملة
+                const d = state.duration;
+                const gap = d < country.durationMin ? country.durationMin - d : (d > country.durationMax ? d - country.durationMax : 0);
+                score += Math.max(0, 10 - gap * 3);
+
+                // الميزانية: نفضّل الدولة اللي تستغل ميزانيتك (مو دايم الأرخص)
+                const ratio = tripCost(country) / Math.max(1, state.budget);
+                score += ratio >= 0.35 ? 6 : (ratio / 0.35) * 6;
+
+                // الموسم: الشهر الحالي ضمن أفضل وقت للزيارة
+                if (meta.months && meta.months.includes(new Date().getMonth() + 1)) score += 4;
+
+                // العائلة وشهر العسل: سهولة الأكل الحلال ترفع شوي
+                if ((state.tripType === "family" || state.tripType === "honeymoon") && meta.halal >= 2) score += 2;
+
+                return Math.min(100, Math.max(0, Math.round(score)));
+        }
+
+        // ===== ترتيب متنوع: ما تتكرر نفس المنطقة فوق، ولا تطلع نفس الدولة أول كل مرة =====
+        function diversify(list) {
+                let recent = [];
+                try { recent = JSON.parse(localStorage.getItem("sofrhRecentTops") || "[]"); } catch (_) {}
+                const pool = list.map((c) => ({ c, base: c.score + Math.random() * 6 - (recent.includes(c.id) ? 8 : 0) }));
+                const regionCount = {};
+                const out = [];
+                while (pool.length) {
+                        let best = 0, bestVal = -Infinity;
+                        pool.forEach((p, i) => {
+                                const r = (p.c.meta && p.c.meta.region) || p.c.continent;
+                                const val = p.base - (regionCount[r] || 0) * 12;
+                                if (val > bestVal) { bestVal = val; best = i; }
+                        });
+                        const picked = pool.splice(best, 1)[0].c;
+                        const r = (picked.meta && picked.meta.region) || picked.continent;
+                        regionCount[r] = (regionCount[r] || 0) + 1;
+                        out.push(picked);
+                }
+                if (out[0]) {
+                        recent = [out[0].id, ...recent.filter((id) => id !== out[0].id)].slice(0, 3);
+                        localStorage.setItem("sofrhRecentTops", JSON.stringify(recent));
+                }
+                return out;
         }
 
         // ===== ملاحظة الميزانية =====
@@ -4219,7 +4593,11 @@ document.addEventListener("DOMContentLoaded", () => {
                         const filtered = pool.filter((c) => c.id !== lastId);
                         if (filtered.length > 0) pool = filtered;
                 }
-                const choice = pool[Math.floor(Math.random() * pool.length)];
+                // اختيار عشوائي موزون: الأنسب لاختياراتك فرصته أكبر، بس الكل ممكن يطلع
+                const weights = pool.map((c) => calculateMatch(c) + 10);
+                let roll = Math.random() * weights.reduce((t, w) => t + w, 0);
+                let choice = pool[pool.length - 1];
+                for (let i = 0; i < pool.length; i++) { roll -= weights[i]; if (roll <= 0) { choice = pool[i]; break; } }
                 localStorage.setItem("sofrhLastRandomCountry", choice.id);
                 return choice;
         }
@@ -4341,9 +4719,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         resultsSubtitle.textContent = `وجهات تكفيها ميزانيتك، مرتبة من الأقرب لاختياراتك — ${arabicDigits(pool.length)} وجهة`;
                 }
 
-                currentResultsList = pool
-                        .map((c) => ({ ...c, score: calculateMatch(c) }))
-                        .sort((a, b) => b.score - a.score);
+                currentResultsList = diversify(pool.map((c) => ({ ...c, score: calculateMatch(c) })));
                 currentResultsSkipMode = false;
                 applySearchFilter();
         }

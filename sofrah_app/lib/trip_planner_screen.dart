@@ -40,6 +40,13 @@ class PlanCountry {
   final bool ready;
   final bool advisory;
 
+  // الوصف المخفي (meta في plan.js) — للفلترة والترتيب فقط، ما يظهر للمستخدم
+  final Map<String, int> fit; // مناسبة الدولة لنوع الرحلة 0-3
+  final Map<String, int> strength; // قوة الدولة في كل فعالية 0-3
+  final String region; // منطقة للتنويع
+  final List<int> months; // أفضل شهور الزيارة
+  final int halal; // سهولة الأكل الحلال 0-3
+
   String img;
   String status; // '' = ما فيه حالة من الأدمن
 
@@ -57,6 +64,11 @@ class PlanCountry {
     required this.bestTime,
     required this.ready,
     required this.advisory,
+    this.fit = const {},
+    this.strength = const {},
+    this.region = '',
+    this.months = const [],
+    this.halal = 0,
   })  : img = baseImg,
         status = '';
 
@@ -69,6 +81,9 @@ class PlanCountry {
   factory PlanCountry.fromJson(Map<String, dynamic> j) {
     int n(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
     List<String> l(dynamic v) => v is List ? v.map((e) => '$e').toList() : <String>[];
+    Map<String, int> m(dynamic v) =>
+        v is Map ? v.map((k, val) => MapEntry('$k', n(val))) : <String, int>{};
+    final meta = j['meta'] is Map ? Map<String, dynamic>.from(j['meta'] as Map) : <String, dynamic>{};
     return PlanCountry(
       id: '${j['id'] ?? ''}',
       nameAr: '${j['nameAr'] ?? ''}',
@@ -83,6 +98,11 @@ class PlanCountry {
       bestTime: '${j['bestTime'] ?? ''}',
       ready: j['ready'] != false,
       advisory: j['advisory'] != null && j['advisory'] != false,
+      fit: m(meta['fit']),
+      strength: m(meta['strength']),
+      region: '${meta['region'] ?? ''}',
+      months: meta['months'] is List ? (meta['months'] as List).map(n).toList() : <int>[],
+      halal: n(meta['halal']),
     );
   }
 
@@ -237,6 +257,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   String? _filterContinent;
   PlanCountry? _randomPick;
   String? _lastRandomId;
+  List<PlanCountry>? _ranked; // ترتيب النتائج المتنوع (ينحسب مرة وحدة لكل عرض)
+  final List<String> _recentTops = []; // آخر الدول اللي طلعت أول
 
   @override
   void initState() {
@@ -245,7 +267,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   }
 
   Future<void> _reload() async {
-    setState(() => _future = fetchPlanCountries(refresh: true));
+    setState(() {
+      _ranked = null;
+      _future = fetchPlanCountries(refresh: true);
+    });
     try {
       await _future;
     } catch (_) {}
@@ -280,23 +305,73 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       _isRandom = false;
       _acts.clear();
       _mode = _Mode.wizard;
+      _ranked = null;
       _query = '';
       _filterContinent = null;
     });
   }
 
+  // نفس calculateMatch في plan.js: نوع الرحلة 35 + الفعاليات 45 + المدة 10 + الميزانية 6 + الموسم 4
   int _match(PlanCountry c) {
-    var score = 0;
-    if (c.tripTypes.contains(_tripType)) {
-      score += (40 - (c.tripTypes.length - 1) * 5);
-    } else {
-      score += 5;
+    if (c.fit.isEmpty) {
+      var s = c.tripTypes.contains(_tripType) ? 35 : 5;
+      if (_acts.isNotEmpty) {
+        s += ((_acts.where(c.activities.contains).length / _acts.length) * 45).round();
+      }
+      return s.clamp(0, 100);
     }
+    var score = 0.0;
+    final fit = _tripType == null ? 2 : (c.fit[_tripType] ?? 0);
+    score += fit / 3 * 35;
     if (_acts.isNotEmpty) {
-      final matched = _acts.where(c.activities.contains).length;
-      score += ((matched / _acts.length) * 60).round();
+      final sum = _acts.fold<int>(0, (t, a) => t + (c.strength[a] ?? 0));
+      score += sum / (_acts.length * 3) * 45;
+    } else {
+      score += 22;
     }
-    return score.clamp(0, 100);
+    final gap = _duration < c.durationMin
+        ? c.durationMin - _duration
+        : (_duration > c.durationMax ? _duration - c.durationMax : 0);
+    score += max(0, 10 - gap * 3);
+    final ratio = _cost(c) / max(1, _budget);
+    score += ratio >= 0.35 ? 6 : ratio / 0.35 * 6;
+    if (c.months.contains(DateTime.now().month)) score += 4;
+    if ((_tripType == 'family' || _tripType == 'honeymoon') && c.halal >= 2) score += 2;
+    return score.round().clamp(0, 100);
+  }
+
+  // نفس diversify في plan.js: ما تتكرر نفس المنطقة فوق، ولا تطلع نفس الدولة أول كل مرة
+  List<PlanCountry> _diversify(List<PlanCountry> list) {
+    final rnd = Random();
+    final pool = [
+      for (final c in list)
+        (c: c, base: _match(c) + rnd.nextDouble() * 6 - (_recentTops.contains(c.id) ? 8 : 0))
+    ];
+    final regionCount = <String, int>{};
+    final out = <PlanCountry>[];
+    while (pool.isNotEmpty) {
+      var best = 0;
+      var bestVal = double.negativeInfinity;
+      for (var i = 0; i < pool.length; i++) {
+        final r = pool[i].c.region.isEmpty ? pool[i].c.continent : pool[i].c.region;
+        final v = pool[i].base - (regionCount[r] ?? 0) * 12;
+        if (v > bestVal) {
+          bestVal = v;
+          best = i;
+        }
+      }
+      final picked = pool.removeAt(best).c;
+      final r = picked.region.isEmpty ? picked.continent : picked.region;
+      regionCount[r] = (regionCount[r] ?? 0) + 1;
+      out.add(picked);
+    }
+    if (out.isNotEmpty) {
+      _recentTops
+        ..remove(out.first.id)
+        ..insert(0, out.first.id);
+      if (_recentTops.length > 3) _recentTops.removeLast();
+    }
+    return out;
   }
 
   PlanCountry? _pickRandom(List<PlanCountry> all) {
@@ -306,7 +381,17 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       final f = pool.where((c) => c.id != _lastRandomId).toList();
       if (f.isNotEmpty) pool = f;
     }
-    final pick = pool[Random().nextInt(pool.length)];
+    // اختيار موزون: الأنسب فرصته أكبر، بس الكل ممكن يطلع
+    final weights = pool.map((c) => _match(c) + 10).toList();
+    var roll = Random().nextDouble() * weights.reduce((a, b) => a + b);
+    var pick = pool.last;
+    for (var i = 0; i < pool.length; i++) {
+      roll -= weights[i];
+      if (roll <= 0) {
+        pick = pool[i];
+        break;
+      }
+    }
     _lastRandomId = pick.id;
     return pick;
   }
@@ -321,6 +406,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         _randomPick = _pickRandom(all);
         _mode = _Mode.random;
       } else {
+        _ranked = _diversify(_eligible(all).where((c) => _cost(c) <= _budget).toList());
         _mode = _Mode.results;
       }
     });
@@ -832,7 +918,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       final pool = _eligible(all).where((c) => _cost(c) <= _budget).toList();
       title = _continent != null ? 'أفضل وجهات ${_continentNames[_continent]} لك' : 'أفضل وجهات العالم لك';
       subtitle = 'وجهات تكفيها ميزانيتك، مرتبة من الأقرب لاختياراتك — ${_ar(pool.length)} وجهة';
-      list = pool..sort((a, b) => _match(b).compareTo(_match(a)));
+      list = _ranked ?? (pool..sort((a, b) => _match(b).compareTo(_match(a))));
     }
 
     // اختيارات أكبر من الميزانية: لا نتائج، رسالة لطيفة
