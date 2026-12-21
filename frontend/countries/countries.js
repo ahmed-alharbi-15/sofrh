@@ -38,8 +38,56 @@ filterBtns.forEach((btn) => {
 
 // --- City Modal ---
 // --- 📍 موقع فعاليات المدن على خرائط قوقل ---
-// تجربة: الدول اللي في هذي القائمة بس (المفتاح = اسم ملف الدولة، القيمة = اسمها بالإنجليزي)
-const MAP_LINK_COUNTRIES = { saudi: 'Saudi Arabia' };
+// الدول اللي أماكنها تفتح على الخريطة (المفتاح = اسم ملف الدولة، القيمة = اسمها بالإنجليزي)
+// قارة آسيا كاملة (٤٦ دولة) — باقي القارات تنضاف هنا لاحقاً
+const MAP_LINK_COUNTRIES = {
+    afghanistan: 'Afghanistan',
+    armenia: 'Armenia',
+    azerbaijan: 'Azerbaijan',
+    bahrain: 'Bahrain',
+    bangladesh: 'Bangladesh',
+    bhutan: 'Bhutan',
+    brunei: 'Brunei',
+    cambodia: 'Cambodia',
+    china: 'China',
+    georgia: 'Georgia',
+    india: 'India',
+    indonesia: 'Indonesia',
+    iran: 'Iran',
+    iraq: 'Iraq',
+    japan: 'Japan',
+    jordan: 'Jordan',
+    kazakhstan: 'Kazakhstan',
+    korea: 'South Korea',
+    kuwait: 'Kuwait',
+    kyrgyzstan: 'Kyrgyzstan',
+    laos: 'Laos',
+    lebanon: 'Lebanon',
+    malaysia: 'Malaysia',
+    maldives: 'Maldives',
+    mongolia: 'Mongolia',
+    myanmar: 'Myanmar',
+    nepal: 'Nepal',
+    northkorea: 'North Korea',
+    oman: 'Oman',
+    pakistan: 'Pakistan',
+    palestine: 'Palestine',
+    philippines: 'Philippines',
+    qatar: 'Qatar',
+    saudi: 'Saudi Arabia',
+    singapore: 'Singapore',
+    srilanka: 'Sri Lanka',
+    syria: 'Syria',
+    tajikistan: 'Tajikistan',
+    thailand: 'Thailand',
+    timorleste: 'Timor-Leste',
+    turkey: 'Turkey',
+    turkmenistan: 'Turkmenistan',
+    uae: 'United Arab Emirates',
+    uzbekistan: 'Uzbekistan',
+    vietnam: 'Vietnam',
+    yemen: 'Yemen'
+};
 
 function currentCountryId() {
     const m = location.pathname.match(/\/countries\/(?:country\/)?[^/]+\/([^/.]+)/);
