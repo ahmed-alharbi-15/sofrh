@@ -54,7 +54,8 @@
 
 /* زر قوقل */
 .auth-google{display:flex;flex-direction:column;gap:14px;margin-top:6px}
-.google-btn-slot{display:flex;justify-content:center;min-height:44px}
+.google-btn-slot{display:flex;justify-content:center;min-height:44px;color-scheme:light}
+.google-btn-slot iframe{color-scheme:light}
 .auth-or{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--ink3)}
 .auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--line)}
 .auth-card:has(#loginForm[hidden]) #googleBlock,.auth-card:has(#signupForm[hidden]) #googleBlock{display:none!important}

@@ -609,6 +609,21 @@ const SF_GOOGLE_CLIENT_ID = '399185640097-su72l6aoktnq1ckmr26phvtdilipovf2.apps.
         }
     }
 
+    // زر أبيض بعرض الحقول (نفس شكل «Continue with Google» المعروف) في الوضعين
+    function drawButton() {
+        slot.innerHTML = '';
+        google.accounts.id.renderButton(slot, {
+            type: 'standard',
+            theme: 'outline',
+            size: 'large',
+            shape: 'pill',
+            text: isSignup ? 'signup_with' : 'continue_with',
+            logo_alignment: 'center',
+            locale: 'ar',
+            width: Math.min(400, Math.max(240, slot.clientWidth || 360)),
+        });
+    }
+
     function render() {
         if (!window.google || !google.accounts || !google.accounts.id) return false;
         google.accounts.id.initialize({
@@ -617,17 +632,10 @@ const SF_GOOGLE_CLIENT_ID = '399185640097-su72l6aoktnq1ckmr26phvtdilipovf2.apps.
             ux_mode: 'popup',
             context: isSignup ? 'signup' : 'signin',
         });
-        const dark = document.documentElement.getAttribute('data-theme') !== 'light';
-        google.accounts.id.renderButton(slot, {
-            type: 'standard',
-            theme: dark ? 'filled_black' : 'outline',
-            size: 'large',
-            shape: 'pill',
-            text: isSignup ? 'signup_with' : 'continue_with',
-            logo_alignment: 'center',
-            locale: 'ar',
-            width: Math.min(400, Math.max(240, slot.clientWidth || 360)),
-        });
+        drawButton();
+        // يعيد رسم الزر لو تغيّر عرض الصفحة عشان يبقى بعرض الحقول
+        let rt;
+        window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawButton, 200); });
         return true;
     }
 
