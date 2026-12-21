@@ -571,7 +571,7 @@ if (loginBtn) {
 
 // --- الدخول بحساب قوقل ---
 // حط هنا الـ Client ID من Google Cloud (نفس اللي في GOOGLE_CLIENT_ID على Render)
-const SF_GOOGLE_CLIENT_ID = '';
+const SF_GOOGLE_CLIENT_ID = '399185640097-su72l6aoktnq1ckmr26phvtdilipovf2.apps.googleusercontent.com';
 
 (function googleSignIn() {
     const block = document.getElementById('googleBlock');
