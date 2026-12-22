@@ -4687,11 +4687,45 @@ document.addEventListener("DOMContentLoaded", () => {
         const extLink = (href, cls, text) =>
                 `<a class="${cls}" href="${escHtml(href)}" target="_blank" rel="noopener">${text}</a>`;
 
+        // روابط الخرائط: نفس طريقة نافذة المدينة في countries.js بالضبط (اسم المكان + المدينة + الدولة بالإنجليزي)
+        let aiMapNames = null;
+        async function aiLoadMapNames() {
+                if (aiMapNames) return aiMapNames;
+                aiMapNames = {};
+                try {
+                        const txt = await (await fetch("/countries/countries.js")).text();
+                        const block = (txt.match(/const\s+MAP_LINK_COUNTRIES\s*=\s*\{([\s\S]*?)\};/) || [])[1] || "";
+                        for (const m of block.matchAll(/([a-z]+)\s*:\s*"([^"]+)"/g)) aiMapNames[m[1]] = m[2];
+                } catch (_) {}
+                return aiMapNames;
+        }
+        const aiStripEmoji = (t) => (t || "").replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").replace(/\s+/g, " ").trim();
+        function aiMapUrl(placeName, cityName, countryEn) {
+                const place = aiStripEmoji(placeName).split(/\s+[–-]\s+/).map((x) => x.trim()).filter(Boolean).join(" ");
+                const cityParts = aiStripEmoji(cityName).split(/\s+[–-]\s+/);
+                const city = cityParts[1] || cityParts[0] || "";
+                const query = [place, city, countryEn].filter(Boolean).join(", ");
+                return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
+        }
+        const AI_STOP_ICONS = { historic: "🏛️", restaurant: "🍽️", cafe: "☕", activity: "🎉", recipe: "🥘", event: "🎟️" };
+        const AI_STOP_LABELS = { historic: "معلم", restaurant: "مطعم", cafe: "كافيه", activity: "نشاط", recipe: "جرّب أكلة", event: "فعالية" };
+
         function aiPlanHtml(plan) {
                 const base = plan.countryPath || "/countries";
+                const countryEn = (aiMapNames || {})[base.split("/").pop()] || plan.countryEn || "";
                 const days = plan.data.days.map((d) => {
                         const cityHref = d.city_ref ? `${base}?city=${encodeURIComponent(d.city_ref)}` : base;
-                        const extras = [
+                        const stops = (d.stops || []).map((st) => {
+                                const kind = st.type === "place" ? st.kind : st.type;
+                                const href = st.type === "recipe" ? `/recipes?recipe=${encodeURIComponent(st.ref)}`
+                                        : st.type === "event" ? `/events?event=${encodeURIComponent(st.ref)}`
+                                        : countryEn ? aiMapUrl(st.name, d.city_name, countryEn) : cityHref;
+                                return `<li>${extLink(href, "ai-stop", `<span class="ai-stop-icon" aria-hidden="true">${AI_STOP_ICONS[kind] || "📍"}</span><span class="ai-stop-label">${AI_STOP_LABELS[kind] || ""}</span><span class="ai-stop-name">${escHtml(aiStripEmoji(st.name))}</span>`)}</li>`;
+                        }).join("");
+                        // خطط قديمة انحفظت قبل التحديث (صباحاً/ظهراً/مساءً)
+                        const old = ["morning", "afternoon", "evening"].filter((f) => d[f]).map((f) =>
+                                `<p><b>${{ morning: "صباحاً", afternoon: "ظهراً", evening: "مساءً" }[f]}:</b> ${escHtml(d[f])}</p>`).join("");
+                        const oldLinks = [
                                 d.recipe ? extLink(`/recipes?recipe=${encodeURIComponent(d.recipe.ref)}`, "ai-day-link", `🍽️ ${escHtml(d.recipe.name)}`) : "",
                                 d.event ? extLink(`/events?event=${encodeURIComponent(d.event.ref)}`, "ai-day-link", `🎟️ ${escHtml(d.event.name)}`) : "",
                         ].filter(Boolean).join("");
@@ -4699,10 +4733,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 <article class="ai-day">
                     <h4><span class="ai-day-num">اليوم ${arabicDigits(d.day)}</span> ${escHtml(d.title)}</h4>
                     ${extLink(cityHref, "ai-day-city", `📍 ${escHtml(d.city_name)}`)}
-                    <p><b>صباحاً:</b> ${escHtml(d.morning)}</p>
-                    <p><b>ظهراً:</b> ${escHtml(d.afternoon)}</p>
-                    <p><b>مساءً:</b> ${escHtml(d.evening)}</p>
-                    ${extras ? `<div class="ai-day-links">${extras}</div>` : ""}
+                    ${stops ? `<ol class="ai-stops">${stops}</ol>` : (old ? "" : '<p class="ai-rest">يوم راحة حر في المدينة</p>')}
+                    ${old}
+                    ${oldLinks ? `<div class="ai-day-links">${oldLinks}</div>` : ""}
                 </article>`;
                 }).join("");
                 const tips = (plan.data.tips || []).map((t) => `<li>${escHtml(t)}</li>`).join("");
@@ -4712,14 +4745,17 @@ document.addEventListener("DOMContentLoaded", () => {
                 return `<h3>خطتك في ${escHtml(plan.countryName)}</h3>
                     <div class="ai-plan-actions">${saveBtn}</div>
                     <p class="ai-plan-summary">${escHtml(plan.data.summary)}</p>
+                    <p class="ai-plan-hint">اضغط على أي مكان يفتح لك موقعه في الخريطة، والأكلات والفعاليات تفتح صفحتها في سفرة.</p>
                     ${days}
                     ${tips ? `<h4>نصائح</h4><ul class="ai-plan-tips">${tips}</ul>` : ""}
-                    <p class="ai-plan-note">الخطة مقترحة بالذكاء الاصطناعي، تأكد من الأسعار قبل الحجز.</p>`;
+                    <p class="ai-plan-note">الخطة مقترحة بالذكاء الاصطناعي من أماكن سفرة، تأكد من الأسعار والمواعيد قبل الحجز.</p>`;
         }
 
-        function aiShow(plan) {
+        async function aiShow(plan) {
                 aiCurrent = plan;
                 document.getElementById("aiPlanBanner")?.remove();
+                await aiLoadMapNames();
+                if (aiCurrent !== plan) return;
                 aiPlanModal(aiPlanHtml(plan));
         }
 

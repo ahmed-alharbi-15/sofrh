@@ -1297,9 +1297,9 @@ def _clean_page_cities(items) -> list:
             continue
         out.append({
             "ref": _plan_ref(c.get("ref")), "name": name, "img": _plan_img(c.get("img")),
-            "desc": _plan_txt(c.get("desc"), 400), "historic": _plan_txt(c.get("historic"), 400),
-            "restaurants": _plan_txt(c.get("restaurants"), 400), "cafes": _plan_txt(c.get("cafes"), 400),
-            "events": _plan_txt(c.get("events"), 400),
+            "desc": _plan_txt(c.get("desc"), 400), "historic": _plan_txt(c.get("historic"), 1500),
+            "restaurants": _plan_txt(c.get("restaurants"), 1500), "cafes": _plan_txt(c.get("cafes"), 1500),
+            "events": _plan_txt(c.get("events"), 1500),
         })
     return out
 
@@ -1384,18 +1384,33 @@ def _clean_saved_plan(plan: dict) -> dict:
             day_no = int(d.get("day"))
         except (TypeError, ValueError):
             continue
-        days.append({
+        stops = []
+        for st in (d.get("stops") or [])[:6]:
+            if not isinstance(st, dict):
+                continue
+            t, nm = st.get("type"), _plan_txt(st.get("name"), 120)
+            if not nm:
+                continue
+            if t == "place" and st.get("kind") in ("historic", "restaurant", "cafe", "activity"):
+                stops.append({"type": "place", "kind": st["kind"], "name": nm})
+            elif t in ("recipe", "event") and _plan_ref(st.get("ref")):
+                stops.append({"type": t, "ref": _plan_ref(st.get("ref")), "name": nm[:80]})
+        day = {
             "day": max(1, min(day_no, 30)),
             "city_name": _plan_txt(d.get("city_name"), 80),
             "city_ref": _plan_ref(d.get("city_ref")) or None,
             "image_url": _plan_img(d.get("image_url")) or None,
             "title": _plan_txt(d.get("title"), 120),
-            "morning": _plan_txt(d.get("morning"), 400),
-            "afternoon": _plan_txt(d.get("afternoon"), 400),
-            "evening": _plan_txt(d.get("evening"), 400),
-            "recipe": item(d.get("recipe")),
-            "event": item(d.get("event")),
-        })
+            "stops": stops,
+        }
+        # خطط قديمة (صباحاً/ظهراً/مساءً)
+        for f in ("morning", "afternoon", "evening"):
+            if d.get(f):
+                day[f] = _plan_txt(d.get(f), 400)
+        for f in ("recipe", "event"):
+            if item(d.get(f)):
+                day[f] = item(d.get(f))
+        days.append(day)
     tips = [_plan_txt(t, 200) for t in (plan.get("tips") or [])[:4] if isinstance(t, str)]
     return {"summary": _plan_txt(plan.get("summary"), 500), "days": days, "tips": tips}
 

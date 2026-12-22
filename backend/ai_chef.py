@@ -130,6 +130,8 @@ def ask_chef_agent(user_message: str, agent_type: str = "chef", user_email: str 
 # كل عنصر له مفتاح قصير (C1, R1, E1)، وبعد الرد نرفض أي مفتاح مو في القائمة.
 # الدولة المقفلة (قريباً / قيد التطوير) ما توصل لـ Gemini أبداً.
 # ─────────────────────────────────────────────────────────────────────────────
+import re
+
 PLAN_TRIP_TYPES = {"youth": "شبابية", "family": "عائلية", "honeymoon": "شهر عسل"}
 PLAN_ACTIVITIES = {
     "beaches": "شواطئ", "sea": "بحر وغوص", "safari": "سفاري", "mountains": "جبال",
@@ -146,11 +148,7 @@ class _PlanDay(BaseModel):
     day: int
     city_key: str
     title: str
-    morning: str
-    afternoon: str
-    evening: str
-    recipe_key: str = ""
-    event_key: str = ""
+    stops: list[str]   # مفاتيح فقط: أماكن المدينة (C1-H1 ...) أو أكلة (R1) أو فعالية (E1)
 
 
 class _PlanOut(BaseModel):
@@ -203,6 +201,25 @@ def _clip(v, n=PLAN_TEXT_MAX) -> str:
     return (str(v) if v else "").strip().replace("\n", " ")[:n]
 
 
+_EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D\u2B00-\u2BFF]")
+# أنواع أماكن المدينة: الحرف في المفتاح → (حقل البيانات، النوع)
+PLAN_PLACE_KINDS = [("H", "historic", "historic"), ("F", "restaurants", "restaurant"),
+                    ("K", "cafes", "cafe"), ("A", "events", "activity")]
+PLAN_PLACE_LABELS = {"historic": "معلم تاريخي", "restaurant": "مطعم", "cafe": "كافيه", "activity": "نشاط"}
+PLAN_MAX_PLACES = 8     # لكل نوع في المدينة الواحدة
+PLAN_MAX_STOPS = 4      # لكل يوم
+
+
+def _split_places(raw) -> list:
+    """'🏛️ حي الطريف – Al-Turaif | 🏰 ...' → ['حي الطريف – Al-Turaif', ...]"""
+    out = []
+    for part in str(raw or "").split("|"):
+        name = re.sub(r"\s+", " ", _EMOJI_RE.sub("", part)).strip()[:120]
+        if name and name not in out:
+            out.append(name)
+    return out[:PLAN_MAX_PLACES]
+
+
 def ask_plan_agent(country_id: str, country_name: str, budget: int, people: int,
                    duration: int, trip_type, hotel_stars, activities: list,
                    estimated_cost: int = 0, page_cities: list = None,
@@ -238,11 +255,21 @@ def ask_plan_agent(country_id: str, country_name: str, budget: int, people: int,
         return {"status": "error"}
     client = genai.Client(api_key=api_key)
 
-    cities_block = "\n".join(
-        f"- {k} | {_clip(c['name'], 80)} | {_clip(c['desc'])} | معالم: {_clip(c['historic'])} | "
-        f"مطاعم: {_clip(c['restaurants'])} | كافيهات: {_clip(c['cafes'])} | أنشطة: {_clip(c['events'])}"
-        for k, c in cities.items()
-    )
+    # كل مكان في المدينة له مفتاح: C1-H1 (معلم)، C1-F1 (مطعم)، C1-K1 (كافيه)، C1-A1 (نشاط)
+    places = {}
+    city_lines = []
+    for k, c in cities.items():
+        groups = []
+        for letter, field, kind in PLAN_PLACE_KINDS:
+            items = []
+            for j, name in enumerate(_split_places(c.get(field)), 1):
+                pk = f"{k}-{letter}{j}"
+                places[pk] = {"city": k, "kind": kind, "name": name}
+                items.append(f"{pk}: {name}")
+            if items:
+                groups.append(f"  {PLAN_PLACE_LABELS[kind]}: " + " | ".join(items))
+        city_lines.append(f"- {k} | {_clip(c['name'], 80)} | {_clip(c['desc'])}\n" + "\n".join(groups))
+    cities_block = "\n".join(city_lines)
     recipes_block = "\n".join(f"- {k} | {_clip(r['name'], 80)}" for k, r in recipes.items()) or "(لا يوجد)"
     events_block = "\n".join(f"- {k} | {_clip(e['name'], 80)}" for k, e in events.items()) or "(لا يوجد)"
     acts = "، ".join(PLAN_ACTIVITIES[a] for a in activities) or "بدون تفضيل محدد"
@@ -261,7 +288,7 @@ def ask_plan_agent(country_id: str, country_name: str, budget: int, people: int,
 - الفندق: {hotel}
 - الاهتمامات: {acts}
 
-المدن المتاحة (المفتاح | الاسم | الوصف | المعالم | المطاعم | الكافيهات | الأنشطة):
+المدن المتاحة، وتحت كل مدينة أماكنها بمفاتيحها:
 {cities_block}
 
 أكلات الدولة الموجودة في سفرة (المفتاح | الاسم):
@@ -271,13 +298,17 @@ def ask_plan_agent(country_id: str, country_name: str, budget: int, people: int,
 {events_block}
 
 القواعد:
-1. أرجع بالضبط {duration} أيام. لكل يوم city_key واحد من مفاتيح المدن أعلاه فقط (مثل C1)، ولا تذكر مدن غير موجودة في القائمة.
-2. recipe_key: مفتاح أكلة من القائمة تناسب اليوم (مثل R1) أو "" إذا ما يناسب. event_key: مفتاح فعالية من القائمة (مثل E1) أو "". لا تكرر نفس الأكلة أو الفعالية كثيراً، ولا تخترع مفاتيح.
-3. في نص الأيام استخدم فقط أسماء الأماكن المذكورة في بيانات المدينة (المعالم والمطاعم والكافيهات والأنشطة)، ولا تخترع أسماء أماكن.
-4. الأسعار بالريال السعودي فقط، ولا تخترع أرقام دقيقة؛ التزم بالميزانية وقل لو تحتاج تعديل.
-5. كل المأكولات والمطاعم تكون حلال.
-6. اكتب بالعربية بلهجة ودودة وواضحة، وكل حقل (صباحاً/ظهراً/مساءً) جملة أو جملتين.
-7. summary ملخص من جملتين، وtips من 2 إلى 4 نصائح قصيرة.
+1. أرجع بالضبط {duration} أيام. لكل يوم city_key واحد من مفاتيح المدن أعلاه فقط (مثل C1).
+2. stops: من 1 إلى {PLAN_MAX_STOPS} مفاتيح بالترتيب اللي يسويه المسافر في اليوم. المسموح فقط:
+   - أماكن مدينة نفس اليوم (مفتاح يبدأ بنفس city_key، مثل C1-H2 أو C1-F1).
+   - أكلة من قائمة الأكلات (مثل R1) أو فعالية من قائمة الفعاليات (مثل E1).
+   لا تكتب أسماء، اكتب المفاتيح فقط، ولا تخترع مفاتيح غير موجودة.
+   الفعالية تكون في مدينة اليوم أو تناسبها (انتبه لاسم الفعالية)، ولا تحط فعالية واضح إنها في مدينة ثانية.
+3. نوّع الأيام: مو كل يوم فيه فعالية. خل فيه أيام خفيفة (معالم تاريخية، أسواق، مطعم، كافيه). في الرحلات الطويلة لا تكرر نفس الفعالية أو المكان كثير، ووزّع الأيام على المدن بشكل منطقي.
+4. إذا اليوم فيه أكل، حط مطعم أو كافيه من أماكن المدينة.
+5. title: عنوان قصير لليوم (من 2 إلى 6 كلمات) بدون أسماء أماكن، مثل "يوم تراثي هادئ".
+6. الأسعار بالريال السعودي فقط ولا تخترع أرقام دقيقة. كل المأكولات حلال.
+7. summary ملخص من جملتين بدون أسماء أماكن، وtips من 2 إلى 4 نصائح عامة قصيرة.
 """
 
     # نجرب النموذج الأساسي، ولو مضغوط (503) أو تأخر نحوّل للأخف والأسرع
@@ -298,26 +329,38 @@ def ask_plan_agent(country_id: str, country_name: str, budget: int, people: int,
             print(f"Gemini plan error ({model}): {e}")
             continue
 
-        # التحقق: نحذف أي يوم مدينته مو في القائمة + نمنع تكرار رقم اليوم + نتجاهل أي أكلة/فعالية مو من القائمة
+        # التحقق: أي مفتاح مو في القوائم ينحذف، وأماكن المدينة لازم تكون من مدينة نفس اليوم
         seen, days = set(), []
         for d in sorted(out.days, key=lambda x: x.day):
-            city = cities.get((d.city_key or "").strip())
+            ck = (d.city_key or "").strip()
+            city = cities.get(ck)
             if not city or d.day < 1 or d.day > duration or d.day in seen:
                 continue
             seen.add(d.day)
-            rec = recipes.get((d.recipe_key or "").strip())
-            ev = events.get((d.event_key or "").strip())
+            stops, used = [], set()
+            for key in d.stops:
+                key = (key or "").strip()
+                if key in used:
+                    continue
+                if key in places and places[key]["city"] == ck:
+                    p = places[key]
+                    stops.append({"type": "place", "kind": p["kind"], "name": p["name"]})
+                elif key in recipes:
+                    stops.append({"type": "recipe", "ref": recipes[key]["ref"], "name": _clip(recipes[key]["name"], 80)})
+                elif key in events:
+                    stops.append({"type": "event", "ref": events[key]["ref"], "name": _clip(events[key]["name"], 80)})
+                else:
+                    continue
+                used.add(key)
+                if len(stops) >= PLAN_MAX_STOPS:
+                    break
             days.append({
                 "day": d.day,
                 "city_name": _clip(city["name"], 80),
                 "city_ref": city["ref"],
                 "image_url": city["image_url"],
-                "title": _clip(d.title, 120),
-                "morning": _clip(d.morning, 400),
-                "afternoon": _clip(d.afternoon, 400),
-                "evening": _clip(d.evening, 400),
-                "recipe": {"ref": rec["ref"], "name": _clip(rec["name"], 80)} if rec else None,
-                "event": {"ref": ev["ref"], "name": _clip(ev["name"], 80)} if ev else None,
+                "title": _clip(d.title, 60),
+                "stops": stops,
             })
         if days:
             return {
