@@ -126,8 +126,9 @@ def ask_chef_agent(user_message: str, agent_type: str = "chef", user_email: str 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # مخطط الرحلة بالذكاء الاصطناعي (خطتي)
-# القاعدة: الكود هو اللي يختار المدن المسموحة من الداتابيس، و Gemini ما يشوف إلا هذي القائمة.
-# بعد الرد نرفض أي city_id مو في القائمة، فالدولة المقفلة (قريباً / قيد التطوير) ما تنتقل له أبداً.
+# القاعدة: الكود هو اللي يحدد القوائم المسموحة (مدن، وصفات، فعاليات)، و Gemini ما يشوف إلا هي.
+# كل عنصر له مفتاح قصير (C1, R1, E1)، وبعد الرد نرفض أي مفتاح مو في القائمة.
+# الدولة المقفلة (قريباً / قيد التطوير) ما توصل لـ Gemini أبداً.
 # ─────────────────────────────────────────────────────────────────────────────
 PLAN_TRIP_TYPES = {"youth": "شبابية", "family": "عائلية", "honeymoon": "شهر عسل"}
 PLAN_ACTIVITIES = {
@@ -135,6 +136,7 @@ PLAN_ACTIVITIES = {
     "amusement": "ملاهي", "resorts": "منتجعات", "museums": "متاحف", "landmarks": "معالم",
 }
 PLAN_MAX_CITIES = 40
+PLAN_MAX_ITEMS = 25   # أقصى عدد وصفات / فعاليات نرسلها
 PLAN_TEXT_MAX = 300   # نقص نص كل مدينة عشان ما يكبر البرومبت
 PLAN_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"]
 PLAN_MODEL_TIMEOUT_MS = 35_000   # لكل محاولة
@@ -142,11 +144,13 @@ PLAN_MODEL_TIMEOUT_MS = 35_000   # لكل محاولة
 
 class _PlanDay(BaseModel):
     day: int
-    city_id: int
+    city_key: str
     title: str
     morning: str
     afternoon: str
     evening: str
+    recipe_key: str = ""
+    event_key: str = ""
 
 
 class _PlanOut(BaseModel):
@@ -201,14 +205,33 @@ def _clip(v, n=PLAN_TEXT_MAX) -> str:
 
 def ask_plan_agent(country_id: str, country_name: str, budget: int, people: int,
                    duration: int, trip_type, hotel_stars, activities: list,
-                   estimated_cost: int = 0) -> dict:
+                   estimated_cost: int = 0, page_cities: list = None,
+                   page_recipes: list = None, page_events: list = None) -> dict:
+    """page_*: قوائم من صفحة الدولة في الموقع (منظّفة في main.py) — عناصرها لها روابط حقيقية."""
     data = get_active_country_cities(country_id)
     if data["status"] != "active":
         return {"status": "locked"}
-    cities = data["cities"]
+
+    # المدن: صفحة الدولة أولاً (لها روابط)، وإلا مدن الداتابيس
+    cities = {}
+    if page_cities:
+        for i, c in enumerate(page_cities[:PLAN_MAX_CITIES], 1):
+            cities[f"C{i}"] = {
+                "name": c["name"], "ref": c.get("ref") or None, "image_url": c.get("img") or None,
+                "desc": c.get("desc"), "historic": c.get("historic"), "restaurants": c.get("restaurants"),
+                "cafes": c.get("cafes"), "events": c.get("events"),
+            }
+    else:
+        for i, c in enumerate(data["cities"], 1):
+            cities[f"C{i}"] = {
+                "name": c["name"], "ref": None, "image_url": c["image_url"],
+                "desc": c["description"], "historic": c["historic"], "restaurants": c["restaurants"],
+                "cafes": c["cafes"], "events": c["events_list"],
+            }
     if not cities:
         return {"status": "no_cities"}
-    by_id = {c["id"]: c for c in cities}
+    recipes = {f"R{i}": r for i, r in enumerate((page_recipes or [])[:PLAN_MAX_ITEMS], 1)}
+    events = {f"E{i}": e for i, e in enumerate((page_events or [])[:PLAN_MAX_ITEMS], 1)}
 
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
@@ -216,10 +239,12 @@ def ask_plan_agent(country_id: str, country_name: str, budget: int, people: int,
     client = genai.Client(api_key=api_key)
 
     cities_block = "\n".join(
-        f"- city_id={c['id']} | {c['name']} | {_clip(c['description'])} | معالم: {_clip(c['historic'])} | "
-        f"مطاعم: {_clip(c['restaurants'])} | كافيهات: {_clip(c['cafes'])} | فعاليات: {_clip(c['events_list'])}"
-        for c in cities
+        f"- {k} | {_clip(c['name'], 80)} | {_clip(c['desc'])} | معالم: {_clip(c['historic'])} | "
+        f"مطاعم: {_clip(c['restaurants'])} | كافيهات: {_clip(c['cafes'])} | أنشطة: {_clip(c['events'])}"
+        for k, c in cities.items()
     )
+    recipes_block = "\n".join(f"- {k} | {_clip(r['name'], 80)}" for k, r in recipes.items()) or "(لا يوجد)"
+    events_block = "\n".join(f"- {k} | {_clip(e['name'], 80)}" for k, e in events.items()) or "(لا يوجد)"
     acts = "، ".join(PLAN_ACTIVITIES[a] for a in activities) or "بدون تفضيل محدد"
     trip = PLAN_TRIP_TYPES.get(trip_type, "غير محدد")
     hotel = f"{hotel_stars} نجوم" if hotel_stars else "غير محدد"
@@ -236,15 +261,23 @@ def ask_plan_agent(country_id: str, country_name: str, budget: int, people: int,
 - الفندق: {hotel}
 - الاهتمامات: {acts}
 
-المدن المتاحة (لا تستخدم أي مدينة غير هذي القائمة، ولا تذكر مدن أخرى):
+المدن المتاحة (المفتاح | الاسم | الوصف | المعالم | المطاعم | الكافيهات | الأنشطة):
 {cities_block}
 
+أكلات الدولة الموجودة في سفرة (المفتاح | الاسم):
+{recipes_block}
+
+فعاليات الدولة الموجودة في سفرة (المفتاح | الاسم):
+{events_block}
+
 القواعد:
-1. أرجع بالضبط {duration} أيام، لكل يوم city_id واحد من القائمة أعلاه فقط.
-2. الأسعار بالريال السعودي فقط، ولا تخترع أرقام دقيقة؛ التزم بالميزانية وقل لو تحتاج تعديل.
-3. كل المأكولات والمطاعم تكون حلال. للأكل والمعالم استخدم المذكور في بيانات المدينة، ولا تخترع أسماء أماكن غير موجودة فيها.
-4. اكتب بالعربية بلهجة ودودة وواضحة، وكل حقل (صباحاً/ظهراً/مساءً) جملة أو جملتين.
-5. summary ملخص من جملتين، وtips من 2 إلى 4 نصائح قصيرة.
+1. أرجع بالضبط {duration} أيام. لكل يوم city_key واحد من مفاتيح المدن أعلاه فقط (مثل C1)، ولا تذكر مدن غير موجودة في القائمة.
+2. recipe_key: مفتاح أكلة من القائمة تناسب اليوم (مثل R1) أو "" إذا ما يناسب. event_key: مفتاح فعالية من القائمة (مثل E1) أو "". لا تكرر نفس الأكلة أو الفعالية كثيراً، ولا تخترع مفاتيح.
+3. في نص الأيام استخدم فقط أسماء الأماكن المذكورة في بيانات المدينة (المعالم والمطاعم والكافيهات والأنشطة)، ولا تخترع أسماء أماكن.
+4. الأسعار بالريال السعودي فقط، ولا تخترع أرقام دقيقة؛ التزم بالميزانية وقل لو تحتاج تعديل.
+5. كل المأكولات والمطاعم تكون حلال.
+6. اكتب بالعربية بلهجة ودودة وواضحة، وكل حقل (صباحاً/ظهراً/مساءً) جملة أو جملتين.
+7. summary ملخص من جملتين، وtips من 2 إلى 4 نصائح قصيرة.
 """
 
     # نجرب النموذج الأساسي، ولو مضغوط (503) أو تأخر نحوّل للأخف والأسرع
@@ -265,23 +298,26 @@ def ask_plan_agent(country_id: str, country_name: str, budget: int, people: int,
             print(f"Gemini plan error ({model}): {e}")
             continue
 
-        # التحقق: نحذف أي يوم مدينته مو في القائمة المسموحة + نمنع تكرار رقم اليوم
+        # التحقق: نحذف أي يوم مدينته مو في القائمة + نمنع تكرار رقم اليوم + نتجاهل أي أكلة/فعالية مو من القائمة
         seen, days = set(), []
         for d in sorted(out.days, key=lambda x: x.day):
-            city = by_id.get(d.city_id)
+            city = cities.get((d.city_key or "").strip())
             if not city or d.day < 1 or d.day > duration or d.day in seen:
                 continue
             seen.add(d.day)
+            rec = recipes.get((d.recipe_key or "").strip())
+            ev = events.get((d.event_key or "").strip())
             days.append({
                 "day": d.day,
-                "city_id": city["id"],
-                "city_name": city["name"],
-                "city_slug": city["slug"],
+                "city_name": _clip(city["name"], 80),
+                "city_ref": city["ref"],
                 "image_url": city["image_url"],
                 "title": _clip(d.title, 120),
                 "morning": _clip(d.morning, 400),
                 "afternoon": _clip(d.afternoon, 400),
                 "evening": _clip(d.evening, 400),
+                "recipe": {"ref": rec["ref"], "name": _clip(rec["name"], 80)} if rec else None,
+                "event": {"ref": ev["ref"], "name": _clip(ev["name"], 80)} if ev else None,
             })
         if days:
             return {

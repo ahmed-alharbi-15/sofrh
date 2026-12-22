@@ -4591,9 +4591,75 @@ document.addEventListener("DOMContentLoaded", () => {
         });
 
         // ===== خطة الرحلة بالذكاء الاصطناعي =====
-        // الباك اند هو اللي يختار المدن المسموحة (الدول المقفلة ما توصل لـ Gemini أبداً)
-        const AI_PLAN_API = "https://sofrh-1.onrender.com/api/plan";
+        // الباك اند هو اللي يتأكد إن الدولة مفتوحة (الدول المقفلة ما توصل لـ Gemini أبداً)
+        // المدن والأكلات والفعاليات ناخذها من صفحة الدولة نفسها، عشان كل رابط في الخطة يودي لصفحة موجودة
+        const AI_API = "https://sofrh-1.onrender.com";
+        const AI_PLAN_API = AI_API + "/api/plan";
+        const AI_LAST_KEY = "sfr_ai_plan_last";        // آخر خطة (عشان ما تضيع لو طلع من الصفحة)
+        const AI_LAST_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
         const escHtml = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        const aiToast = (msg, type) => { if (typeof showToast === "function") showToast(msg, type); };
+        let aiCurrent = null;   // الخطة المعروضة الحين
+
+        // مسار صفحة الدولة داخل الموقع (بدون الدومين، عشان fetch يكون من نفس الموقع)
+        function countryPath(ctry) {
+                try { return new URL(getCountryLink(ctry)).pathname; } catch (_) { return "/countries"; }
+        }
+
+        // نقرأ صفحة الدولة ونطلع منها: المدن (مع تفاصيلها) والأكلات والفعاليات وروابطها
+        const aiPageCache = {};
+        async function readCountryPage(ctry) {
+                if (aiPageCache[ctry.id]) return aiPageCache[ctry.id];
+                const empty = { cities: [], recipes: [], events: [] };
+                try {
+                        const res = await fetch(countryPath(ctry));
+                        if (!res.ok) return empty;
+                        const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+                        const refFrom = (href, key) => {
+                                try { return new URL(href, location.origin).searchParams.get(key) || ""; } catch (_) { return ""; }
+                        };
+                        const cities = [...doc.querySelectorAll(".cite")].map((el) => {
+                                const onclick = el.querySelector(".save-btn")?.getAttribute("onclick") || "";
+                                const m = onclick.match(/saveItem\('city',\s*'([^']+)'/);
+                                return {
+                                        ref: m ? m[1] : "",
+                                        name: el.dataset.name || el.querySelector(".name")?.textContent.trim() || "",
+                                        img: el.dataset.img || "",
+                                        desc: el.dataset.desc || "",
+                                        historic: el.dataset.historic || "",
+                                        restaurants: el.dataset.restaurants || "",
+                                        cafes: el.dataset.cafes || "",
+                                        events: el.dataset.events || "",
+                                };
+                        }).filter((c) => c.name);
+                        const recipes = [...doc.querySelectorAll(".foods")].map((el) => ({
+                                ref: refFrom(el.querySelector("a.for-more-btn")?.getAttribute("href") || "", "recipe"),
+                                name: el.querySelector(".name-foods")?.textContent.trim() || "",
+                        })).filter((r) => r.ref && r.name);
+                        const events = [...doc.querySelectorAll(".event")].map((el) => ({
+                                ref: refFrom(el.querySelector("a.event-btn")?.getAttribute("href") || "", "event"),
+                                name: el.querySelector(".name-event")?.textContent.trim() || "",
+                        })).filter((ev) => ev.ref && ev.name);
+                        return (aiPageCache[ctry.id] = { cities, recipes, events });
+                } catch (_) {
+                        return empty;
+                }
+        }
+
+        function aiStore(plan) {
+                try {
+                        if (plan) localStorage.setItem(AI_LAST_KEY, JSON.stringify(plan));
+                        else localStorage.removeItem(AI_LAST_KEY);
+                } catch (_) {}
+        }
+        function aiLoadStored() {
+                try {
+                        const p = JSON.parse(localStorage.getItem(AI_LAST_KEY) || "null");
+                        if (!p || !p.data || !Array.isArray(p.data.days)) return null;
+                        if (Date.now() - (p.ts || 0) > AI_LAST_MAX_AGE) { aiStore(null); return null; }
+                        return p;
+                } catch (_) { return null; }
+        }
 
         function aiPlanModal(bodyHtml) {
                 let m = document.getElementById("aiPlanModal");
@@ -4605,28 +4671,113 @@ document.addEventListener("DOMContentLoaded", () => {
                         m.setAttribute("aria-modal", "true");
                         m.innerHTML = '<div class="ai-plan-box"><button type="button" class="ai-plan-close" aria-label="إغلاق">✕</button><div class="ai-plan-body"></div></div>';
                         m.addEventListener("click", (ev) => {
-                                if (ev.target === m || ev.target.closest(".ai-plan-close")) m.remove();
+                                if (ev.target === m || ev.target.closest(".ai-plan-close")) {
+                                        m.remove();
+                                        aiRenderBanner();
+                                        return;
+                                }
+                                if (ev.target.closest(".ai-plan-save")) aiSaveCurrent(ev.target.closest(".ai-plan-save"));
                         });
                         document.body.appendChild(m);
                 }
                 m.querySelector(".ai-plan-body").innerHTML = bodyHtml;
         }
 
-        function aiPlanHtml(countryName, countryUrl, data) {
-                const days = data.days.map((d) => `
+        // روابط الخطة تفتح في تبويب جديد عشان الخطة تبقى مفتوحة هنا
+        const extLink = (href, cls, text) =>
+                `<a class="${cls}" href="${escHtml(href)}" target="_blank" rel="noopener">${text}</a>`;
+
+        function aiPlanHtml(plan) {
+                const base = plan.countryPath || "/countries";
+                const days = plan.data.days.map((d) => {
+                        const cityHref = d.city_ref ? `${base}?city=${encodeURIComponent(d.city_ref)}` : base;
+                        const extras = [
+                                d.recipe ? extLink(`/recipes?recipe=${encodeURIComponent(d.recipe.ref)}`, "ai-day-link", `🍽️ ${escHtml(d.recipe.name)}`) : "",
+                                d.event ? extLink(`/events?event=${encodeURIComponent(d.event.ref)}`, "ai-day-link", `🎟️ ${escHtml(d.event.name)}`) : "",
+                        ].filter(Boolean).join("");
+                        return `
                 <article class="ai-day">
                     <h4><span class="ai-day-num">اليوم ${arabicDigits(d.day)}</span> ${escHtml(d.title)}</h4>
-                    <a class="ai-day-city" href="${escHtml(countryUrl)}">📍 ${escHtml(d.city_name)}</a>
+                    ${extLink(cityHref, "ai-day-city", `📍 ${escHtml(d.city_name)}`)}
                     <p><b>صباحاً:</b> ${escHtml(d.morning)}</p>
                     <p><b>ظهراً:</b> ${escHtml(d.afternoon)}</p>
                     <p><b>مساءً:</b> ${escHtml(d.evening)}</p>
-                </article>`).join("");
-                const tips = (data.tips || []).map((t) => `<li>${escHtml(t)}</li>`).join("");
-                return `<h3>خطتك في ${escHtml(countryName)}</h3>
-                    <p class="ai-plan-summary">${escHtml(data.summary)}</p>
+                    ${extras ? `<div class="ai-day-links">${extras}</div>` : ""}
+                </article>`;
+                }).join("");
+                const tips = (plan.data.tips || []).map((t) => `<li>${escHtml(t)}</li>`).join("");
+                const saveBtn = plan.savedId
+                        ? '<button type="button" class="ai-plan-save" disabled>✓ محفوظة في خططي</button>'
+                        : '<button type="button" class="ai-plan-save">💾 احفظ الخطة</button>';
+                return `<h3>خطتك في ${escHtml(plan.countryName)}</h3>
+                    <div class="ai-plan-actions">${saveBtn}</div>
+                    <p class="ai-plan-summary">${escHtml(plan.data.summary)}</p>
                     ${days}
                     ${tips ? `<h4>نصائح</h4><ul class="ai-plan-tips">${tips}</ul>` : ""}
                     <p class="ai-plan-note">الخطة مقترحة بالذكاء الاصطناعي، تأكد من الأسعار قبل الحجز.</p>`;
+        }
+
+        function aiShow(plan) {
+                aiCurrent = plan;
+                document.getElementById("aiPlanBanner")?.remove();
+                aiPlanModal(aiPlanHtml(plan));
+        }
+
+        async function aiSaveCurrent(btn) {
+                const plan = aiCurrent;
+                if (!plan || plan.savedId || btn.disabled) return;
+                btn.disabled = true;
+                btn.textContent = "⏳ جاري الحفظ…";
+                try {
+                        const res = await fetch(AI_API + "/api/plans/save", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                        country_id: plan.countryId,
+                                        country_name: plan.countryName,
+                                        img: plan.img || "",
+                                        budget: plan.budget,
+                                        people: plan.people,
+                                        duration: plan.duration,
+                                        plan: plan.data,
+                                }),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                                btn.disabled = false;
+                                btn.textContent = "💾 احفظ الخطة";
+                                aiToast(data.detail || "ما قدرنا نحفظ الخطة، حاول مرة ثانية", "error");
+                                return;
+                        }
+                        plan.savedId = data.id;
+                        aiStore(null);   // انحفظت في الحساب، ما نحتاج النسخة المؤقتة
+                        btn.textContent = "✓ محفوظة في خططي";
+                        aiToast("انحفظت الخطة في ملفك الشخصي ✨", "success");
+                } catch (_) {
+                        btn.disabled = false;
+                        btn.textContent = "💾 احفظ الخطة";
+                        aiToast("تعذر الاتصال بالسيرفر", "error");
+                }
+        }
+
+        // شريط "عندك خطة ما حفظتها" — يطلع لو رجع للصفحة بعد ما طلع منها
+        function aiRenderBanner() {
+                document.getElementById("aiPlanBanner")?.remove();
+                const p = aiLoadStored();
+                if (!p || p.savedId) return;
+                const wizardEl = document.getElementById("wizard");
+                if (!wizardEl) return;
+                const bar = document.createElement("div");
+                bar.id = "aiPlanBanner";
+                bar.className = "ai-plan-banner";
+                bar.innerHTML = `<span>✨ عندك خطة لـ <b>${escHtml(p.countryName)}</b> ما حفظتها بعد</span>
+                    <span class="ai-plan-banner-btns">
+                        <button type="button" class="ai-plan-banner-open">افتحها</button>
+                        <button type="button" class="ai-plan-banner-close" aria-label="تجاهل الخطة">تجاهل</button>
+                    </span>`;
+                bar.querySelector(".ai-plan-banner-open").addEventListener("click", () => aiShow(p));
+                bar.querySelector(".ai-plan-banner-close").addEventListener("click", () => { aiStore(null); bar.remove(); });
+                wizardEl.parentNode.insertBefore(bar, wizardEl);
         }
 
         resultsGrid?.addEventListener("click", async (e) => {
@@ -4638,6 +4789,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const ctrl = new AbortController();
                 const timer = setTimeout(() => ctrl.abort(), 90000);
                 try {
+                        const page = ctry ? await readCountryPage(ctry) : { cities: [], recipes: [], events: [] };
                         const res = await fetch(AI_PLAN_API, {
                                 method: "POST",
                                 headers: { "Content-Type": "application/json" },
@@ -4652,6 +4804,9 @@ document.addEventListener("DOMContentLoaded", () => {
                                         hotel_stars: state.hotelStars ? Number(state.hotelStars) : null,
                                         activities: state.activities.filter((a) => a !== "all"),
                                         estimated_cost: ctry ? tripCost(ctry) : 0,
+                                        page_cities: page.cities,
+                                        page_recipes: page.recipes,
+                                        page_events: page.events,
                                 }),
                         });
                         const data = await res.json().catch(() => ({}));
@@ -4659,7 +4814,20 @@ document.addEventListener("DOMContentLoaded", () => {
                                 aiPlanModal(`<p class="ai-plan-error">${escHtml(data.detail || "صار خطأ، حاول مرة ثانية")}</p>`);
                                 return;
                         }
-                        aiPlanModal(aiPlanHtml(btn.dataset.name, ctry ? getCountryLink(ctry) : "/countries", data));
+                        const plan = {
+                                countryId: btn.dataset.id,
+                                countryName: btn.dataset.name,
+                                countryPath: ctry ? countryPath(ctry) : "/countries",
+                                img: ctry ? ctry.img : "",
+                                budget: state.budget,
+                                people: state.people,
+                                duration: state.duration,
+                                data,
+                                savedId: null,
+                                ts: Date.now(),
+                        };
+                        aiStore(plan);
+                        aiShow(plan);
                 } catch (_) {
                         aiPlanModal('<p class="ai-plan-error">تعذر الاتصال بالسيرفر، حاول بعد لحظات</p>');
                 } finally {
@@ -4667,6 +4835,36 @@ document.addEventListener("DOMContentLoaded", () => {
                         btn.disabled = false;
                 }
         });
+
+        // فتح خطة محفوظة من الملف الشخصي: /plan?ai=<رقم>
+        (async function aiOpenFromUrl() {
+                const raw = new URLSearchParams(location.search).get("ai") || "";
+                if (!/^\d{1,10}$/.test(raw)) { aiRenderBanner(); return; }
+                aiPlanModal('<p class="ai-plan-loading">⏳ جاري فتح خطتك…</p>');
+                try {
+                        const res = await fetch(`${AI_API}/api/plans/${raw}`);
+                        const saved = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                                aiPlanModal(`<p class="ai-plan-error">${escHtml(saved.detail || "ما قدرنا نفتح الخطة")}</p>`);
+                                return;
+                        }
+                        const ctry = countries.find((x) => x.id === saved.country_id);
+                        aiShow({
+                                countryId: saved.country_id,
+                                countryName: saved.country_name,
+                                countryPath: ctry ? countryPath(ctry) : "/countries",
+                                img: saved.img,
+                                budget: saved.params?.budget,
+                                people: saved.params?.people,
+                                duration: saved.params?.duration,
+                                data: saved.plan,
+                                savedId: saved.id,
+                                ts: Date.now(),
+                        });
+                } catch (_) {
+                        aiPlanModal('<p class="ai-plan-error">تعذر الاتصال بالسيرفر، حاول بعد لحظات</p>');
+                }
+        })();
 
         // ===== منع تكرار نفس الدولة مرتين متتاليتين بالاختيار العشوائي =====
         function pickRandomCountry() {

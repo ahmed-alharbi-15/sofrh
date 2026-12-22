@@ -159,6 +159,20 @@ html[data-theme="dark"] .rcf-chip.active{background:#F28500;border-color:#F28500
 .ai-plan-note{margin:16px 0 0;font-size:13px;color:var(--ink3)}
 .ai-plan-loading,.ai-plan-error{margin:24px 0;text-align:center;line-height:1.9}
 
+.ai-plan-actions{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 12px}
+.ai-plan-save{min-height:44px;padding:8px 18px;border-radius:12px;border:1.5px solid #F28500;background:#F28500;color:#1F1238;font-weight:700;font-size:14px;cursor:pointer}
+.ai-plan-save:hover{background:#FF9A1F}
+.ai-plan-save:disabled{background:transparent;color:var(--brand);cursor:default}
+.ai-day-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ai-day-link{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border-radius:99px;border:1px solid var(--line);color:var(--brand);font-size:13px;font-weight:600;text-decoration:none}
+.ai-day-link:hover,.ai-day-city:hover{text-decoration:underline}
+.ai-plan-banner{max-width:1280px;margin:0 auto 12px;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 18px;border-radius:16px;border:1px solid #F28500;background:var(--surface);color:var(--ink)}
+.ai-plan-banner-btns{display:flex;gap:8px}
+.ai-plan-banner button{min-height:40px;padding:6px 14px;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer}
+.ai-plan-banner-open{border:0;background:#F28500;color:#1F1238}
+.ai-plan-banner-close{border:1px solid var(--line);background:transparent;color:var(--ink)}
+.ai-plan-body h3{padding-inline-start:52px}
+
 /* ---------- الجوال ---------- */
 @media (max-width:1100px){
   .ticket-card{grid-template-columns:1fr}
