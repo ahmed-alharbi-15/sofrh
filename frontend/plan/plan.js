@@ -4636,7 +4636,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 aiPlanModal('<p class="ai-plan-loading">⏳ جاري تجهيز خطتك… قد تأخذ حوالي نصف دقيقة أول مرة</p>');
                 const ctry = countries.find((x) => x.id === btn.dataset.id);
                 const ctrl = new AbortController();
-                const timer = setTimeout(() => ctrl.abort(), 60000);
+                const timer = setTimeout(() => ctrl.abort(), 90000);
                 try {
                         const res = await fetch(AI_PLAN_API, {
                                 method: "POST",

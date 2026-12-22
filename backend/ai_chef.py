@@ -136,6 +136,8 @@ PLAN_ACTIVITIES = {
 }
 PLAN_MAX_CITIES = 40
 PLAN_TEXT_MAX = 300   # نقص نص كل مدينة عشان ما يكبر البرومبت
+PLAN_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"]
+PLAN_MODEL_TIMEOUT_MS = 35_000   # لكل محاولة
 
 
 class _PlanDay(BaseModel):
@@ -245,20 +247,22 @@ def ask_plan_agent(country_id: str, country_name: str, budget: int, people: int,
 5. summary ملخص من جملتين، وtips من 2 إلى 4 نصائح قصيرة.
 """
 
-    for _ in range(2):
+    # نجرب النموذج الأساسي، ولو مضغوط (503) أو تأخر نحوّل للأخف والأسرع
+    for model in PLAN_MODELS:
         try:
             response = client.models.generate_content(
-                model="gemini-3.6-flash",
+                model=model,
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
                     response_schema=_PlanOut,
                     temperature=0.7,
+                    http_options=types.HttpOptions(timeout=PLAN_MODEL_TIMEOUT_MS),
                 ),
             )
             out = _PlanOut(**json.loads(response.text))
         except Exception as e:
-            print(f"Gemini plan error: {e}")
+            print(f"Gemini plan error ({model}): {e}")
             continue
 
         # التحقق: نحذف أي يوم مدينته مو في القائمة المسموحة + نمنع تكرار رقم اليوم
