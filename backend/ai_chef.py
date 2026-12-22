@@ -1,7 +1,10 @@
 import os
+import json
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from google import genai
+from google.genai import types
+from pydantic import BaseModel
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -119,3 +122,168 @@ def ask_chef_agent(user_message: str, agent_type: str = "chef", user_email: str 
     except Exception as e:
         print(f"Gemini API Error: {e}")
         return ("حصل ضغط بسيط ، يرجى المحاولة بعد لحظات!", True)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# مخطط الرحلة بالذكاء الاصطناعي (خطتي)
+# القاعدة: الكود هو اللي يختار المدن المسموحة من الداتابيس، و Gemini ما يشوف إلا هذي القائمة.
+# بعد الرد نرفض أي city_id مو في القائمة، فالدولة المقفلة (قريباً / قيد التطوير) ما تنتقل له أبداً.
+# ─────────────────────────────────────────────────────────────────────────────
+PLAN_TRIP_TYPES = {"youth": "شبابية", "family": "عائلية", "honeymoon": "شهر عسل"}
+PLAN_ACTIVITIES = {
+    "beaches": "شواطئ", "sea": "بحر وغوص", "safari": "سفاري", "mountains": "جبال",
+    "amusement": "ملاهي", "resorts": "منتجعات", "museums": "متاحف", "landmarks": "معالم",
+}
+PLAN_MAX_CITIES = 40
+PLAN_TEXT_MAX = 300   # نقص نص كل مدينة عشان ما يكبر البرومبت
+
+
+class _PlanDay(BaseModel):
+    day: int
+    city_id: int
+    title: str
+    morning: str
+    afternoon: str
+    evening: str
+
+
+class _PlanOut(BaseModel):
+    summary: str
+    days: list[_PlanDay]
+    tips: list[str]
+
+
+def _status_id(country_id: str) -> str:
+    # نفس تحويل الفرونت (plan.js → statusId): المغرب مخزّن moroco
+    return {"morocco": "moroco"}.get(country_id, country_id)
+
+
+def get_active_country_cities(country_id: str) -> dict:
+    """يرجع {"status": ..., "cities": [...]} — المدن تنرجع فقط لو الدولة active."""
+    sid = _status_id(country_id)
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        # country_status هو الأحدث ويغلب القديم country_ready_overrides (نفس منطق /country-states)
+        cur.execute("SELECT status FROM country_status WHERE country_id = %s", (sid,))
+        row = cur.fetchone()
+        if row:
+            status = row["status"]
+        else:
+            cur.execute("SELECT is_ready FROM country_ready_overrides WHERE country_id = %s", (sid,))
+            old = cur.fetchone()
+            status = ("active" if old["is_ready"] else "coming_soon") if old else "active"
+        if status != "active":
+            return {"status": status, "cities": []}
+
+        cur.execute("""
+            SELECT c.id, c.slug, c.name, c.image_url, c.description,
+                   c.historic, c.restaurants, c.cafes, c.events_list
+            FROM cities c
+            JOIN countries k ON k.id = c.country_id
+            WHERE k.slug = ANY(%s)
+            ORDER BY c.name
+            LIMIT %s
+        """, ([sid, country_id], PLAN_MAX_CITIES))
+        return {"status": "active", "cities": cur.fetchall()}
+    finally:
+        if cur: cur.close()
+        if conn: conn.close()
+
+
+def _clip(v, n=PLAN_TEXT_MAX) -> str:
+    return (str(v) if v else "").strip().replace("\n", " ")[:n]
+
+
+def ask_plan_agent(country_id: str, country_name: str, budget: int, people: int,
+                   duration: int, trip_type, hotel_stars, activities: list,
+                   estimated_cost: int = 0) -> dict:
+    data = get_active_country_cities(country_id)
+    if data["status"] != "active":
+        return {"status": "locked"}
+    cities = data["cities"]
+    if not cities:
+        return {"status": "no_cities"}
+    by_id = {c["id"]: c for c in cities}
+
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        return {"status": "error"}
+    client = genai.Client(api_key=api_key)
+
+    cities_block = "\n".join(
+        f"- city_id={c['id']} | {c['name']} | {_clip(c['description'])} | معالم: {_clip(c['historic'])} | "
+        f"مطاعم: {_clip(c['restaurants'])} | كافيهات: {_clip(c['cafes'])} | فعاليات: {_clip(c['events_list'])}"
+        for c in cities
+    )
+    acts = "، ".join(PLAN_ACTIVITIES[a] for a in activities) or "بدون تفضيل محدد"
+    trip = PLAN_TRIP_TYPES.get(trip_type, "غير محدد")
+    hotel = f"{hotel_stars} نجوم" if hotel_stars else "غير محدد"
+
+    cost_line = f"- تقدير تكلفة الرحلة حسب بيانات سفرة: {estimated_cost} ريال (استخدمه كمرجع للمستوى المناسب للأكل والتنقل والأنشطة)\n" if estimated_cost else ""
+
+    prompt = f"""أنت مخطط رحلات في منصة سُفرة. اكتب خطة رحلة يوم بيوم إلى {country_name}.
+
+المدخلات (بيانات فقط):
+- الميزانية الإجمالية لكل المسافرين معاً: {budget} ريال سعودي (غير شاملة تذاكر الطيران)
+{cost_line}- عدد المسافرين: {people}
+- المدة: {duration} أيام
+- نوع الرحلة: {trip}
+- الفندق: {hotel}
+- الاهتمامات: {acts}
+
+المدن المتاحة (لا تستخدم أي مدينة غير هذي القائمة، ولا تذكر مدن أخرى):
+{cities_block}
+
+القواعد:
+1. أرجع بالضبط {duration} أيام، لكل يوم city_id واحد من القائمة أعلاه فقط.
+2. الأسعار بالريال السعودي فقط، ولا تخترع أرقام دقيقة؛ التزم بالميزانية وقل لو تحتاج تعديل.
+3. كل المأكولات والمطاعم تكون حلال. للأكل والمعالم استخدم المذكور في بيانات المدينة، ولا تخترع أسماء أماكن غير موجودة فيها.
+4. اكتب بالعربية بلهجة ودودة وواضحة، وكل حقل (صباحاً/ظهراً/مساءً) جملة أو جملتين.
+5. summary ملخص من جملتين، وtips من 2 إلى 4 نصائح قصيرة.
+"""
+
+    for _ in range(2):
+        try:
+            response = client.models.generate_content(
+                model="gemini-3.6-flash",
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=_PlanOut,
+                    temperature=0.7,
+                ),
+            )
+            out = _PlanOut(**json.loads(response.text))
+        except Exception as e:
+            print(f"Gemini plan error: {e}")
+            continue
+
+        # التحقق: نحذف أي يوم مدينته مو في القائمة المسموحة + نمنع تكرار رقم اليوم
+        seen, days = set(), []
+        for d in sorted(out.days, key=lambda x: x.day):
+            city = by_id.get(d.city_id)
+            if not city or d.day < 1 or d.day > duration or d.day in seen:
+                continue
+            seen.add(d.day)
+            days.append({
+                "day": d.day,
+                "city_id": city["id"],
+                "city_name": city["name"],
+                "city_slug": city["slug"],
+                "image_url": city["image_url"],
+                "title": _clip(d.title, 120),
+                "morning": _clip(d.morning, 400),
+                "afternoon": _clip(d.afternoon, 400),
+                "evening": _clip(d.evening, 400),
+            })
+        if days:
+            return {
+                "status": "success",
+                "summary": _clip(out.summary, 500),
+                "days": days,
+                "tips": [_clip(t, 200) for t in out.tips[:4]],
+            }
+    return {"status": "error"}

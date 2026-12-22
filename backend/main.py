@@ -19,7 +19,7 @@ from psycopg2 import pool as pg_pool, errors as pg_errors
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from email_service import get_rendered_template, send_verification_email, email_enabled
-from ai_chef import ask_chef_agent
+from ai_chef import ask_chef_agent, ask_plan_agent, PLAN_TRIP_TYPES, PLAN_ACTIVITIES
 from pydantic import BaseModel
 from datetime import datetime, timezone, timedelta
 import jwt
@@ -65,6 +65,7 @@ RATE_RULES = [
     ("/delete-account",    3,  60),
     ("/upload-avatar",     5,  60),
     ("/api/chat",         10,  60),
+    ("/api/plan",          5,  60),
     ("/admin",            60,  60),
     ("",                 180,  60),   # أي طلب ثاني
 ]
@@ -1230,6 +1231,63 @@ def chat_with_chef(chat: ChatMessage, user: Optional[CurrentUser] = Depends(opti
         return {"status": "success", "reply": reply}
     except Exception as e:
         raise _server_error("api/chat", e)
+
+
+# --- مخطط الرحلة بالذكاء الاصطناعي ---
+PLAN_DAILY_LIMIT = 10          # عدد الخطط لكل مستخدم باليوم (يتصفّر مع إعادة تشغيل السيرفر)
+_plan_daily = defaultdict(int)
+_plan_daily_lock = threading.Lock()
+
+class PlanRequest(BaseModel):
+    country_id: str
+    country_name: str
+    budget: int
+    people: int = 1
+    duration: int = 5
+    trip_type: Optional[str] = None
+    hotel_stars: Optional[int] = None
+    activities: list[str] = []
+    estimated_cost: int = 0
+
+@app.post("/api/plan")
+def ai_plan(req: PlanRequest, user: CurrentUser = Depends(current_user)):
+    if not re.fullmatch(r"[a-z0-9_]{2,40}", req.country_id or ""):
+        raise HTTPException(status_code=400, detail="دولة غير صالحة")
+    name = re.sub(r"[^\w\s\-–]", "", req.country_name or "", flags=re.UNICODE).strip()[:40]
+    if not name:
+        raise HTTPException(status_code=400, detail="دولة غير صالحة")
+    budget   = max(500, min(req.budget, 1_000_000))
+    people   = max(1, min(req.people, 20))
+    duration = max(1, min(req.duration, 30))
+    trip_type   = req.trip_type if req.trip_type in PLAN_TRIP_TYPES else None
+    hotel_stars = req.hotel_stars if req.hotel_stars in (3, 4, 5) else None
+    activities  = [a for a in dict.fromkeys(req.activities) if a in PLAN_ACTIVITIES]
+    estimated_cost = max(0, min(req.estimated_cost, 10_000_000))
+
+    # حد يومي لكل مستخدم (يحمي فاتورة Gemini)
+    day_key = (user.email, datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    with _plan_daily_lock:
+        if _plan_daily[day_key] >= PLAN_DAILY_LIMIT:
+            raise HTTPException(status_code=429, detail="وصلت الحد اليومي لخطط الذكاء الاصطناعي، جرّب بكرة")
+        for k in [k for k in _plan_daily if k[1] != day_key[1]]:
+            del _plan_daily[k]
+        _plan_daily[day_key] += 1
+
+    try:
+        result = ask_plan_agent(req.country_id, name, budget, people, duration,
+                                trip_type, hotel_stars, activities, estimated_cost)
+    except Exception as e:
+        raise _server_error("api/plan", e)
+
+    if result["status"] == "locked":
+        raise HTTPException(status_code=409, detail="هذي الدولة قريباً على سفرة")
+    if result["status"] == "no_cities":
+        raise HTTPException(status_code=404, detail="ما أضفنا مدن هذي الدولة بعد")
+    if result["status"] != "success":
+        with _plan_daily_lock:   # الفشل ما يُحسب من حد المستخدم
+            _plan_daily[day_key] = max(0, _plan_daily[day_key] - 1)
+        raise HTTPException(status_code=502, detail="حصل ضغط بسيط، حاول بعد لحظات")
+    return result
 
 
 # ─────────────────────────────────────────────────────────────────────────────

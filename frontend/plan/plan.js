@@ -4534,6 +4534,12 @@ document.addEventListener("DOMContentLoaded", () => {
                         data-id="${country.id}"
                         data-name="${country.nameAr}"
                         data-img="${country.img}">💾 احفظ هذه الخطة</button>`;
+                const aiBtnHtml = (skipMode || !isActive(country))
+                        ? ""
+                        : `
+                <button type="button" class="bp-ai-plan"
+                        data-id="${country.id}"
+                        data-name="${country.nameAr}">✨ خطط لي بالذكاء الاصطناعي</button>`;
 
                 return `
         <div class="bp-card${featuredClass}">
@@ -4552,6 +4558,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 </div>
                 ${noteHtml}
                 ${saveBtnHtml}
+                ${aiBtnHtml}
             </div>
             <div class="bp-perf" aria-hidden="true"></div>
             <div class="bp-stub">
@@ -4581,6 +4588,84 @@ document.addEventListener("DOMContentLoaded", () => {
                 const planName = `${countryName} – ${formatNumber(state.budget)} ريال – ${arabicDigits(state.duration)} ${dayWord}`;
 
                 saveItem("plan", planId, planName, countryImg);
+        });
+
+        // ===== خطة الرحلة بالذكاء الاصطناعي =====
+        // الباك اند هو اللي يختار المدن المسموحة (الدول المقفلة ما توصل لـ Gemini أبداً)
+        const AI_PLAN_API = "https://sofrh-1.onrender.com/api/plan";
+        const escHtml = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+        function aiPlanModal(bodyHtml) {
+                let m = document.getElementById("aiPlanModal");
+                if (!m) {
+                        m = document.createElement("div");
+                        m.id = "aiPlanModal";
+                        m.className = "ai-plan-modal";
+                        m.setAttribute("role", "dialog");
+                        m.setAttribute("aria-modal", "true");
+                        m.innerHTML = '<div class="ai-plan-box"><button type="button" class="ai-plan-close" aria-label="إغلاق">✕</button><div class="ai-plan-body"></div></div>';
+                        m.addEventListener("click", (ev) => {
+                                if (ev.target === m || ev.target.closest(".ai-plan-close")) m.remove();
+                        });
+                        document.body.appendChild(m);
+                }
+                m.querySelector(".ai-plan-body").innerHTML = bodyHtml;
+        }
+
+        function aiPlanHtml(countryName, countryUrl, data) {
+                const days = data.days.map((d) => `
+                <article class="ai-day">
+                    <h4><span class="ai-day-num">اليوم ${arabicDigits(d.day)}</span> ${escHtml(d.title)}</h4>
+                    <a class="ai-day-city" href="${escHtml(countryUrl)}">📍 ${escHtml(d.city_name)}</a>
+                    <p><b>صباحاً:</b> ${escHtml(d.morning)}</p>
+                    <p><b>ظهراً:</b> ${escHtml(d.afternoon)}</p>
+                    <p><b>مساءً:</b> ${escHtml(d.evening)}</p>
+                </article>`).join("");
+                const tips = (data.tips || []).map((t) => `<li>${escHtml(t)}</li>`).join("");
+                return `<h3>خطتك في ${escHtml(countryName)}</h3>
+                    <p class="ai-plan-summary">${escHtml(data.summary)}</p>
+                    ${days}
+                    ${tips ? `<h4>نصائح</h4><ul class="ai-plan-tips">${tips}</ul>` : ""}
+                    <p class="ai-plan-note">الخطة مقترحة بالذكاء الاصطناعي، تأكد من الأسعار قبل الحجز.</p>`;
+        }
+
+        resultsGrid?.addEventListener("click", async (e) => {
+                const btn = e.target.closest(".bp-ai-plan");
+                if (!btn || btn.disabled) return;
+                btn.disabled = true;
+                aiPlanModal('<p class="ai-plan-loading">⏳ جاري تجهيز خطتك… قد تأخذ حوالي نصف دقيقة أول مرة</p>');
+                const ctry = countries.find((x) => x.id === btn.dataset.id);
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 60000);
+                try {
+                        const res = await fetch(AI_PLAN_API, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                signal: ctrl.signal,
+                                body: JSON.stringify({
+                                        country_id: btn.dataset.id,
+                                        country_name: btn.dataset.name,
+                                        budget: state.budget,
+                                        people: state.people,
+                                        duration: state.duration,
+                                        trip_type: state.tripType,
+                                        hotel_stars: state.hotelStars ? Number(state.hotelStars) : null,
+                                        activities: state.activities.filter((a) => a !== "all"),
+                                        estimated_cost: ctry ? tripCost(ctry) : 0,
+                                }),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                                aiPlanModal(`<p class="ai-plan-error">${escHtml(data.detail || "صار خطأ، حاول مرة ثانية")}</p>`);
+                                return;
+                        }
+                        aiPlanModal(aiPlanHtml(btn.dataset.name, ctry ? getCountryLink(ctry) : "/countries", data));
+                } catch (_) {
+                        aiPlanModal('<p class="ai-plan-error">تعذر الاتصال بالسيرفر، حاول بعد لحظات</p>');
+                } finally {
+                        clearTimeout(timer);
+                        btn.disabled = false;
+                }
         });
 
         // ===== منع تكرار نفس الدولة مرتين متتاليتين بالاختيار العشوائي =====
