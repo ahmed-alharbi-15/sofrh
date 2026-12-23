@@ -123,7 +123,7 @@ class _CountryDetailsScreenState extends State<CountryDetailsScreen> {
                 ],
               ),
             ),
-            CitiesSection(countrySlug: country.slug),
+            CitiesSection(countrySlug: country.slug, countryName: country.name),
             _section<RecipeItem>(
               number: '02 — الأكلات',
               title: 'أكلات ${country.name}',

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:http/http.dart' as http;
 import 'app_colors.dart';
 import 'countries_screen.dart'
@@ -1211,6 +1213,8 @@ class _PassCard extends StatelessWidget {
                   Text('⚠️ راجع تنبيهات السفر', style: AppText.small(AppColors.danger)),
                 ],
                 if (note != null) note,
+                const SizedBox(height: 10),
+                const _BurjLine(),
                 const SizedBox(height: 12),
                 Row(children: [
                   if (onSave != null && c.isActive)
@@ -1237,4 +1241,70 @@ class _PassCard extends StatelessWidget {
         decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
         child: Text(text, style: AppText.sans(size: 12, weight: FontWeight.w700, color: Colors.white)),
       );
+}
+
+
+// ===== سطر شراكة Burj في كل تذكرة =====
+class _BurjLine extends StatefulWidget {
+  const _BurjLine();
+
+  @override
+  State<_BurjLine> createState() => _BurjLineState();
+}
+
+class _BurjLineState extends State<_BurjLine> {
+  static const _code = 'SOFRAH10';
+  bool _copied = false;
+
+  Future<void> _copy() async {
+    await Clipboard.setData(const ClipboardData(text: _code));
+    if (!mounted) return;
+    setState(() => _copied = true);
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = AppPalette.of(context);
+    const ok = Color(0xFF2E9E5B);
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: pal.brand.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: pal.line),
+      ),
+      child: Row(children: [
+        Image.asset('assets/partners/burj.png', width: 28, height: 26),
+        const SizedBox(width: 10),
+        Expanded(
+          child: InkWell(
+            onTap: () => launchUrl(Uri.parse('https://useburj.com/get'), mode: LaunchMode.externalApplication),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('جهّز شريحتك قبل الرحلة ←', style: AppText.sans(size: 13, weight: FontWeight.w600, color: pal.ink)),
+              Text(_code,
+                  textDirection: TextDirection.ltr,
+                  style: AppText.mono(size: 12, weight: FontWeight.w700, color: pal.brand, letterSpacing: 1)),
+            ]),
+          ),
+        ),
+        SizedBox(
+          height: 36,
+          child: OutlinedButton(
+            onPressed: _copy,
+            style: OutlinedButton.styleFrom(
+              backgroundColor: pal.surface,
+              side: BorderSide(color: _copied ? ok : pal.line, width: 1.5),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            child: Text(_copied ? 'تم النسخ ✓' : 'نسخ',
+                style: AppText.sans(size: 13, weight: FontWeight.w700, color: _copied ? ok : pal.brand)),
+          ),
+        ),
+      ]),
+    );
+  }
 }

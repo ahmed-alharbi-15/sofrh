@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'app_colors.dart';
 import 'city.dart';
 
 class CitiesSection extends StatefulWidget {
   final String countrySlug;
+  final String countryName;
 
-  const CitiesSection({super.key, required this.countrySlug});
+  const CitiesSection({super.key, required this.countrySlug, this.countryName = ''});
 
   @override
   State<CitiesSection> createState() => _CitiesSectionState();
@@ -62,7 +64,7 @@ class _CitiesSectionState extends State<CitiesSection> {
                   mainAxisExtent: 226,
                 ),
                 itemCount: cities.length,
-                itemBuilder: (context, i) => CityCard(city: cities[i]),
+                itemBuilder: (context, i) => CityCard(city: cities[i], countryName: widget.countryName),
               ),
             ],
           ),
@@ -74,8 +76,9 @@ class _CitiesSectionState extends State<CitiesSection> {
 
 class CityCard extends StatelessWidget {
   final City city;
+  final String countryName;
 
-  const CityCard({super.key, required this.city});
+  const CityCard({super.key, required this.city, this.countryName = ''});
 
   @override
   Widget build(BuildContext context) {
@@ -95,7 +98,7 @@ class CityCard extends StatelessWidget {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => CityDetailsScreen(city: city),
+                builder: (context) => CityDetailsScreen(city: city, countryName: countryName),
               ),
             );
           },
@@ -148,8 +151,25 @@ class CityCard extends StatelessWidget {
 
 class CityDetailsScreen extends StatelessWidget {
   final City city;
+  final String countryName;
 
-  const CityDetailsScreen({super.key, required this.city});
+  const CityDetailsScreen({super.key, required this.city, this.countryName = ''});
+
+  static final _emoji = RegExp(r'[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]', unicode: true);
+  static String _clean(String t) => t.replaceAll(_emoji, '').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  /// 📍 يفتح المكان في خرائط قوقل: اسم المكان (عربي + إنجليزي) + المدينة + الدولة
+  Future<void> _openMap(String item) async {
+    final place = _clean(item).split(RegExp(r'\s+[–-]\s+')).where((x) => x.isNotEmpty).join(' ');
+    final cityPart = city.englishName.isNotEmpty ? city.englishName : city.arabicName;
+    final parts = countryName.split(' – ');
+    final countryEn = parts.length > 1 ? parts.last.trim() : countryName.trim();
+    final query = [place, cityPart, countryEn].where((x) => x.isNotEmpty).join(', ');
+    await launchUrl(
+      Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(query)}'),
+      mode: LaunchMode.externalApplication,
+    );
+  }
 
   Widget _section(BuildContext context, String number, String title, List<String> items) {
     if (items.isEmpty) return const SizedBox.shrink();
@@ -171,16 +191,23 @@ class CityDetailsScreen extends StatelessWidget {
             child: Column(
               children: [
                 for (var i = 0; i < items.length; i++)
-                  Container(
-                    width: double.infinity,
-                    constraints: const BoxConstraints(minHeight: 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: BoxDecoration(
-                      border: i == items.length - 1
-                          ? null
-                          : Border(bottom: BorderSide(color: pal.line)),
+                  InkWell(
+                    onTap: () => _openMap(items[i]),
+                    child: Container(
+                      width: double.infinity,
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      decoration: BoxDecoration(
+                        border: i == items.length - 1
+                            ? null
+                            : Border(bottom: BorderSide(color: pal.line)),
+                      ),
+                      child: Row(children: [
+                        Expanded(child: Text(items[i], style: AppText.body(pal.ink))),
+                        const SizedBox(width: 8),
+                        Icon(Icons.location_on_outlined, size: 18, color: AppColors.accent),
+                      ]),
                     ),
-                    child: Text(items[i], style: AppText.body(pal.ink)),
                   ),
               ],
             ),
