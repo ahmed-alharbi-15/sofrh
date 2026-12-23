@@ -4686,100 +4686,28 @@ document.addEventListener("DOMContentLoaded", () => {
                 } catch (_) { return null; }
         }
 
+        // النافذة والعرض مشتركة مع الملف الشخصي (sfAiPlan في auth.js)
         function aiPlanModal(bodyHtml) {
-                let m = document.getElementById("aiPlanModal");
-                if (!m) {
-                        m = document.createElement("div");
-                        m.id = "aiPlanModal";
-                        m.className = "ai-plan-modal";
-                        m.setAttribute("role", "dialog");
-                        m.setAttribute("aria-modal", "true");
-                        m.innerHTML = '<div class="ai-plan-box"><button type="button" class="ai-plan-close" aria-label="إغلاق">✕</button><div class="ai-plan-body"></div></div>';
-                        m.addEventListener("click", (ev) => {
-                                if (ev.target === m || ev.target.closest(".ai-plan-close")) {
-                                        m.remove();
-                                        aiRenderBanner();
-                                        return;
-                                }
-                                if (ev.target.closest(".ai-plan-save")) aiSaveCurrent(ev.target.closest(".ai-plan-save"));
-                        });
-                        document.body.appendChild(m);
-                }
-                m.querySelector(".ai-plan-body").innerHTML = bodyHtml;
+                sfAiPlan.modal(bodyHtml, {
+                        onClose: aiRenderBanner,
+                        onClick: (ev) => {
+                                const btn = ev.target.closest(".ai-plan-save");
+                                if (btn) aiSaveCurrent(btn);
+                        },
+                });
         }
-
-        // روابط الخطة تفتح في تبويب جديد عشان الخطة تبقى مفتوحة هنا
-        const extLink = (href, cls, text) =>
-                `<a class="${cls}" href="${escHtml(href)}" target="_blank" rel="noopener">${text}</a>`;
-
-        // روابط الخرائط: نفس طريقة نافذة المدينة في countries.js بالضبط (اسم المكان + المدينة + الدولة بالإنجليزي)
-        let aiMapNames = null;
-        async function aiLoadMapNames() {
-                if (aiMapNames) return aiMapNames;
-                aiMapNames = {};
-                try {
-                        const txt = await (await fetch("/countries/countries.js")).text();
-                        const block = (txt.match(/const\s+MAP_LINK_COUNTRIES\s*=\s*\{([\s\S]*?)\};/) || [])[1] || "";
-                        for (const m of block.matchAll(/([a-z]+)\s*:\s*"([^"]+)"/g)) aiMapNames[m[1]] = m[2];
-                } catch (_) {}
-                return aiMapNames;
-        }
-        const aiStripEmoji = (t) => (t || "").replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").replace(/\s+/g, " ").trim();
-        function aiMapUrl(placeName, cityName, countryEn) {
-                const place = aiStripEmoji(placeName).split(/\s+[–-]\s+/).map((x) => x.trim()).filter(Boolean).join(" ");
-                const cityParts = aiStripEmoji(cityName).split(/\s+[–-]\s+/);
-                const city = cityParts[1] || cityParts[0] || "";
-                const query = [place, city, countryEn].filter(Boolean).join(", ");
-                return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
-        }
-        const AI_STOP_ICONS = { historic: "🏛️", restaurant: "🍽️", cafe: "☕", activity: "🎉", recipe: "🥘", event: "🎟️" };
-        const AI_STOP_LABELS = { historic: "معلم", restaurant: "مطعم", cafe: "كافيه", activity: "نشاط", recipe: "جرّب أكلة", event: "فعالية" };
 
         function aiPlanHtml(plan) {
-                const base = plan.countryPath || "/countries";
-                const countryEn = (aiMapNames || {})[base.split("/").pop()] || plan.countryEn || "";
-                const days = plan.data.days.map((d) => {
-                        const cityHref = d.city_ref ? `${base}?city=${encodeURIComponent(d.city_ref)}` : base;
-                        const stops = (d.stops || []).map((st) => {
-                                const kind = st.type === "place" ? st.kind : st.type;
-                                const href = st.type === "recipe" ? `/recipes?recipe=${encodeURIComponent(st.ref)}`
-                                        : st.type === "event" ? `/events?event=${encodeURIComponent(st.ref)}`
-                                        : countryEn ? aiMapUrl(st.name, d.city_name, countryEn) : cityHref;
-                                return `<li>${extLink(href, "ai-stop", `<span class="ai-stop-icon" aria-hidden="true">${AI_STOP_ICONS[kind] || "📍"}</span><span class="ai-stop-label">${AI_STOP_LABELS[kind] || ""}</span><span class="ai-stop-name">${escHtml(aiStripEmoji(st.name))}</span>`)}</li>`;
-                        }).join("");
-                        // خطط قديمة انحفظت قبل التحديث (صباحاً/ظهراً/مساءً)
-                        const old = ["morning", "afternoon", "evening"].filter((f) => d[f]).map((f) =>
-                                `<p><b>${{ morning: "صباحاً", afternoon: "ظهراً", evening: "مساءً" }[f]}:</b> ${escHtml(d[f])}</p>`).join("");
-                        const oldLinks = [
-                                d.recipe ? extLink(`/recipes?recipe=${encodeURIComponent(d.recipe.ref)}`, "ai-day-link", `🍽️ ${escHtml(d.recipe.name)}`) : "",
-                                d.event ? extLink(`/events?event=${encodeURIComponent(d.event.ref)}`, "ai-day-link", `🎟️ ${escHtml(d.event.name)}`) : "",
-                        ].filter(Boolean).join("");
-                        return `
-                <article class="ai-day">
-                    <h4><span class="ai-day-num">اليوم ${arabicDigits(d.day)}</span> ${escHtml(d.title)}</h4>
-                    ${extLink(cityHref, "ai-day-city", `📍 ${escHtml(d.city_name)}`)}
-                    ${stops ? `<ol class="ai-stops">${stops}</ol>` : (old ? "" : '<p class="ai-rest">يوم راحة حر في المدينة</p>')}
-                    ${old}
-                    ${oldLinks ? `<div class="ai-day-links">${oldLinks}</div>` : ""}
-                </article>`;
-                }).join("");
-                const tips = (plan.data.tips || []).map((t) => `<li>${escHtml(t)}</li>`).join("");
                 const saveBtn = plan.savedId
-                        ? '<button type="button" class="ai-plan-save" disabled>✓ محفوظة في خططي</button>'
-                        : '<button type="button" class="ai-plan-save">💾 احفظ الخطة</button>';
-                return `<h3>خطتك في ${escHtml(plan.countryName)}</h3>
-                    <div class="ai-plan-actions">${saveBtn}</div>
-                    <p class="ai-plan-summary">${escHtml(plan.data.summary)}</p>
-                    <p class="ai-plan-hint">اضغط على أي مكان يفتح لك موقعه في الخريطة، والأكلات والفعاليات تفتح صفحتها في سفرة.</p>
-                    ${days}
-                    ${tips ? `<h4>نصائح</h4><ul class="ai-plan-tips">${tips}</ul>` : ""}
-                    <p class="ai-plan-note">الخطة مقترحة بالذكاء الاصطناعي من أماكن سفرة، تأكد من الأسعار والمواعيد قبل الحجز.</p>`;
+                        ? '<button type="button" class="ai-plan-save" disabled>محفوظة في خطتي Ai</button>'
+                        : '<button type="button" class="ai-plan-save">احفظ الخطة</button>';
+                return sfAiPlan.html(plan, saveBtn);
         }
 
         async function aiShow(plan) {
                 aiCurrent = plan;
                 document.getElementById("aiPlanBanner")?.remove();
-                await aiLoadMapNames();
+                await sfAiPlan.loadMapNames();
                 if (aiCurrent !== plan) return;
                 aiPlanModal(aiPlanHtml(plan));
         }
@@ -4788,7 +4716,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const plan = aiCurrent;
                 if (!plan || plan.savedId || btn.disabled) return;
                 btn.disabled = true;
-                btn.textContent = "⏳ جاري الحفظ…";
+                btn.textContent = "جاري الحفظ…";
                 try {
                         const res = await fetch(AI_API + "/api/plans/save", {
                                 method: "POST",
@@ -4806,17 +4734,17 @@ document.addEventListener("DOMContentLoaded", () => {
                         const data = await res.json().catch(() => ({}));
                         if (!res.ok) {
                                 btn.disabled = false;
-                                btn.textContent = "💾 احفظ الخطة";
+                                btn.textContent = "احفظ الخطة";
                                 aiToast(data.detail || "ما قدرنا نحفظ الخطة، حاول مرة ثانية", "error");
                                 return;
                         }
                         plan.savedId = data.id;
                         aiStore(null);   // انحفظت في الحساب، ما نحتاج النسخة المؤقتة
-                        btn.textContent = "✓ محفوظة في خططي";
-                        aiToast("انحفظت الخطة في ملفك الشخصي ✨", "success");
+                        btn.textContent = "محفوظة في خطتي Ai";
+                        aiToast("انحفظت الخطة في خطتي Ai بملفك الشخصي", "success");
                 } catch (_) {
                         btn.disabled = false;
-                        btn.textContent = "💾 احفظ الخطة";
+                        btn.textContent = "احفظ الخطة";
                         aiToast("تعذر الاتصال بالسيرفر", "error");
                 }
         }

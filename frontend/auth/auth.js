@@ -762,20 +762,32 @@ async function removeItem(type, id) {
 }
 
 // --- 8. رسائل التنبيه ---
+// إشعار سفرة: شريط تعبره طيارة وتكشف الكلام وراها (بدون إيموجي)
 function showToast(message, type = "success") {
     const old = document.getElementById("safra-toast");
     if (old) old.remove();
-    const colors = { success: "#2F9E62", error: "#C2410C", info: "#F28500" };
-    const icons  = { success: "✓", error: "✕", info: "!" };
+    const kind = ["success", "error", "info"].includes(type) ? type : "info";
+    const text = String(message ?? "")
+        .replace(/[\p{Extended_Pictographic}\u2190-\u21FF\u2300-\u23FF\u2700-\u27BF\uFE0F\u200D]/gu, "")
+        .replace(/\s+/g, " ").trim();
     const toast = document.createElement("div");
     toast.id = "safra-toast";
+    toast.className = "sf-toast sf-toast-" + kind;
     toast.dir = "rtl";
-    toast.setAttribute("role", "status");
-    toast.innerHTML = `<span class="ic" style="background:${colors[type] || colors.info}">${icons[type] || icons.info}</span><span style="flex:1"></span>`;
-    toast.lastElementChild.textContent = message; // نص فقط: الرسالة ممكن فيها اسم أو إيميل مستخدم
+    toast.setAttribute("role", kind === "error" ? "alert" : "status");
+    toast.innerHTML = '<span class="sf-toast-msg"></span>'
+        + '<span class="sf-toast-plane" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg></span>'
+        + '<span class="sf-toast-trail" aria-hidden="true"></span>';
+    toast.firstElementChild.textContent = text;
+    const life = kind === "error" ? 4200 : 3200;
+    toast.style.setProperty("--sf-life", life + "ms");
     document.body.appendChild(toast);
+    toast.style.setProperty("--sf-fly", Math.max(toast.clientWidth - 44, 60) + "px");
     requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add("show")));
-    setTimeout(() => { toast.classList.remove("show"); setTimeout(() => toast.remove(), 350); }, 3000);
+    setTimeout(() => {
+        toast.classList.add("hide");
+        setTimeout(() => toast.remove(), 450);
+    }, life);
 }
 
 function showConfirm(message, onConfirm, onCancel) {
@@ -792,6 +804,236 @@ function showConfirm(message, onConfirm, onCancel) {
     document.getElementById("sc-cancel").addEventListener("click", () => close(onCancel));
     overlay.addEventListener("click", (e) => { if (e.target === overlay) close(onCancel); });
 }
+
+// --- خطط الذكاء الاصطناعي: عرض الخطة + كروت الأكلات والفعاليات (مشترك بين خطتي والملف الشخصي) ---
+window.sfAiPlan = (function () {
+    const API = "https://sofrh-1.onrender.com";
+    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const stripEmoji = (t) => String(t || "").replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").replace(/\s+/g, " ").trim();
+    const arDigits = (n) => String(n ?? "").replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+    const extLink = (href, cls, html) => `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener">${html}</a>`;
+    const openBtn = (type, ref, cls, html) =>
+        `<button type="button" class="${cls}" data-sf-open="${type}" data-ref="${esc(ref)}">${html}</button>`;
+
+    // روابط الخرائط: نفس طريقة نافذة المدينة في countries.js بالضبط (اسم المكان + المدينة + الدولة بالإنجليزي)
+    let mapNames = null;
+    async function loadMapNames() {
+        if (mapNames) return mapNames;
+        mapNames = {};
+        try {
+            const txt = await (await fetch("/countries/countries.js")).text();
+            const block = (txt.match(/const\s+MAP_LINK_COUNTRIES\s*=\s*\{([\s\S]*?)\};/) || [])[1] || "";
+            for (const m of block.matchAll(/([a-z]+)\s*:\s*"([^"]+)"/g)) mapNames[m[1]] = m[2];
+        } catch (_) {}
+        return mapNames;
+    }
+    function mapUrl(placeName, cityName, countryEn) {
+        const place = stripEmoji(placeName).split(/\s+[–-]\s+/).map((x) => x.trim()).filter(Boolean).join(" ");
+        const cityParts = stripEmoji(cityName).split(/\s+[–-]\s+/);
+        const city = cityParts[1] || cityParts[0] || "";
+        const query = [place, city, countryEn].filter(Boolean).join(", ");
+        return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
+    }
+    const ICONS = { historic: "🏛️", restaurant: "🍽️", cafe: "☕", activity: "🎉", recipe: "🥘", event: "🎟️" };
+    const LABELS = { historic: "معلم", restaurant: "مطعم", cafe: "كافيه", activity: "نشاط", recipe: "جرّب أكلة", event: "فعالية" };
+
+    // plan = { countryName, countryPath, countryEn?, data: { summary, days, tips } }
+    function html(plan, actionsHtml) {
+        const base = plan.countryPath || "/countries";
+        const countryEn = (mapNames || {})[base.split("/").pop()] || plan.countryEn || "";
+        const days = ((plan.data && plan.data.days) || []).map((d) => {
+            const cityHref = d.city_ref ? `${base}?city=${encodeURIComponent(d.city_ref)}` : base;
+            const stops = (d.stops || []).map((st) => {
+                const kind = st.type === "place" ? st.kind : st.type;
+                const inner = `<span class="ai-stop-icon" aria-hidden="true">${ICONS[kind] || "📍"}</span><span class="ai-stop-label">${LABELS[kind] || ""}</span><span class="ai-stop-name">${esc(stripEmoji(st.name))}</span>`;
+                if (st.type === "recipe" || st.type === "event") return `<li>${openBtn(st.type, st.ref, "ai-stop", inner)}</li>`;
+                return `<li>${extLink(countryEn ? mapUrl(st.name, d.city_name, countryEn) : cityHref, "ai-stop", inner)}</li>`;
+            }).join("");
+            // خطط قديمة انحفظت قبل التحديث (صباحاً/ظهراً/مساءً)
+            const old = ["morning", "afternoon", "evening"].filter((f) => d[f]).map((f) =>
+                `<p><b>${{ morning: "صباحاً", afternoon: "ظهراً", evening: "مساءً" }[f]}:</b> ${esc(d[f])}</p>`).join("");
+            const oldLinks = [
+                d.recipe ? openBtn("recipe", d.recipe.ref, "ai-day-link", `🍽️ ${esc(d.recipe.name)}`) : "",
+                d.event ? openBtn("event", d.event.ref, "ai-day-link", `🎟️ ${esc(d.event.name)}`) : "",
+            ].filter(Boolean).join("");
+            return `
+                <article class="ai-day">
+                    <h4><span class="ai-day-num">اليوم ${arDigits(d.day)}</span> ${esc(d.title)}</h4>
+                    ${extLink(cityHref, "ai-day-city", `📍 ${esc(d.city_name)}`)}
+                    ${stops ? `<ol class="ai-stops">${stops}</ol>` : (old ? "" : '<p class="ai-rest">يوم راحة حر في المدينة</p>')}
+                    ${old}
+                    ${oldLinks ? `<div class="ai-day-links">${oldLinks}</div>` : ""}
+                </article>`;
+        }).join("");
+        const tips = ((plan.data && plan.data.tips) || []).map((t) => `<li>${esc(t)}</li>`).join("");
+        return `<h3>خطتك في ${esc(plan.countryName)}</h3>
+                    ${actionsHtml ? `<div class="ai-plan-actions">${actionsHtml}</div>` : ""}
+                    <p class="ai-plan-summary">${esc(plan.data && plan.data.summary)}</p>
+                    <p class="ai-plan-hint">اضغط على أي مكان يفتح لك موقعه في الخريطة، والأكلات والفعاليات تنفتح لك هنا.</p>
+                    ${days}
+                    ${tips ? `<h4>نصائح</h4><ul class="ai-plan-tips">${tips}</ul>` : ""}
+                    <p class="ai-plan-note">الخطة مقترحة بالذكاء الاصطناعي من أماكن سفرة، تأكد من الأسعار والمواعيد قبل الحجز.</p>`;
+    }
+
+    // نافذة الخطة — opts: { onClose(), onClick(event) }
+    function modal(bodyHtml, opts) {
+        let m = document.getElementById("aiPlanModal");
+        if (!m) {
+            m = document.createElement("div");
+            m.id = "aiPlanModal";
+            m.className = "ai-plan-modal";
+            m.setAttribute("role", "dialog");
+            m.setAttribute("aria-modal", "true");
+            m.innerHTML = '<div class="ai-plan-box"><button type="button" class="ai-plan-close" aria-label="إغلاق">✕</button><div class="ai-plan-body"></div></div>';
+            m.addEventListener("click", (ev) => {
+                const o = m._sfOpts || {};
+                if (ev.target === m || ev.target.closest(".ai-plan-close")) { close(); return; }
+                const open = ev.target.closest("[data-sf-open]");
+                if (open) { openDetail(open.dataset.sfOpen, open.dataset.ref); return; }
+                if (o.onClick) o.onClick(ev);
+            });
+            document.body.appendChild(m);
+        }
+        m._sfOpts = opts || m._sfOpts || {};
+        m.querySelector(".ai-plan-body").innerHTML = bodyHtml;
+        return m;
+    }
+    function close() {
+        const m = document.getElementById("aiPlanModal");
+        if (!m) return;
+        const o = m._sfOpts || {};
+        m.remove();
+        if (o.onClose) o.onClose();
+    }
+
+    async function show(plan, actionsHtml, opts) {
+        await loadMapNames();
+        modal(html(plan, actionsHtml), opts);
+    }
+
+    // يفتح خطة محفوظة (ai_plans) بنفس الصفحة — countryPathOf(country_id) يرجع مسار صفحة الدولة
+    async function openSaved(id, countryPathOf, opts) {
+        modal('<p class="ai-plan-loading">جاري فتح خطتك…</p>', opts);
+        try {
+            const res = await fetch(`${API}/api/plans/${encodeURIComponent(id)}`);
+            const saved = await res.json().catch(() => ({}));
+            if (!document.getElementById("aiPlanModal")) return null;
+            if (!res.ok) {
+                modal(`<p class="ai-plan-error">${esc(saved.detail || "ما قدرنا نفتح الخطة")}</p>`);
+                return null;
+            }
+            const plan = {
+                countryId: saved.country_id,
+                countryName: saved.country_name,
+                countryPath: (countryPathOf && countryPathOf(saved.country_id)) || "/countries",
+                img: saved.img,
+                budget: saved.params?.budget,
+                people: saved.params?.people,
+                duration: saved.params?.duration,
+                data: saved.plan,
+                savedId: saved.id,
+                ts: Date.now(),
+            };
+            return plan;
+        } catch (_) {
+            if (document.getElementById("aiPlanModal")) modal('<p class="ai-plan-error">تعذر الاتصال بالسيرفر، حاول بعد لحظات</p>');
+            return null;
+        }
+    }
+
+    // ===== كرت الأكلة / الفعالية فوق الخطة (من بيانات صفحة الوصفات/الفعاليات نفسها) =====
+    const pages = {};
+    function loadPage(path) {
+        if (!pages[path]) {
+            pages[path] = fetch(path)
+                .then((r) => { if (!r.ok) throw new Error(); return r.text(); })
+                .then((t) => new DOMParser().parseFromString(t, "text/html"))
+                .catch((e) => { delete pages[path]; throw e; });
+        }
+        return pages[path];
+    }
+    const splitPipe = (raw) => String(raw || "").split("|").map((x) => x.trim()).filter(Boolean);
+    function triples(raw) {
+        const parts = splitPipe(raw);
+        const out = [];
+        for (let i = 0; i + 2 < parts.length; i += 3) {
+            const qty = Number(parts[i + 1]);
+            if (parts[i] && !Number.isNaN(qty) && parts[i + 2]) out.push(`${esc(parts[i])} <span class="sf-detail-qty">${esc(parts[i + 1])} ${esc(parts[i + 2])}</span>`);
+        }
+        return out;
+    }
+    const list = (title, items, tag) => items.length
+        ? `<h4>${title}</h4><${tag} class="sf-detail-list">${items.map((x) => `<li>${x}</li>`).join("")}</${tag}>` : "";
+    const chips = (items) => items.length ? `<div class="sf-detail-chips">${items.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : "";
+    const head = (img, title, tags) => `
+        ${img ? `<img class="sf-detail-img" src="${esc(img)}" alt="${esc(title)}" loading="lazy">` : ""}
+        <h3>${esc(title)}</h3>${chips(tags.filter(Boolean))}`;
+
+    function recipeHtml(card, btn) {
+        const d = btn.dataset;
+        return head(d.img, d.title || "وصفة", [card.dataset.country])
+            + list("المكونات", triples(d.ingredients), "ul")
+            + list("البهارات", triples(d.spices), "ul")
+            + (splitPipe(d.sauces).length ? `<h4>الصوصات</h4>${chips(splitPipe(d.sauces))}` : "")
+            + list("طريقة التحضير", splitPipe(d.steps).map(esc), "ol");
+    }
+    function eventHtml(card, btn) {
+        const d = btn.dataset;
+        const info = [["المكان", d.location], ["المدة", d.duration], ["الطقس", d.weather], ["أقرب مطار", d.airport]]
+            .filter(([, v]) => v).map(([k, v]) => `<b>${k}</b> ${esc(v)}`);
+        const acts = splitPipe(d.activities);
+        const actItems = [];
+        for (let i = 0; i < acts.length; i += 2) actItems.push(`${esc(acts[i])}${acts[i + 1] ? ` <span class="sf-detail-qty">${esc(acts[i + 1])}</span>` : ""}`);
+        const budget = [["رسوم الفعاليات", d.eventFee], ["المجموع التقريبي", d.total]]
+            .filter(([, v]) => v).map(([k, v]) => `<b>${k}</b> ${esc(v)}`);
+        return head(d.img, d.title || "فعالية", [stripEmoji(d.country), d.date])
+            + (d.desc ? `<p class="sf-detail-desc">${esc(d.desc)}</p>` : "")
+            + list("تفاصيل الرحلة", info, "ul")
+            + list("الفعاليات المتاحة", actItems, "ul")
+            + list("الميزانية التقريبية للفرد", budget, "ul");
+    }
+
+    function detailBox(bodyHtml) {
+        let m = document.getElementById("sfDetailModal");
+        if (!m) {
+            m = document.createElement("div");
+            m.id = "sfDetailModal";
+            m.className = "sf-detail-modal";
+            m.setAttribute("role", "dialog");
+            m.setAttribute("aria-modal", "true");
+            m.innerHTML = '<div class="sf-detail-box"><button type="button" class="ai-plan-close" aria-label="إغلاق">✕</button><div class="sf-detail-body"></div></div>';
+            m.addEventListener("click", (ev) => {
+                if (ev.target === m || ev.target.closest(".ai-plan-close")) m.remove();
+            });
+            document.body.appendChild(m);
+        }
+        m.querySelector(".sf-detail-body").innerHTML = bodyHtml;
+        return m;
+    }
+    async function openDetail(type, ref) {
+        if (!ref || (type !== "recipe" && type !== "event")) return;
+        const m = detailBox('<p class="ai-plan-loading">جاري فتح الكرت…</p>');
+        try {
+            const doc = await loadPage(type === "recipe" ? "/recipes" : "/events");
+            if (!m.isConnected) return;
+            const card = doc.getElementById(ref);
+            const btn = card && card.querySelector(type === "recipe" ? ".recipes-item" : ".event-item");
+            if (!btn) { detailBox('<p class="ai-plan-error">ما لقينا هذا الكرت</p>'); return; }
+            detailBox(type === "recipe" ? recipeHtml(card, btn) : eventHtml(card, btn));
+            m.querySelector(".sf-detail-box").scrollTop = 0;
+        } catch (_) {
+            if (m.isConnected) detailBox('<p class="ai-plan-error">تعذر فتح الكرت، حاول بعد لحظات</p>');
+        }
+    }
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        const det = document.getElementById("sfDetailModal");
+        if (det) det.remove(); else close();
+    });
+
+    return { esc, html, modal, close, show, openSaved, openDetail, loadMapNames };
+})();
 
 function resolveImg(src) {
     if (!src) return '';

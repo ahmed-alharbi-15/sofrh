@@ -213,6 +213,7 @@ async function renderFavorites() {
         const planText = planRes.ok ? await planRes.text() : '';
         const arrMatch = planText.match(/const\s+countries\s*=\s*(\[[\s\S]*?\]);/);
         const planCountries = arrMatch ? JSON.parse(arrMatch[1]) : [];
+        _planCountries = planCountries;
         const hiddenIds = new Set(statusList.filter(s => s.status !== 'active').map(s => s.id));
         planCountries.filter(pc => hiddenIds.has(pc.id)).forEach(pc => hiddenNames.add(pc.nameAr));
         if (evRes.ok) {
@@ -241,17 +242,20 @@ async function renderFavorites() {
 
     const types = [
         { key: "plan", gridId: "favPlans", emptyId: "emptyPlans" },
+        { key: "plan", gridId: "favAiPlans", emptyId: "emptyAiPlans", ai: true },
         { key: "country", gridId: "favCountries", emptyId: "emptyCountries" },
         { key: "city", gridId: "favCities", emptyId: "emptyCity" },
         { key: "event", gridId: "favEvents", emptyId: "emptyEvents" },
         { key: "recipe", gridId: "favRecipes", emptyId: "emptyRecipes" },
     ];
 
-    types.forEach(({ key, gridId, emptyId }) => {
+    types.forEach(({ key, gridId, emptyId, ai }) => {
         const grid = document.getElementById(gridId);
         const empty = document.getElementById(emptyId);
         if (!grid) return;
-        const items = saved[key] || [];
+        let items = saved[key] || [];
+        // خطط الذكاء الاصطناعي (ai-<رقم>) لها قسمها الخاص "خطتي Ai"
+        if (key === "plan") items = items.filter(item => !!ai === isAiPlanId(item.id));
         grid.innerHTML = "";
         if (items.length === 0) { empty.style.display = "block"; return; }
         empty.style.display = "none";
@@ -264,7 +268,8 @@ async function renderFavorites() {
 
             let infoHtml = `<span>${item.name}</span>`;
             if (key === "plan") {
-                const [countryName, budget, days] = item.name.split(" – ");
+                let [countryName, budget, days] = item.name.split(" – ");
+                if (ai && countryName) countryName = countryName.replace(/^[\s✨]+/, "");
                 infoHtml = `
                     <span class="plan-country">${countryName || item.name}</span>
                     ${budget ? `<span class="plan-meta">💰 ${budget}</span>` : ""}
@@ -286,6 +291,7 @@ async function renderFavorites() {
                     if (typeof showToast === 'function') showToast('هذا المحتوى غير متاح حالياً', 'info');
                     return;
                 }
+                if (ai) { openAiPlanHere(item.id); return; }
                 window.location.href = link;
             });
             card.querySelector(".fav-remove").addEventListener("click", (e) => {
@@ -295,6 +301,23 @@ async function renderFavorites() {
             grid.appendChild(card);
         });
     });
+}
+
+// خطة الذكاء الاصطناعي تنفتح هنا بالملف الشخصي (من ai_plans) بدون ما ننتقل لصفحة خطتي
+function isAiPlanId(id) { return /^ai-\d+$/.test(String(id || "")); }
+let _planCountries = [];
+// نفس مسار صفحة الدولة اللي تستخدمه صفحة خطتي (عشان روابط المدن والخرائط تطلع نفسها)
+function aiPlanCountryPath(countryId) {
+    const c = _planCountries.find(x => x.id === countryId);
+    if (!c || !c.continent) return getCountryLink(countryId);
+    const fileId = ({ morocco: 'moroco' })[c.id] || c.id;
+    return `/countries/${String(c.continent).replace(/_/g, '-')}/${fileId}`;
+}
+async function openAiPlanHere(itemId) {
+    const planId = String(itemId).slice(3);
+    if (!window.sfAiPlan) { window.location.href = `/plan?ai=${planId}`; return; }
+    const plan = await sfAiPlan.openSaved(planId, aiPlanCountryPath);
+    if (plan && document.getElementById("aiPlanModal")) sfAiPlan.show(plan, "");
 }
 
 // حذف من المفضلة
