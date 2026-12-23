@@ -152,9 +152,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const btn = card && card.querySelector(".event-item");
     if (!btn) return;
     chatBoxEl().style.display = "none";
-    card.style.display = "";
-    card.scrollIntoView({ behavior: "smooth", block: "center" });
-    btn.click();
+    btn.click(); // يفتح الكرت بس، بدون ما ينزل الصفحة لمكانه
   }
 
   // ===== المساعد يقترح من بطاقات الصفحة بس، ويتذكر آخر الرسائل =====
