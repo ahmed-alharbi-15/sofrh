@@ -129,7 +129,10 @@ const typeLinks = {
         return getCountryLink(countryId) + `?city=${item.id}`;
     },
     // planId = id الدولة + تاريخ الحفظ (YYYY-MM-DD) — نشيل التاريخ ونرجع لصفحة الدولة
-    plan: (item) => getCountryLink(item.id.replace(/-\d{4}-\d{2}-\d{2}$/, '')),
+    // خطة ذكاء اصطناعي (ai-<رقم>) تنفتح كاملة في صفحة خطتي
+    plan: (item) => /^ai-\d+$/.test(item.id)
+        ? `/plan?ai=${item.id.slice(3)}`
+        : getCountryLink(item.id.replace(/-\d{4}-\d{2}-\d{2}$/, '')),
 };
 
 const _recipeCountry = {

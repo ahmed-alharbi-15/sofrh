@@ -19,7 +19,8 @@ from psycopg2 import pool as pg_pool, errors as pg_errors
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from email_service import get_rendered_template, send_verification_email, email_enabled
-from ai_chef import ask_chef_agent
+from ai_chef import ask_chef_agent, ask_plan_agent, PLAN_TRIP_TYPES, PLAN_ACTIVITIES
+import json as _plan_json
 from pydantic import BaseModel
 from datetime import datetime, timezone, timedelta
 import jwt
@@ -65,6 +66,8 @@ RATE_RULES = [
     ("/delete-account",    3,  60),
     ("/upload-avatar",     5,  60),
     ("/api/chat",         10,  60),
+    ("/api/plans",        30,  60),
+    ("/api/plan",          5,  60),
     ("/admin",            60,  60),
     ("",                 180,  60),   # أي طلب ثاني
 ]
@@ -370,6 +373,20 @@ def create_tables():
             UNIQUE(email, type, item_id)
         );
     """)
+    # خطط الذكاء الاصطناعي المحفوظة (تظهر في البروفايل عن طريق favorites بنوع plan و item_id = ai-<id>)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS ai_plans (
+            id           SERIAL PRIMARY KEY,
+            email        TEXT NOT NULL,
+            country_id   TEXT NOT NULL,
+            country_name TEXT NOT NULL,
+            img          TEXT NOT NULL DEFAULT '',
+            params       JSONB NOT NULL,
+            plan         JSONB NOT NULL,
+            created_at   TIMESTAMP DEFAULT NOW()
+        );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS ai_plans_email_idx ON ai_plans (email);")
     cur.execute("""
         ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
     """)
@@ -795,6 +812,10 @@ def remove_favorite(item: RemoveFavorite, user: CurrentUser = Depends(current_us
             "DELETE FROM favorites WHERE email = %s AND type = %s AND item_id = %s",
             (user.email, item.type, item.id)
         )
+        # خطة ذكاء اصطناعي: نحذف بياناتها كمان
+        m = re.fullmatch(r"ai-(\d{1,10})", item.id or "")
+        if item.type == "plan" and m:
+            cur.execute("DELETE FROM ai_plans WHERE id = %s AND email = %s", (int(m.group(1)), user.email))
         conn.commit()
         return {"status": "ok"}
     finally:
@@ -1230,6 +1251,226 @@ def chat_with_chef(chat: ChatMessage, user: Optional[CurrentUser] = Depends(opti
         return {"status": "success", "reply": reply}
     except Exception as e:
         raise _server_error("api/chat", e)
+
+
+# --- مخطط الرحلة بالذكاء الاصطناعي ---
+PLAN_DAILY_LIMIT = 10          # عدد الخطط لكل مستخدم باليوم (يتصفّر مع إعادة تشغيل السيرفر)
+_plan_daily = defaultdict(int)
+_plan_daily_lock = threading.Lock()
+
+class PlanRequest(BaseModel):
+    country_id: str
+    country_name: str
+    budget: int
+    people: int = 1
+    duration: int = 5
+    trip_type: Optional[str] = None
+    hotel_stars: Optional[int] = None
+    activities: list[str] = []
+    estimated_cost: int = 0
+    # من صفحة الدولة في الموقع: عناصر لها روابط حقيقية
+    page_cities: list[dict] = []
+    page_recipes: list[dict] = []
+    page_events: list[dict] = []
+
+
+_PLAN_REF_RE = re.compile(r"[A-Za-z0-9_\-]{1,80}")
+
+def _plan_txt(v, n: int) -> str:
+    return re.sub(r"[<>]", "", str(v) if isinstance(v, (str, int, float)) else "").replace("\n", " ").strip()[:n]
+
+def _plan_ref(v) -> str:
+    v = v.strip() if isinstance(v, str) else ""
+    return v if _PLAN_REF_RE.fullmatch(v) else ""
+
+def _plan_img(v) -> str:
+    v = _plan_txt(v, 500)
+    return v if v.startswith("https://res.cloudinary.com/") else ""
+
+def _clean_page_cities(items) -> list:
+    out = []
+    for c in (items or [])[:40]:
+        if not isinstance(c, dict):
+            continue
+        name = _plan_txt(c.get("name"), 80)
+        if not name:
+            continue
+        out.append({
+            "ref": _plan_ref(c.get("ref")), "name": name, "img": _plan_img(c.get("img")),
+            "desc": _plan_txt(c.get("desc"), 400), "historic": _plan_txt(c.get("historic"), 1500),
+            "restaurants": _plan_txt(c.get("restaurants"), 1500), "cafes": _plan_txt(c.get("cafes"), 1500),
+            "events": _plan_txt(c.get("events"), 1500),
+        })
+    return out
+
+def _clean_page_items(items) -> list:
+    out = []
+    for it in (items or [])[:25]:
+        if not isinstance(it, dict):
+            continue
+        ref, name = _plan_ref(it.get("ref")), _plan_txt(it.get("name"), 80)
+        if ref and name:
+            out.append({"ref": ref, "name": name})
+    return out
+
+@app.post("/api/plan")
+def ai_plan(req: PlanRequest, user: CurrentUser = Depends(current_user)):
+    if not re.fullmatch(r"[a-z0-9_]{2,40}", req.country_id or ""):
+        raise HTTPException(status_code=400, detail="دولة غير صالحة")
+    name = re.sub(r"[^\w\s\-–]", "", req.country_name or "", flags=re.UNICODE).strip()[:40]
+    if not name:
+        raise HTTPException(status_code=400, detail="دولة غير صالحة")
+    budget   = max(500, min(req.budget, 1_000_000))
+    people   = max(1, min(req.people, 20))
+    duration = max(1, min(req.duration, 30))
+    trip_type   = req.trip_type if req.trip_type in PLAN_TRIP_TYPES else None
+    hotel_stars = req.hotel_stars if req.hotel_stars in (3, 4, 5) else None
+    activities  = [a for a in dict.fromkeys(req.activities) if a in PLAN_ACTIVITIES]
+    estimated_cost = max(0, min(req.estimated_cost, 10_000_000))
+
+    # حد يومي لكل مستخدم (يحمي فاتورة Gemini)
+    day_key = (user.email, datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    with _plan_daily_lock:
+        if _plan_daily[day_key] >= PLAN_DAILY_LIMIT:
+            raise HTTPException(status_code=429, detail="وصلت الحد اليومي لخطط الذكاء الاصطناعي، جرّب بكرة")
+        for k in [k for k in _plan_daily if k[1] != day_key[1]]:
+            del _plan_daily[k]
+        _plan_daily[day_key] += 1
+
+    try:
+        result = ask_plan_agent(req.country_id, name, budget, people, duration,
+                                trip_type, hotel_stars, activities, estimated_cost,
+                                _clean_page_cities(req.page_cities),
+                                _clean_page_items(req.page_recipes),
+                                _clean_page_items(req.page_events))
+    except Exception as e:
+        raise _server_error("api/plan", e)
+
+    if result["status"] == "locked":
+        raise HTTPException(status_code=409, detail="هذي الدولة قريباً على سفرة")
+    if result["status"] == "no_cities":
+        raise HTTPException(status_code=404, detail="ما أضفنا مدن هذي الدولة بعد")
+    if result["status"] != "success":
+        with _plan_daily_lock:   # الفشل ما يُحسب من حد المستخدم
+            _plan_daily[day_key] = max(0, _plan_daily[day_key] - 1)
+        raise HTTPException(status_code=502, detail="حصل ضغط بسيط، حاول بعد لحظات")
+    return result
+
+
+# --- حفظ خطط الذكاء الاصطناعي ---
+PLAN_SAVE_MAX = 50   # أقصى عدد خطط محفوظة لكل مستخدم
+
+class SavePlan(BaseModel):
+    country_id: str
+    country_name: str
+    img: str = ""
+    budget: int = 0
+    people: int = 1
+    duration: int = 1
+    plan: dict
+
+def _clean_saved_plan(plan: dict) -> dict:
+    """نعيد بناء الخطة من الحقول المعروفة فقط (ما نخزن أي شي ثاني يرسله المتصفح)"""
+    days = []
+    for d in (plan.get("days") or [])[:30]:
+        if not isinstance(d, dict):
+            continue
+        def item(x):
+            if not isinstance(x, dict):
+                return None
+            ref, nm = _plan_ref(x.get("ref")), _plan_txt(x.get("name"), 80)
+            return {"ref": ref, "name": nm} if ref and nm else None
+        try:
+            day_no = int(d.get("day"))
+        except (TypeError, ValueError):
+            continue
+        stops = []
+        for st in (d.get("stops") or [])[:6]:
+            if not isinstance(st, dict):
+                continue
+            t, nm = st.get("type"), _plan_txt(st.get("name"), 120)
+            if not nm:
+                continue
+            if t == "place" and st.get("kind") in ("historic", "restaurant", "cafe", "activity"):
+                stops.append({"type": "place", "kind": st["kind"], "name": nm})
+            elif t in ("recipe", "event") and _plan_ref(st.get("ref")):
+                stops.append({"type": t, "ref": _plan_ref(st.get("ref")), "name": nm[:80]})
+        day = {
+            "day": max(1, min(day_no, 30)),
+            "city_name": _plan_txt(d.get("city_name"), 80),
+            "city_ref": _plan_ref(d.get("city_ref")) or None,
+            "image_url": _plan_img(d.get("image_url")) or None,
+            "title": _plan_txt(d.get("title"), 120),
+            "stops": stops,
+        }
+        # خطط قديمة (صباحاً/ظهراً/مساءً)
+        for f in ("morning", "afternoon", "evening"):
+            if d.get(f):
+                day[f] = _plan_txt(d.get(f), 400)
+        for f in ("recipe", "event"):
+            if item(d.get(f)):
+                day[f] = item(d.get(f))
+        days.append(day)
+    tips = [_plan_txt(t, 200) for t in (plan.get("tips") or [])[:4] if isinstance(t, str)]
+    return {"summary": _plan_txt(plan.get("summary"), 500), "days": days, "tips": tips}
+
+@app.post("/api/plans/save")
+def save_ai_plan(req: SavePlan, user: CurrentUser = Depends(current_user)):
+    if not re.fullmatch(r"[a-z0-9_]{2,40}", req.country_id or ""):
+        raise HTTPException(status_code=400, detail="دولة غير صالحة")
+    name = _plan_txt(req.country_name, 40)
+    plan = _clean_saved_plan(req.plan or {})
+    if not name or not plan["days"]:
+        raise HTTPException(status_code=400, detail="الخطة فاضية")
+    budget   = max(0, min(req.budget, 1_000_000))
+    people   = max(1, min(req.people, 20))
+    duration = max(1, min(req.duration, 30))
+    img = _plan_img(req.img)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT COUNT(*) FROM ai_plans WHERE email = %s", (user.email,))
+        if cur.fetchone()[0] >= PLAN_SAVE_MAX:
+            raise HTTPException(status_code=400, detail=f"وصلت الحد ({PLAN_SAVE_MAX} خطة)، احذف خطة قديمة من ملفك الشخصي")
+        params = {"budget": budget, "people": people, "duration": duration}
+        cur.execute(
+            "INSERT INTO ai_plans (email, country_id, country_name, img, params, plan) "
+            "VALUES (%s, %s, %s, %s, %s::jsonb, %s::jsonb) RETURNING id",
+            (user.email, req.country_id, name, img, _plan_json.dumps(params, ensure_ascii=False),
+             _plan_json.dumps(plan, ensure_ascii=False)))
+        plan_id = cur.fetchone()[0]
+        fav_name = f"✨ {name} – {budget:,} ريال – {duration} أيام"
+        cur.execute(
+            "INSERT INTO favorites (email, type, item_id, name, img) VALUES (%s, 'plan', %s, %s, %s) ON CONFLICT DO NOTHING",
+            (user.email, f"ai-{plan_id}", fav_name, img))
+        conn.commit()
+        return {"status": "ok", "id": plan_id}
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception as e:
+        conn.rollback()
+        raise _server_error("api/plans/save", e)
+    finally:
+        cur.close()
+        conn.close()
+
+@app.get("/api/plans/{plan_id}")
+def get_ai_plan(plan_id: int, user: CurrentUser = Depends(current_user)):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            "SELECT id, country_id, country_name, img, params, plan FROM ai_plans WHERE id = %s AND email = %s",
+            (plan_id, user.email))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="الخطة غير موجودة")
+        return {"id": row[0], "country_id": row[1], "country_name": row[2], "img": row[3],
+                "params": row[4], "plan": row[5]}
+    finally:
+        cur.close()
+        conn.close()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -2124,6 +2365,7 @@ def delete_account(data: DeleteAccount, user: CurrentUser = Depends(current_user
             if cur.fetchone()[0] <= 1:
                 raise HTTPException(status_code=400, detail="أنت آخر أدمن، أضف أدمن ثاني قبل ما تحذف حسابك")
         cur.execute("DELETE FROM favorites WHERE email = %s", (user.email,))
+        cur.execute("DELETE FROM ai_plans WHERE email = %s", (user.email,))
         cur.execute("DELETE FROM users WHERE id = %s", (user.id,))
         conn.commit()
         _delete_avatar_from_cloudinary(row[1])
