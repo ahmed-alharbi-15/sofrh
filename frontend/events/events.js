@@ -51,6 +51,8 @@ function openEventModal(btn) {
     document.getElementById("modalEventImg").src = btn.dataset.img || "";
     document.getElementById("modalEventImg").alt = btn.dataset.title || "";
     document.getElementById("modalEventTitle").textContent = btn.dataset.title || "";
+    // زر الحفظ (علامة) داخل الكرت
+    if (window.sfBookmark && eventCard?.id) sfBookmark.mount(document.querySelector("#eventModal .modal-content"), "event", eventCard.id, sfBookmark.shortName(btn.dataset.title), btn.dataset.img || "");
 
     document.getElementById("modalEventMeta").innerHTML = `
         <span>${btn.dataset.country || ""}</span>

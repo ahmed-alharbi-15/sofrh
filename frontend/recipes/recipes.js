@@ -295,6 +295,9 @@ window.openRecipeFromData = function (btn) {
     const title = btn.dataset.title || "وصفة";
     const img = btn.dataset.img || "";
 
+    // زر الحفظ (علامة) داخل الكرت
+    if (window.sfBookmark && card?.id) sfBookmark.mount(recipeModal?.querySelector(".modal-content"), "recipe", card.id, sfBookmark.shortName(title), img);
+
     const titleEl = document.getElementById("modalTitle");
     const imgEl = document.getElementById("modalImg");
 

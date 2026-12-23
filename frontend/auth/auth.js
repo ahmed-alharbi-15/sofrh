@@ -805,6 +805,69 @@ function showConfirm(message, onConfirm, onCancel) {
     overlay.addEventListener("click", (e) => { if (e.target === overlay) close(onCancel); });
 }
 
+// --- زر حفظ الأكلة / الفعالية (علامة تتعبّى برتقالي لما تنحفظ) — يستخدمه كرت الخطة وكروت صفحات الوصفات والفعاليات ---
+window.sfBookmark = (function () {
+    const API = "https://sofrh-1.onrender.com";
+    const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 3.5h11a1 1 0 0 1 1 1V20l-6.5-4.6L5.5 20V4.5a1 1 0 0 1 1-1z"/></svg>';
+    let favs = null;
+    const load = () => (favs = favs || loadFavorites().catch(() => ({})));
+    const isSaved = (f, type, id) => (f[type] || []).some((x) => String(x.id) === String(id));
+    function set(btn, on) {
+        btn.classList.toggle("is-saved", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.setAttribute("aria-label", on ? "محفوظ — اضغط عشان تشيله" : "احفظ");
+        btn.title = on ? "محفوظ" : "احفظ";
+    }
+    function button(type, id, name, img) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sf-bookmark";
+        btn.innerHTML = ICON;
+        set(btn, false);
+        if (localStorage.getItem("safraUser")) load().then((f) => { if (!btn.dataset.busy) set(btn, isSaved(f, type, id)); });
+        btn.addEventListener("click", async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const user = JSON.parse(localStorage.getItem("safraUser") || "null");
+            if (!user) { showToast("سجّل دخولك عشان تقدر تحفظ", "error"); return; }
+            if (btn.dataset.busy) return;
+            btn.dataset.busy = "1";
+            const wasSaved = btn.classList.contains("is-saved");
+            set(btn, !wasSaved);   // نغيّر الشكل على طول ونرجعه لو فشل
+            try {
+                const res = await fetch(`${API}/favorites/${wasSaved ? "remove" : "add"}`, {
+                    method: wasSaved ? "DELETE" : "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(wasSaved ? { email: user.email, type, id } : { email: user.email, type, id, name, img }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.detail || "");
+                favs = null;
+                if (!wasSaved) btn.classList.add("pop");
+                setTimeout(() => btn.classList.remove("pop"), 400);
+                showToast(wasSaved ? "انشالت من المحفوظات" : (type === "recipe" ? "انحفظت الأكلة في ملفك الشخصي" : "انحفظت الفعالية في ملفك الشخصي"), wasSaved ? "info" : "success");
+            } catch (_) {
+                set(btn, wasSaved);
+                showToast("ما قدرنا نحفظ، حاول مرة ثانية", "error");
+            } finally {
+                delete btn.dataset.busy;
+            }
+        });
+        return btn;
+    }
+    // يحط الزر داخل container (ويشيل أي زر قديم فيه)
+    function mount(container, type, id, name, img) {
+        if (!container || !id) return null;
+        container.querySelectorAll(":scope > .sf-bookmark").forEach((b) => b.remove());
+        const btn = button(type, id, name, img);
+        container.appendChild(btn);
+        return btn;
+    }
+    // اسم مختصر للحفظ: الجزء العربي من "كبسة – Kabsa"
+    const shortName = (title) => String(title || "").split(/\s+[–-]\s+/)[0].trim() || String(title || "");
+    return { button, mount, shortName };
+})();
+
 // --- خطط الذكاء الاصطناعي: عرض الخطة + كروت الأكلات والفعاليات (مشترك بين خطتي والملف الشخصي) ---
 window.sfAiPlan = (function () {
     const API = "https://sofrh-1.onrender.com";
@@ -1020,6 +1083,7 @@ window.sfAiPlan = (function () {
             const btn = card && card.querySelector(type === "recipe" ? ".recipes-item" : ".event-item");
             if (!btn) { detailBox('<p class="ai-plan-error">ما لقينا هذا الكرت</p>'); return; }
             detailBox(type === "recipe" ? recipeHtml(card, btn) : eventHtml(card, btn));
+            if (window.sfBookmark) sfBookmark.mount(m.querySelector(".sf-detail-body"), type, ref, sfBookmark.shortName(btn.dataset.title), btn.dataset.img || "");
             m.querySelector(".sf-detail-box").scrollTop = 0;
         } catch (_) {
             if (m.isConnected) detailBox('<p class="ai-plan-error">تعذر فتح الكرت، حاول بعد لحظات</p>');
