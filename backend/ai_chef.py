@@ -69,7 +69,7 @@ CHAT_MODEL_TIMEOUT_MS = 30_000
 CHAT_MAX_CATALOG = 1300
 CHAT_MAX_PICKS = 3
 CHAT_MAX_HISTORY = 8
-_CHAT_REF_RE = _chat_re.compile(r"[A-Za-z0-9_\-]{1,80}")
+_CHAT_REF_RE = _chat_re.compile(r"[\w\- ]{1,80}")
 
 CHAT_ROLES = {
     "chef": ("شيف سُفرة 👨‍🍳", "المساعد الخبير بالطبخ والوصفات في منصة سُفرة",
@@ -98,7 +98,7 @@ def _clean_catalog(items) -> list:
     for it in (items or [])[:CHAT_MAX_CATALOG]:
         if not isinstance(it, dict):
             continue
-        ref = it.get("ref") if isinstance(it.get("ref"), str) else ""
+        ref = it.get("ref").strip() if isinstance(it.get("ref"), str) else ""
         name = _chat_txt(it.get("name"), 80)
         if not _CHAT_REF_RE.fullmatch(ref) or not name or ref in seen:
             continue
@@ -150,21 +150,22 @@ def ask_chef_agent(user_message: str, agent_type: str = "chef", user_email: str 
         except Exception as e:   # لو تعذّر الفحص ما نقترح أي دولة
             print(f"chat status check error: {e}")
             items = []
-    by_ref = {i["ref"]: i for i in items}
+    # Gemini ينسخ رقم قصير (K12) بدقة أكثر من المفاتيح الطويلة المختلطة الحروف، والكود يرجّعه للبطاقة الصح
+    key_of = {i["ref"]: f"K{n}" for n, i in enumerate(items, 1)}
+    by_key = {f"K{n}": i for n, i in enumerate(items, 1)}
 
     # آخر الرسائل + المفاتيح اللي انقترحت قبل (عشان "غيرهم" يجيب جديد)
-    hist_lines, suggested = [], []
+    hist_lines = []
     for h in (history or [])[-CHAT_MAX_HISTORY:]:
         if not isinstance(h, dict):
             continue
         who = "المستخدم" if h.get("role") == "user" else "أنت"
         text = _chat_txt(h.get("text"), 500)
-        picks = [p for p in (h.get("picks") or []) if isinstance(p, str) and p in by_ref]
-        suggested += picks
+        picks = [key_of[p] for p in (h.get("picks") or []) if isinstance(p, str) and p in key_of]
         if text:
             hist_lines.append(f"{who}: {text}" + (f" (اقترحت: {', '.join(picks)})" if picks else ""))
     history_block = "\n".join(hist_lines) or "(بداية المحادثة)"
-    catalog_block = "\n".join(f"- {i['ref']} | {i['name']}" + (f" | {i['meta']}" if i['meta'] else "") for i in items)
+    catalog_block = "\n".join(f"- {key_of[i['ref']]} | {i['name']}" + (f" | {i['meta']}" if i['meta'] else "") for i in items)
 
     if items:
         source = f"""{list_title} (المفتاح | الاسم | معلومات). هذي القائمة هي كل اللي تقدر تقترحه:
@@ -184,11 +185,11 @@ def ask_chef_agent(user_message: str, agent_type: str = "chef", user_email: str 
 
 القواعد:
 1. reply: رد قصير وواضح من جملة إلى 4 جمل بلهجة سعودية ودودة. نص عادي فقط: بدون ** أو # أو شرطات أو قوائم أو جداول، وإيموجي واحد أو اثنين بالكثير. لا ترحب بالمستخدم في كل رسالة.
-2. picks: إذا الرسالة تحتاج اقتراح، اختر من 1 إلى {CHAT_MAX_PICKS} مفاتيح من القائمة فقط بالترتيب، وإلا خلها فاضية. لا تقترح ولا تذكر أي {item_word} مو موجودة في القائمة، ولا تخترع مفاتيح.
+2. picks: إذا الرسالة تحتاج اقتراح، اختر من 1 إلى {CHAT_MAX_PICKS} مفاتيح من القائمة فقط بالترتيب (مثل K12)، وإلا خلها فاضية. إذا المستخدم حدد عدد، التزم فيه. لا تقترح ولا تذكر أي {item_word} مو موجودة في القائمة، ولا تخترع مفاتيح.
 3. إذا طلب المستخدم غيرها أو أكثر، اختر مفاتيح جديدة ما انقترحت قبل في المحادثة.
 4. إذا سأل عن {item_word} معينة من القائمة، جاوب باختصار وحط مفتاحها في picks.
 5. إذا ما فيه شي مناسب في القائمة، قلها بصراحة واقترح أقرب شي منها.
-6. لا تكتب المفاتيح داخل reply.
+6. لا تكتب المفاتيح داخل reply، ولا تذكر عدد الاقتراحات ولا أسماءها فيه (تطلع للمستخدم بطاقات تحت الرد تلقائياً). مثال: "اخترت لك فعاليات تناسب الجو البارد 👇".
 """
 
     for model in CHAT_MODELS:
@@ -208,11 +209,12 @@ def ask_chef_agent(user_message: str, agent_type: str = "chef", user_email: str 
             print(f"Gemini chat error ({model}): {e}")
             continue
         picks, used = [], set()
-        for ref in out.picks:
-            ref = (ref or "").strip()
-            if ref in by_ref and ref not in used:
-                used.add(ref)
-                picks.append(by_ref[ref])
+        for key in out.picks:
+            key = (key or "").strip().upper()
+            item = by_key.get(key)
+            if item and key not in used:
+                used.add(key)
+                picks.append(item)
             if len(picks) >= CHAT_MAX_PICKS:
                 break
         reply = _chat_re.sub(r"^\s*#+\s*|^\s*[-*•]\s+|[*#`_]{2,}", "", out.reply.strip(), flags=_chat_re.M)[:1200]
