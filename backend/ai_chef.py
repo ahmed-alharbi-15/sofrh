@@ -57,71 +57,167 @@ def fetch_table_data(table_name: str, limit: int = 15):
         if cur: cur.close()
         if conn: conn.close()
 
-def ask_chef_agent(user_message: str, agent_type: str = "chef", user_email: str = None) -> tuple[str, bool]:
-    # 1. التحقق من تسجيل الدخول
+# ─────────────────────────────────────────────────────────────────────────────
+# مساعدي الأقسام (الشيف / المرشد / الرحّال)
+# المساعد يقترح فقط من بطاقات الصفحة اللي فاتحها المستخدم (catalog)، بالمفتاح (ref) بس،
+# والكود يرمي أي مفتاح مو في القائمة. الرد نص قصير بدون تنسيق، والاقتراحات تطلع بطاقات قابلة للضغط.
+# ─────────────────────────────────────────────────────────────────────────────
+import re as _chat_re
+
+CHAT_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"]
+CHAT_MODEL_TIMEOUT_MS = 30_000
+CHAT_MAX_CATALOG = 1300
+CHAT_MAX_PICKS = 3
+CHAT_MAX_HISTORY = 8
+_CHAT_REF_RE = _chat_re.compile(r"[A-Za-z0-9_\-]{1,80}")
+
+CHAT_ROLES = {
+    "chef": ("شيف سُفرة 👨‍🍳", "المساعد الخبير بالطبخ والوصفات في منصة سُفرة",
+             "الوصفات الموجودة في سُفرة", "وصفة",
+             "ساعد المستخدم يلقى وصفة تناسبه، وجاوب عن الطبخ وبدائل المكونات باختصار. كل الأكل حلال."),
+    "guide": ("مرشد سُفرة 🎟️", "المرشد الخبير بالفعاليات والمناسبات في منصة سُفرة",
+              "الفعاليات الموجودة في سُفرة", "فعالية",
+              "ساعد المستخدم يلقى فعالية تناسب وقته وميزانيته واهتمامه."),
+    "traveler": ("رحّال سُفرة 🧭", "المستكشف الخبير بالدول والثقافات في منصة سُفرة",
+                 "الدول المتاحة في سُفرة", "دولة",
+                 "ساعد المستخدم يختار دولة تناسبه، وجاوب عن ثقافتها وأكلها وأجوائها باختصار."),
+}
+
+
+class _ChatOut(BaseModel):
+    reply: str
+    picks: list[str]
+
+
+def _chat_txt(v, n: int) -> str:
+    return _chat_re.sub(r"[<>]", "", v if isinstance(v, str) else "").replace("\n", " ").strip()[:n]
+
+
+def _clean_catalog(items) -> list:
+    out, seen = [], set()
+    for it in (items or [])[:CHAT_MAX_CATALOG]:
+        if not isinstance(it, dict):
+            continue
+        ref = it.get("ref") if isinstance(it.get("ref"), str) else ""
+        name = _chat_txt(it.get("name"), 80)
+        if not _CHAT_REF_RE.fullmatch(ref) or not name or ref in seen:
+            continue
+        seen.add(ref)
+        out.append({"ref": ref, "name": name, "meta": _chat_txt(it.get("meta"), 80)})
+    return out
+
+
+def _active_country_refs(refs: list) -> set:
+    """من قائمة دول الصفحة: نرجع المفتوحة بس (نفس منطق خطتي: country_status ثم الجدول القديم، والباقي مفتوح)"""
+    if not refs:
+        return set()
+    conn = cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("SELECT country_id, status FROM country_status WHERE country_id = ANY(%s)", (refs,))
+        st = dict(cur.fetchall())
+        cur.execute("SELECT country_id, is_ready FROM country_ready_overrides WHERE country_id = ANY(%s)", (refs,))
+        old = dict(cur.fetchall())
+        return {r for r in refs if (st[r] == "active" if r in st else old.get(r, True))}
+    finally:
+        if cur: cur.close()
+        if conn: conn.close()
+
+
+def ask_chef_agent(user_message: str, agent_type: str = "chef", user_email: str = None,
+                   catalog: list = None, history: list = None) -> tuple:
+    """يرجع (الرد، مسجل دخول؟، الاقتراحات)"""
     user_info = get_user_profile(user_email)
     if not user_info:
-        return ("عذراً، يجب عليك تسجيل الدخول بحساب مسجل لتتمكن من التحدث مع المساعد الذكي! 🔒", False)
-
+        return ("عذراً، يجب عليك تسجيل الدخول بحساب مسجل لتتمكن من التحدث مع المساعد الذكي! 🔒", False, [])
     username = user_info.get("username", "عزيزي")
 
-    # 2. فحص مفتاح الـ API
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
-        return ("المفتاح غير معرّف بالسيرفر.", True)
-
+        return ("المفتاح غير معرّف بالسيرفر.", True, [])
     client = genai.Client(api_key=api_key)
 
-    # 3. تحديد دور المساعد والسياق
-    if agent_type == "guide":
-        context_data = fetch_table_data("events", limit=15)
-        system_role = (
-            f"أنت 'مرشد سُفرة 🎟️'، المرشد السياحي والمنظم الخبير بكافة الفعاليات، التذاكر، والمناسبات في منصة سُفرة.\n"
-            f"المستخدم الذي يتحدث معك اسمه: {username}. ناده باسمه ورحب به دائماً بأسلوب ودود.\n"
-            "مهامك:\n"
-            "1. مساعدة المستخدم في معرفة مواعيد وأماكن وأسعار الفعاليات.\n"
-            "2. اقتراح فعاليات تناسب ميزانيته ووقته.\n"
-            "3. التحدث بلهجة عربية حماسية ومرحبة كمرشد سياحي ممتع."
-        )
-    elif agent_type == "traveler":
-        context_data = fetch_table_data("countries", limit=20)
-        system_role = (
-            f"أنت 'رحّال سُفرة 🧭'، المستكشف والخبير بالدول، القارات، الثقافات، والمطابخ العالمية في منصة سُفرة.\n"
-            f"المستخدم الذي يتحدث معك اسمه: {username}. ناده باسمه ورحب به دائماً بأسلوب ودود.\n"
-            "مهامك:\n"
-            "1. إرشاد المستخدم عن عادات وتقاليد وأشهر معالم ومأكولات الدول والمدن.\n"
-            "2. تقديم نصائح للسياحة الثقافية وتجربة نكهات العالم.\n"
-            "3. التحدث بأسلوب مغامر، مشوق، وودود بلهجة عربية جذابة."
-        )
-    else:  # chef
-        context_data = fetch_table_data("recipes", limit=15)
-        system_role = (
-            f"أنت 'شيف سُفرة 👨‍🍳'، المساعد الذكي الخبير بالطبخ ووصفات المطبخ في منصة سُفرة.\n"
-            f"المستخدم الذي يتحدث معك اسمه: {username}. ناده باسمه ورحب به دائماً بأسلوب ودود.\n"
-            "مهامك:\n"
-            "1. مساعدة المستخدم في إيجاد وصفات بمكوناته المتوفرة.\n"
-            "2. تقديم أسرار الطبخ وبدائل المكونات.\n"
-            "3. التحدث بلهجة عربية دافئة وودودة ومحترفة."
-        )
+    if agent_type not in CHAT_ROLES:
+        agent_type = "chef"
+    title, desc, list_title, item_word, task = CHAT_ROLES[agent_type]
 
-    prompt = f"""
-{system_role}
+    items = _clean_catalog(catalog)
+    if agent_type == "traveler" and items:
+        try:
+            ok = _active_country_refs([i["ref"] for i in items])
+            items = [i for i in items if i["ref"] in ok]
+        except Exception as e:   # لو تعذّر الفحص ما نقترح أي دولة
+            print(f"chat status check error: {e}")
+            items = []
+    by_ref = {i["ref"]: i for i in items}
 
-بيانات حية من منصة سُفرة للاستئناس بها:
-{context_data}
+    # آخر الرسائل + المفاتيح اللي انقترحت قبل (عشان "غيرهم" يجيب جديد)
+    hist_lines, suggested = [], []
+    for h in (history or [])[-CHAT_MAX_HISTORY:]:
+        if not isinstance(h, dict):
+            continue
+        who = "المستخدم" if h.get("role") == "user" else "أنت"
+        text = _chat_txt(h.get("text"), 500)
+        picks = [p for p in (h.get("picks") or []) if isinstance(p, str) and p in by_ref]
+        suggested += picks
+        if text:
+            hist_lines.append(f"{who}: {text}" + (f" (اقترحت: {', '.join(picks)})" if picks else ""))
+    history_block = "\n".join(hist_lines) or "(بداية المحادثة)"
+    catalog_block = "\n".join(f"- {i['ref']} | {i['name']}" + (f" | {i['meta']}" if i['meta'] else "") for i in items)
 
-سؤال المستخدم {username}: {user_message}
+    if items:
+        source = f"""{list_title} (المفتاح | الاسم | معلومات). هذي القائمة هي كل اللي تقدر تقترحه:
+{catalog_block}"""
+    else:
+        source = "ما وصلتني قائمة من الصفحة، فلا تقترح أي عنصر بالاسم وخل picks فاضية."
+
+    prompt = f"""أنت '{title}'، {desc}. المستخدم اسمه {username}.
+مهمتك: {task}
+
+{source}
+
+المحادثة السابقة:
+{history_block}
+
+رسالة المستخدم الحين: {_chat_txt(user_message, 1000)}
+
+القواعد:
+1. reply: رد قصير وواضح من جملة إلى 4 جمل بلهجة سعودية ودودة. نص عادي فقط: بدون ** أو # أو شرطات أو قوائم أو جداول، وإيموجي واحد أو اثنين بالكثير. لا ترحب بالمستخدم في كل رسالة.
+2. picks: إذا الرسالة تحتاج اقتراح، اختر من 1 إلى {CHAT_MAX_PICKS} مفاتيح من القائمة فقط بالترتيب، وإلا خلها فاضية. لا تقترح ولا تذكر أي {item_word} مو موجودة في القائمة، ولا تخترع مفاتيح.
+3. إذا طلب المستخدم غيرها أو أكثر، اختر مفاتيح جديدة ما انقترحت قبل في المحادثة.
+4. إذا سأل عن {item_word} معينة من القائمة، جاوب باختصار وحط مفتاحها في picks.
+5. إذا ما فيه شي مناسب في القائمة، قلها بصراحة واقترح أقرب شي منها.
+6. لا تكتب المفاتيح داخل reply.
 """
 
-    try:
-        response = client.models.generate_content(
-            model="gemini-3.6-flash",
-            contents=prompt
-        )
-        return (response.text, True)
-    except Exception as e:
-        print(f"Gemini API Error: {e}")
-        return ("حصل ضغط بسيط ، يرجى المحاولة بعد لحظات!", True)
+    for model in CHAT_MODELS:
+        try:
+            response = client.models.generate_content(
+                model=model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=_ChatOut,
+                    temperature=0.7,
+                    http_options=types.HttpOptions(timeout=CHAT_MODEL_TIMEOUT_MS),
+                ),
+            )
+            out = _ChatOut(**json.loads(response.text))
+        except Exception as e:
+            print(f"Gemini chat error ({model}): {e}")
+            continue
+        picks, used = [], set()
+        for ref in out.picks:
+            ref = (ref or "").strip()
+            if ref in by_ref and ref not in used:
+                used.add(ref)
+                picks.append(by_ref[ref])
+            if len(picks) >= CHAT_MAX_PICKS:
+                break
+        reply = _chat_re.sub(r"^\s*#+\s*|^\s*[-*•]\s+|[*#`_]{2,}", "", out.reply.strip(), flags=_chat_re.M)[:1200]
+        return (reply or "تفضل، هذي اقتراحاتي 👇", True, picks)
+    return ("حصل ضغط بسيط، يرجى المحاولة بعد لحظات!", True, [])
 
 
 # ─────────────────────────────────────────────────────────────────────────────

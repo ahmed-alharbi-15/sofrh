@@ -136,6 +136,41 @@ document.addEventListener("DOMContentLoaded", () => {
   const travelerInput = document.getElementById("travelerInput");
   const travelerMessages = document.getElementById("travelerMessages");
 
+  function buildCatalog() {
+    return [...document.querySelectorAll(".country-card")]
+      .filter((c) => !c.classList.contains("coming-soon") && !c.classList.contains("in-development"))
+      .map((c) => {
+        const href = c.querySelector("a.Section-btn")?.getAttribute("href") || "";
+        return {
+          ref: href.split("/").filter(Boolean).pop() || "",
+          name: c.querySelector("h1")?.textContent.trim() || "",
+          meta: c.querySelector("h2")?.textContent.trim() || "",
+          href,
+        };
+      })
+      .filter((x) => x.ref && x.name && x.href.startsWith("/countries/"));
+  }
+  const PICK_ICON = "🌍";
+  function openPick(item) {
+    window.open(item.href, "_blank", "noopener");
+  }
+
+  // ===== المساعد يقترح من بطاقات الصفحة بس، ويتذكر آخر الرسائل =====
+  const chatHistory = [];
+  let catalogByRef = {};
+  const chatBoxEl = () => travelerMessages.closest(".chef-chat-box");
+
+  // لو Gemini كتب تنسيق (** أو # أو شرطات) نشيله عشان يطلع النص نظيف
+  function cleanReply(t) {
+    return String(t || "")
+      .replace(/\*\*|__|`/g, "")
+      .replace(/^\s*#+\s*/gm, "")
+      .replace(/^\s*[-*•]\s+/gm, "")
+      .replace(/^\s*-{3,}\s*$/gm, "")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
   async function sendMessage() {
     const text = travelerInput.value.trim();
     if (!text) return;
@@ -144,14 +179,21 @@ document.addEventListener("DOMContentLoaded", () => {
     travelerInput.value = "";
     const loadingId = appendLoadingIndicator();
 
+    const catalog = buildCatalog();
+    catalogByRef = Object.fromEntries(catalog.map((x) => [x.ref, x]));
+    const history = chatHistory.slice(-8);
+    chatHistory.push({ role: "user", text });
+
     try {
       const response = await fetch(`${BACKEND_URL}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          message: text, 
-          agent_type: "traveler", 
-          user_email: userEmail 
+        body: JSON.stringify({
+          message: text,
+          agent_type: "traveler",
+          user_email: userEmail,
+          catalog: catalog.map(({ ref, name, meta }) => ({ ref, name, meta })),
+          history,
         }),
       });
       const data = await response.json();
@@ -160,7 +202,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!response.ok && data.detail) {
         appendMessage(String(data.detail), "bot");
       } else if (data.status === "success") {
-        appendMessage(data.reply, "bot");
+        const picks = (data.picks || []).filter((p) => catalogByRef[p.ref]);
+        appendMessage(data.reply, "bot", picks);
+        chatHistory.push({ role: "bot", text: data.reply, picks: picks.map((p) => p.ref) });
       } else {
         appendMessage(data.reply || "حصل خطأ بسيط أثناء الرحلة!", "bot");
       }
@@ -173,12 +217,44 @@ document.addEventListener("DOMContentLoaded", () => {
   sendTravelerBtn.addEventListener("click", sendMessage);
   travelerInput.addEventListener("keypress", (e) => { if (e.key === "Enter") sendMessage(); });
 
-  function appendMessage(text, sender) {
+  function appendMessage(text, sender, picks) {
     const row = document.createElement("div");
     row.className = `msg-row ${sender}-row`;
     if (sender === "bot") {
-      row.innerHTML = `<img src="${TRAVELER_IMG_THINKING}" class="msg-avatar" alt="Traveler"><div class="msg bot-msg" style="white-space:pre-line"></div>`;
-      row.querySelector(".bot-msg").textContent = text; // نص فقط، مو HTML
+      row.innerHTML = `<img src="${TRAVELER_IMG_THINKING}" class="msg-avatar" alt="Traveler"><div class="msg bot-msg"><div class="bot-text"></div></div>`;
+      row.querySelector(".bot-text").textContent = cleanReply(text); // نص فقط، مو HTML
+      if (picks && picks.length) {
+        const list = document.createElement("div");
+        list.className = "chat-picks";
+        picks.forEach((p) => {
+          const item = catalogByRef[p.ref];
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "chat-pick";
+          const icon = document.createElement("span");
+          icon.className = "chat-pick-icon";
+          icon.textContent = PICK_ICON;
+          const body = document.createElement("span");
+          body.className = "chat-pick-body";
+          const nm = document.createElement("span");
+          nm.className = "chat-pick-name";
+          nm.textContent = item.name;
+          body.appendChild(nm);
+          if (item.meta) {
+            const mt = document.createElement("span");
+            mt.className = "chat-pick-meta";
+            mt.textContent = item.meta;
+            body.appendChild(mt);
+          }
+          const arrow = document.createElement("span");
+          arrow.className = "chat-pick-arrow";
+          arrow.textContent = "←";
+          b.append(icon, body, arrow);
+          b.addEventListener("click", () => openPick(item));
+          list.appendChild(b);
+        });
+        row.querySelector(".bot-msg").appendChild(list);
+      }
     } else {
       row.innerHTML = `<div class="msg user-msg"></div>`;
       row.firstElementChild.textContent = text;

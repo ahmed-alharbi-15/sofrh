@@ -1234,6 +1234,8 @@ class ChatMessage(BaseModel):
     message: str
     agent_type: str = "chef"  # chef | guide | traveler
     user_email: Optional[str] = None   # يُتجاهل: الهوية من التوكن
+    catalog: list[dict] = []   # بطاقات الصفحة: {ref, name, meta} — المساعد يقترح منها بس
+    history: list[dict] = []   # آخر الرسائل: {role, text, picks}
 
 @app.post("/api/chat")
 def chat_with_chef(chat: ChatMessage, user: Optional[CurrentUser] = Depends(optional_user)):
@@ -1245,10 +1247,11 @@ def chat_with_chef(chat: ChatMessage, user: Optional[CurrentUser] = Depends(opti
     if chat.agent_type not in ("chef", "guide", "traveler"):
         chat.agent_type = "chef"
     try:
-        reply, is_auth = ask_chef_agent(chat.message, chat.agent_type, user.email if user else None)
+        reply, is_auth, picks = ask_chef_agent(chat.message, chat.agent_type, user.email if user else None,
+                                               chat.catalog, chat.history)
         if not is_auth:
             return {"status": "unauthorized", "reply": reply}
-        return {"status": "success", "reply": reply}
+        return {"status": "success", "reply": reply, "picks": picks}
     except Exception as e:
         raise _server_error("api/chat", e)
 
