@@ -81,7 +81,7 @@ html[data-theme="dark"] .sf-hchip{color:#F2EDFB}
 .sf-burj-head>div{display:flex;flex-direction:column;gap:2px}
 .sf-burj-head img{width:56px;height:52px;flex:none}
 .sf-burj-k{font-size:12px;font-weight:600;color:#a9ff02}
-.sf-burj-sub{font-size:12px;color:#c9c9c9}
+html.user-logged-in .sf-cta-signup{display:none}
 .sf-burj-lead{margin:0;font-size:18px!important;line-height:1.6!important;font-weight:600;color:#fff!important;max-width:none!important}
 .sf-burj-code{display:flex;align-items:center;gap:10px;background:#141414;border:1.5px dashed #6a6a6a;border-radius:14px;padding:8px 14px 8px 8px;min-height:60px}
 .sf-burj-code-txt{display:flex;flex-direction:column;flex:1;min-width:0}
