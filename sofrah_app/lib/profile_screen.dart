@@ -7,6 +7,7 @@ import 'account_avatar.dart';
 import 'favorites_service.dart';
 import 'favorites_store.dart';
 import 'settings_screen.dart';
+import 'trip_planner_screen.dart' show AiPlanScreen;
 
 class _FavTab {
   final String label;
@@ -174,9 +175,24 @@ class _ProfileScreenState extends State<ProfileScreen>
       child: Icon(tab.icon, color: AppColors.primary),
     );
 
+    // خطة ذكاء اصطناعي (ai-<رقم>) تنفتح كاملة
+    final aiMatch = RegExp(r'^ai-(\d+)$').firstMatch(item.id);
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: Container(
+      child: GestureDetector(
+       onTap: aiMatch == null
+           ? null
+           : () => Navigator.push(
+                 context,
+                 MaterialPageRoute(
+                   builder: (_) => AiPlanScreen(
+                     countryId: '',
+                     countryName: item.name.replaceFirst('✨', '').split(' – ').first.trim(),
+                     savedId: int.parse(aiMatch.group(1)!),
+                   ),
+                 ),
+               ),
+       child: Container(
         decoration: BoxDecoration(
           color: cardColor,
           borderRadius: BorderRadius.circular(14),
@@ -220,6 +236,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
               ),
             ),
+            if (aiMatch != null)
+              const Icon(Icons.auto_awesome, color: AppColors.accent, size: 20),
             IconButton(
               tooltip: 'إزالة من المفضلة',
               onPressed: () => _removeFavorite(tab.type, item),
@@ -227,6 +245,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             ),
           ],
         ),
+       ),
       ),
     );
   }

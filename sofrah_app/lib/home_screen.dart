@@ -172,6 +172,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 _PlanTeaser(onTap: () => _go(4)),
                 const SizedBox(height: 36),
                 _CtaBand(onPlan: () => _go(4)),
+                const SizedBox(height: 28),
+                const _Partners(),
                 const SizedBox(height: 36),
               ],
             ),
@@ -827,6 +829,55 @@ class _CtaBand extends StatelessWidget {
           const _BurjCard(),
         ],
       ),
+    );
+  }
+}
+
+// ===== شركاء النجاح (آخر الرئيسية) =====
+// لإضافة شريك جديد: زِد سطر في القائمة (الاسم، الشعار، الرابط)
+const _kPartners = [
+  ['Burj', 'assets/partners/burj.png', 'https://useburj.com/get'],
+];
+
+class _Partners extends StatelessWidget {
+  const _Partners();
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = AppPalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('شركاء النجاح', textAlign: TextAlign.center, style: AppText.eyebrow(pal.accentInk)),
+        const SizedBox(height: 12),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final p in _kPartners)
+              Material(
+                color: pal.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: pal.line),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => launchUrl(Uri.parse(p[2]), mode: LaunchMode.externalApplication),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Image.asset(p[1], width: 32, height: 30),
+                      const SizedBox(width: 10),
+                      Text(p[0], style: AppText.sans(size: 15, weight: FontWeight.w700, color: pal.ink)),
+                    ]),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
