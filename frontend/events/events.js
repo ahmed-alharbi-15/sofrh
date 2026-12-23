@@ -39,6 +39,9 @@ filterBtns.forEach((btn) => {
 
 const eventModal = document.getElementById("eventModal");
 
+const STAY_WORDS = /منتجع|فندق|فنادق|مخيم|نُزل|نزل|لودج|كوخ|أكواخ|شاليه|فيلا|فلل|resort|hotel|lodge|\bcamp\b|glamping|\bvillas?\b|chalet|ryokan|\briad\b|ريوكان/i;
+function isStayEvent(title) { return STAY_WORDS.test(title); }
+
 function openEventModal(btn) {
     const eventCard = btn.closest(".event-card");
     if (eventCard?.dataset.countryHidden) {
@@ -75,9 +78,8 @@ function openEventModal(btn) {
     }
     document.getElementById("modalActivities").innerHTML = activitiesHTML;
 
-    // إخفاء خانة السكن إذا المدة ساعات أو نصف يوم
-    const duration = (btn.dataset.duration || "").toLowerCase();
-    const hideHotel = duration.includes("ساعة") || duration.includes("ساعات") || duration.includes("نصف يوم");
+    // سعر السكن يطلع بس للفعاليات اللي هي نفسها سكن (منتجع، فندق، مخيم، نُزل...)
+    const hideHotel = !isStayEvent(btn.dataset.title || "");
 
     document.getElementById("modalBudget").innerHTML = `
         <div class="budget-row">

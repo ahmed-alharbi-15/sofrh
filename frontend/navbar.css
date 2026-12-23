@@ -69,9 +69,10 @@ html[data-theme="dark"] .sf-nav.scrolled{background:rgba(17,10,34,.9)}
 .sf-actions{display:flex;align-items:center;gap:8px}
 .sf-theme-slot{display:contents}
 .sf-glass{background:var(--glass);border:1px solid var(--glass-bd);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff}
-#dark-mode-toggle,.sf-nav .hamburger{width:44px;height:44px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;padding:0;background:var(--glass);border:1px solid var(--glass-bd);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;transition:background .2s}
-#dark-mode-toggle:hover,.sf-nav .hamburger:hover{background:rgba(255,255,255,.28)}
+#dark-mode-toggle,#sf-currency-toggle,.sf-nav .hamburger{width:44px;height:44px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;padding:0;background:var(--glass);border:1px solid var(--glass-bd);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;transition:background .2s}
+#dark-mode-toggle:hover,#sf-currency-toggle:hover,.sf-nav .hamburger:hover{background:rgba(255,255,255,.28)}
 #dark-mode-toggle svg,.sf-nav .hamburger svg{width:20px;height:20px}
+#sf-currency-toggle{font-family:var(--mono);font-size:18px;font-weight:700;line-height:1;cursor:pointer}
 .auth-buttons{display:flex;gap:8px;align-items:center}
 .auth-buttons a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 18px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap;transition:background .2s}
 .auth-buttons .login{background:var(--glass);border:1px solid var(--glass-bd);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff}
@@ -254,6 +255,8 @@ html[data-theme="dark"] .sf-chip.active,html[data-theme="dark"] .sf-chip.on,html
 .sf-foot-cols a{color:#E8E0F5;text-decoration:none}
 .sf-foot-cols a:hover{color:#fff;text-decoration:underline}
 .sf-foot-cols a.mono{font-size:13px}
+.sf-foot-cols a.sf-partner{display:inline-flex;align-items:center;gap:10px;font-weight:600}
+.sf-foot-cols a.sf-partner img{width:28px;height:26px;flex:none;display:block}
 .sf-foot-bottom{border-top:1px solid rgba(255,255,255,.12);padding-top:22px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:13px;opacity:.7}
 
 /* رابط شفرة في الفوتر */

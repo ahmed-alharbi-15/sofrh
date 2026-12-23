@@ -846,6 +846,117 @@ if (menuBtn && sideMenu && closeBtn) {
     if (slot) slot.appendChild(btn);
 })();
 
+// --- 10.5 تحويل العملة (ريال ↔ دولار) — الزر داخل النافبار ---
+// الريال مربوط بالدولار: 1 دولار = 3.75 ريال
+(function() {
+    const KEY = "currency";
+    const RATE = 3.75;
+    const NUM = "[0-9\u0660-\u0669][0-9\u0660-\u0669,\u066C.]*\\+?";
+    const RANGE = NUM + "(?:\\s*[\u2013-]\\s*" + NUM + ")*";
+    const CUR = "(?:ريال(?:\\s*سعودي)?|\uFDFC|ر\\.س|SAR)";
+    const RE_AFTER = new RegExp("(" + RANGE + ")\\s*" + CUR, "g");
+    const RE_BEFORE = new RegExp("SAR\\s*(" + RANGE + ")", "g");
+    const RE_NUM = new RegExp(NUM, "g");
+    const RE_ONLY_CUR = new RegExp("^\\s*" + CUR + "\\s*$");
+    const RE_ONLY_NUM = new RegExp("^\\s*" + NUM + "\\s*$");
+    const SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, NOSCRIPT: 1 };
+    const orig = new WeakMap(); // النص الأصلي بالريال
+    const shown = new WeakMap(); // آخر نص كتبناه بالدولار
+
+    const isUSD = () => localStorage.getItem(KEY) === "USD";
+    const toNum = (t) => parseFloat(t.replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x0660).replace(/[,\u066C+]/g, ""));
+    const usd = (t) => {
+        const n = toNum(t);
+        if (isNaN(n)) return t;
+        const v = n / RATE;
+        return (v < 10 ? Math.round(v * 10) / 10 : Math.round(v)).toLocaleString("en-US") + (t.trim().endsWith("+") ? "+" : "");
+    };
+    const convRange = (r) => r.replace(RE_NUM, usd);
+    const convText = (t) => t.replace(RE_AFTER, (m, r) => convRange(r) + " $").replace(RE_BEFORE, (m, r) => convRange(r) + " $");
+
+    function setNode(node, text) {
+        if (node.nodeValue !== text) { node.nodeValue = text; }
+        shown.set(node, text);
+    }
+    // رقم في عنصر والعملة في نص بعده، مثل: <span>3,000</span> ريال
+    function curAfter(node) {
+        const p = node.parentNode;
+        const sib = p && p.nextSibling;
+        return sib && sib.nodeType === 3 && RE_ONLY_CUR.test(orig.get(sib) || sib.nodeValue) ? sib : null;
+    }
+    function handle(node) {
+        if (!node.parentNode || SKIP[node.parentNode.nodeName]) return;
+        // النص تغيّر من الصفحة نفسها؟ نعتبره أصل جديد
+        if (!orig.has(node) || shown.get(node) !== node.nodeValue) {
+            if (shown.has(node) && shown.get(node) === node.nodeValue) return;
+            orig.set(node, node.nodeValue);
+        }
+        const o = orig.get(node);
+        if (!isUSD()) { setNode(node, o); return; }
+        if (RE_ONLY_NUM.test(o) && curAfter(node)) { setNode(node, convRange(o)); return; }
+        if (RE_ONLY_CUR.test(o)) {
+            const prev = node.previousSibling;
+            if (prev && prev.nodeType === 1 && RE_ONLY_NUM.test(prev.textContent)) { setNode(node, " $"); return; }
+        }
+        const c = convText(o);
+        setNode(node, c);
+    }
+    function walk(root) {
+        if (root.nodeType === 3) { handle(root); return; }
+        if (root.nodeType !== 1 || SKIP[root.nodeName]) return;
+        const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const list = [];
+        while (w.nextNode()) list.push(w.currentNode);
+        list.forEach(handle);
+    }
+    function applyAll() { if (document.body) walk(document.body); }
+
+    // نتابع أي محتوى جديد (المودالات، نتائج خطتي...)
+    let busy = false;
+    const mo = new MutationObserver((muts) => {
+        if (busy) return;
+        busy = true;
+        muts.forEach(m => {
+            if (m.type === "characterData") handle(m.target);
+            else m.addedNodes.forEach(walk);
+        });
+        mo.takeRecords();
+        busy = false;
+    });
+
+    const btn = document.createElement("button");
+    btn.id = "sf-currency-toggle";
+    btn.type = "button";
+    const paint = () => {
+        btn.textContent = isUSD() ? "$" : "\uFDFC";
+        btn.setAttribute("aria-label", isUSD() ? "الأسعار بالدولار — اضغط للريال" : "الأسعار بالريال — اضغط للدولار");
+        btn.title = isUSD() ? "USD — دولار" : "SAR — ريال";
+    };
+    btn.addEventListener("click", () => {
+        localStorage.setItem(KEY, isUSD() ? "SAR" : "USD");
+        paint();
+        busy = true; applyAll(); mo.takeRecords(); busy = false;
+    });
+    paint();
+
+    const start = () => {
+        const slot = document.getElementById("sfThemeSlot");
+        if (slot && !btn.isConnected) slot.insertBefore(btn, slot.firstChild);
+        if (isUSD()) { busy = true; applyAll(); mo.takeRecords(); busy = false; }
+        mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    };
+    if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();
+
+// --- 10.6 رابط Burj: الجوال يروح لصفحة التحميل ---
+(function() {
+    const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+        || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+    if (!mobile) return;
+    const fix = () => document.querySelectorAll("a[data-burj-link]").forEach(a => { a.href = "https://useburj.com/get"; });
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fix); else fix();
+})();
+
 // --- 11. زر العودة للأعلى ---
 window.addEventListener('scroll', () => {
     const btn = document.getElementById('scrollTopBtn');
