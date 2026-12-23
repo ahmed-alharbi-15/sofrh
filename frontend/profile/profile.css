@@ -48,6 +48,13 @@ html[data-theme="dark"] .profile-nav a.active{background:#F28500;color:#1F1238}
 .password-wrapper{position:relative}
 .password-wrapper input{padding-left:52px}
 .toggle-password{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:none;border-radius:10px;background:transparent;font-size:16px;padding:0}
+/* أيقونة العين لإظهار وإخفاء كلمة المرور */
+.toggle-password{display:grid;place-items:center;color:var(--ink3);cursor:pointer;transition:color .2s,background .2s}
+.toggle-password:hover{color:#F28500}
+.toggle-password:focus-visible{outline:none;color:#F28500;box-shadow:0 0 0 3px rgba(242,133,0,.35)}
+.toggle-password svg{width:20px;height:20px}
+.toggle-password .eye-off,.toggle-password.is-shown .eye-open{display:none}
+.toggle-password.is-shown .eye-off{display:block}
 .settings-btn{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:12px 24px;border-radius:12px;border:none;background:#F28500;color:#1F1238;font-weight:700;font-size:15px;margin-top:4px}
 .settings-btn:hover{background:#FF9A1F}
 .danger-group{border-color:rgba(194,65,12,.45)}
