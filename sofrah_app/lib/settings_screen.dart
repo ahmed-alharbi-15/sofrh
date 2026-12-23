@@ -400,6 +400,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: TextButton.styleFrom(foregroundColor: textColor),
                 ),
               ),
+              const SizedBox(height: 24),
+              // ===== شركاؤنا =====
+              Text(
+                'شركاؤنا',
+                style: TextStyle(color: textColor, fontWeight: FontWeight.w700, fontSize: 15),
+              ),
+              const SizedBox(height: 10),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => launchUrl(
+                    Uri.parse('https://useburj.com/get'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: textColor.withValues(alpha: 0.2)),
+                    ),
+                    child: Row(
+                      children: [
+                        Image.asset('assets/partners/burj.png', width: 34, height: 32),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Burj', style: TextStyle(color: textColor, fontWeight: FontWeight.w700, fontSize: 15)),
+                              Text('شريحة eSIM بإنترنت بلا حدود', style: TextStyle(color: textColor.withValues(alpha: 0.75), fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.open_in_new, size: 18, color: textColor.withValues(alpha: 0.7)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),

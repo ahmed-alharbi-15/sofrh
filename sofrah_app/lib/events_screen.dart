@@ -242,6 +242,10 @@ class EventCard extends StatelessWidget {
 // صفحة الفعالية
 // ─────────────────────────────────────────────────────────────
 
+// سعر السكن يطلع بس للفعاليات اللي هي نفسها سكن (منتجع، فندق، مخيم...)
+final _stayWords = RegExp(r'منتجع|فندق|فنادق|مخيم|نُزل|نزل|لودج|كوخ|أكواخ|شاليه|فيلا|فلل|resort|hotel|lodge|\bcamp\b|glamping|\bvillas?\b|chalet|ryokan|\briad\b|ريوكان', caseSensitive: false);
+bool isStayEvent(String title) => _stayWords.hasMatch(title);
+
 class EventDetails {
   final String duration;
   final String weather;
@@ -359,7 +363,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                         if (d.duration.isNotEmpty) _infoTile(Icons.schedule, 'المدة', d.duration, pal),
                         if (d.weather.isNotEmpty) _infoTile(Icons.wb_sunny_outlined, 'الطقس', d.weather, pal),
                         if (d.airport.isNotEmpty) _infoTile(Icons.flight_land, 'أقرب مطار', d.airport, pal),
-                        if (d.hotelPrice.isNotEmpty) _infoTile(Icons.hotel_outlined, 'الفندق', d.hotelPrice, pal),
+                        if (d.hotelPrice.isNotEmpty && isStayEvent(e.title)) _infoTile(Icons.hotel_outlined, 'الفندق', d.hotelPrice, pal),
                         if (d.totalCost.isNotEmpty) _infoTile(Icons.payments_outlined, 'التكلفة التقديرية', d.totalCost, pal),
                       ];
                       final acts = splitPipeGroups(d.activities, 2);
