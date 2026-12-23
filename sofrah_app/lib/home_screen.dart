@@ -1,5 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'app_colors.dart';
 import 'countries_screen.dart' show Country, cachedCountries;
 import 'country_details_screen.dart';
@@ -793,14 +795,15 @@ class _CtaBand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 20),
+      padding: const EdgeInsets.fromLTRB(18, 48, 18, 18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(32),
-        gradient: const RadialGradient(
-          center: Alignment(-0.7, -1),
-          radius: 1.4,
-          colors: [Color(0xFF5A2BC4), Color(0xFF32127A), Color(0xFF1A0846)],
-          stops: [0, 0.45, 1],
+        // بنفسجي سفرة من فوق يندمج مع أسود Burj تحت
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF5A2BC4), Color(0xFF32127A), Color(0xFF1A0846), Color(0xFF060606)],
+          stops: [0, 0.3, 0.55, 1],
         ),
       ),
       child: Column(
@@ -820,6 +823,120 @@ class _CtaBand extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           _PillButton(label: 'خطط رحلتك', filled: true, onTap: onPlan),
+          const SizedBox(height: 32),
+          const _BurjCard(),
+        ],
+      ),
+    );
+  }
+}
+
+// ===== كرت Burj داخل الخاتمة =====
+class _BurjCard extends StatefulWidget {
+  const _BurjCard();
+
+  @override
+  State<_BurjCard> createState() => _BurjCardState();
+}
+
+class _BurjCardState extends State<_BurjCard> {
+  static const _code = 'SOFRAH10';
+  static const _lime = Color(0xFFA9FF02);
+  bool _copied = false;
+
+  Future<void> _copy() async {
+    await Clipboard.setData(const ClipboardData(text: _code));
+    if (!mounted) return;
+    setState(() => _copied = true);
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xC7060606),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0x47A9FF02)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('رحلتك تحتاج برج',
+                    style: AppText.sans(size: 13, weight: FontWeight.w600, color: _lime)),
+              ),
+              Image.asset('assets/partners/burj.png', width: 48, height: 45),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'إنترنت بدون حد في أكثر من ١٩٠ دولة، جهّز شريحتك قبل لا تسافر',
+            style: AppText.sans(size: 16, weight: FontWeight.w600, color: Colors.white, height: 1.6),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 8, 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF141414),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFF6A6A6A), width: 1.5),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('كود الخصم', style: AppText.sans(size: 11, color: const Color(0xFFC9C9C9))),
+                      Text(_code,
+                          textDirection: TextDirection.ltr,
+                          style: AppText.mono(size: 17, weight: FontWeight.w700, color: Colors.white, letterSpacing: 1.6)),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(color: _lime, borderRadius: BorderRadius.circular(8)),
+                  child: Text('خصم ١٠٪', style: AppText.sans(size: 12, weight: FontWeight.w700, color: const Color(0xFF060606))),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  height: 44,
+                  child: OutlinedButton(
+                    onPressed: _copy,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _copied ? _lime : Colors.white,
+                      side: BorderSide(color: _copied ? _lime : const Color(0xFF6A6A6A), width: 1.5),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    child: Text(_copied ? 'تم النسخ ✓' : 'نسخ',
+                        style: AppText.sans(size: 13, weight: FontWeight.w700, color: _copied ? _lime : Colors.white)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 50,
+            child: ElevatedButton(
+              onPressed: () => launchUrl(Uri.parse('https://useburj.com/get'), mode: LaunchMode.externalApplication),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _lime,
+                foregroundColor: const Color(0xFF060606),
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: Text('افتح Burj ←', style: AppText.sans(size: 15, weight: FontWeight.w700, color: const Color(0xFF060606))),
+            ),
+          ),
         ],
       ),
     );
