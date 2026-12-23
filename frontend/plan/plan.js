@@ -4524,16 +4524,14 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div class="bp-field"><span class="bp-k">BOARDING</span><span class="bp-v">${country.bestTime}</span></div>`;
 
                 const noteHtml = skipMode ? "" : budgetNoteHtml(country);
-                // سطر شراكة Burj — يظهر في تذكرة وحدة بس (الأنسب أو العشوائية)
-                const burjHtml = (!skipMode && (index === 0 || isFeaturedSingle))
-                        ? `
+                // سطر شراكة Burj — يظهر في كل التذاكر (نتائج الخطة + تصفح كل الدول)
+                const burjHtml = `
                 <div class="bp-burj">
                     <img src="/img/burj-logo.png" alt="Burj" width="28" height="26">
                     <a class="bp-burj-text" href="${BURJ_URL}" target="_blank" rel="noopener sponsored">جهّز شريحتك قبل الرحلة ←</a>
                     <span class="bp-burj-code" dir="ltr">${BURJ_CODE}</span>
                     <button type="button" class="bp-burj-copy">نسخ</button>
-                </div>`
-                        : "";
+                </div>`;
                 const advisoryBadge = country.advisory
                         ? '<span class="bp-advisory">⚠️ راجع تنبيهات السفر</span>'
                         : "";
