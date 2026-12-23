@@ -4499,6 +4499,11 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         // ===== كرت بطاقة الصعود =====
+        const BURJ_CODE = "SOFRAH10"; // كود خصم Burj
+        // الجوال يروح لصفحة التحميل، والكمبيوتر يروح للموقع
+        const BURJ_IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+                || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+        const BURJ_URL = BURJ_IS_MOBILE ? "https://useburj.com/get" : "https://useburj.com/ar";
         function cardTemplate(country, index, isFeaturedSingle, skipMode) {
                 const featuredClass = (!skipMode && (index === 0 || isFeaturedSingle)) ? " featured" : "";
                 const tag = skipMode
@@ -4519,6 +4524,16 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div class="bp-field"><span class="bp-k">BOARDING</span><span class="bp-v">${country.bestTime}</span></div>`;
 
                 const noteHtml = skipMode ? "" : budgetNoteHtml(country);
+                // سطر شراكة Burj — يظهر في تذكرة وحدة بس (الأنسب أو العشوائية)
+                const burjHtml = (!skipMode && (index === 0 || isFeaturedSingle))
+                        ? `
+                <div class="bp-burj">
+                    <img src="/img/burj-logo.png" alt="Burj" width="28" height="26">
+                    <a class="bp-burj-text" href="${BURJ_URL}" target="_blank" rel="noopener sponsored">جهّز شريحتك قبل الرحلة ←</a>
+                    <span class="bp-burj-code" dir="ltr">${BURJ_CODE}</span>
+                    <button type="button" class="bp-burj-copy">نسخ</button>
+                </div>`
+                        : "";
                 const advisoryBadge = country.advisory
                         ? '<span class="bp-advisory">⚠️ راجع تنبيهات السفر</span>'
                         : "";
@@ -4551,6 +4566,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div class="bp-fields">${fieldsHtml}
                 </div>
                 ${noteHtml}
+                ${burjHtml}
                 ${saveBtnHtml}
             </div>
             <div class="bp-perf" aria-hidden="true"></div>
@@ -4568,6 +4584,17 @@ document.addEventListener("DOMContentLoaded", () => {
         // planId  = id الدولة + تاريخ اليوم
         // planName = اسم الدولة + الميزانية + عدد الأيام
         resultsGrid?.addEventListener("click", (e) => {
+                const copyBtn = e.target.closest(".bp-burj-copy");
+                if (copyBtn) {
+                        const done = () => {
+                                copyBtn.textContent = "تم النسخ ✓";
+                                copyBtn.classList.add("copied");
+                                setTimeout(() => { copyBtn.textContent = "نسخ"; copyBtn.classList.remove("copied"); }, 2000);
+                        };
+                        if (navigator.clipboard) navigator.clipboard.writeText(BURJ_CODE).then(done, done);
+                        else done();
+                        return;
+                }
                 const btn = e.target.closest(".bp-save-plan");
                 if (!btn) return;
 
