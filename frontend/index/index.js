@@ -23,3 +23,20 @@
         })
         .catch(function () {});
 })();
+
+
+// ===== نسخ كود Burj في الخاتمة =====
+(function () {
+    var btn = document.getElementById('burjCopy');
+    var code = document.getElementById('burjCode');
+    if (!btn || !code) return;
+    btn.addEventListener('click', function () {
+        var done = function () {
+            btn.textContent = 'تم النسخ ✓';
+            btn.classList.add('copied');
+            setTimeout(function () { btn.textContent = 'نسخ'; btn.classList.remove('copied'); }, 2000);
+        };
+        if (navigator.clipboard) navigator.clipboard.writeText(code.textContent.trim()).then(done, done);
+        else done();
+    });
+})();
