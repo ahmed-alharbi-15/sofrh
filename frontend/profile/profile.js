@@ -292,6 +292,8 @@ async function renderFavorites() {
                     return;
                 }
                 if (ai) { openAiPlanHere(item.id); return; }
+                // الأكلة والفعالية ينفتح كرتها هنا بالملف الشخصي بدون ما ننتقل لصفحتها
+                if ((key === "recipe" || key === "event") && window.sfAiPlan) { sfAiPlan.openDetail(key, item.id); return; }
                 window.location.href = link;
             });
             card.querySelector(".fav-remove").addEventListener("click", (e) => {
