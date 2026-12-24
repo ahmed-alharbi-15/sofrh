@@ -425,3 +425,8 @@ button.ai-day-link{width:auto;background:transparent}
 .modal .modal-content > .sf-bookmark{top:40px;left:92px;right:auto}
 @media (max-width:900px){.modal .modal-content > .sf-bookmark{top:32px;left:84px}}
 @media (prefers-reduced-motion:reduce){.sf-bookmark.pop{animation:none}}
+
+/* أماكن المدينة في كرتها (روابط الخريطة) */
+.sf-detail-tags{display:flex;flex-wrap:wrap;gap:8px}
+.sf-detail-tag{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border-radius:10px;background:var(--surface2);border:1px solid transparent;color:var(--ink);font-size:13px;line-height:1.5;text-decoration:none;transition:border-color .2s}
+a.sf-detail-tag:hover,a.sf-detail-tag:focus-visible{border-color:#F28500}

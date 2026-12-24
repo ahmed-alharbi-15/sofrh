@@ -845,7 +845,8 @@ window.sfBookmark = (function () {
                 favs = null;
                 if (!wasSaved) btn.classList.add("pop");
                 setTimeout(() => btn.classList.remove("pop"), 400);
-                showToast(wasSaved ? "انشالت من المحفوظات" : (type === "recipe" ? "انحفظت الأكلة في ملفك الشخصي" : "انحفظت الفعالية في ملفك الشخصي"), wasSaved ? "info" : "success");
+                const savedMsg = { recipe: "انحفظت الأكلة في ملفك الشخصي", event: "انحفظت الفعالية في ملفك الشخصي", city: "انحفظت المدينة في ملفك الشخصي" };
+                showToast(wasSaved ? "انشالت من المحفوظات" : (savedMsg[type] || "انحفظت في ملفك الشخصي"), wasSaved ? "info" : "success");
             } catch (_) {
                 set(btn, wasSaved);
                 showToast("ما قدرنا نحفظ، حاول مرة ثانية", "error");
@@ -1090,13 +1091,53 @@ window.sfAiPlan = (function () {
         }
     }
 
+    // كرت المدينة (من صفحة الدولة نفسها) — نفس محتوى نافذة المدينة: الأماكن تفتح بالخريطة
+    function cityHtml(cite, countryEn) {
+        const d = cite.dataset;
+        const tags = (raw) => splitPipe(raw).map((item) => {
+            const name = esc(stripEmoji(item));
+            return countryEn
+                ? `<a class="sf-detail-tag" href="${esc(mapUrl(item, d.name, countryEn))}" target="_blank" rel="noopener" title="افتح الموقع في خرائط قوقل">${name}</a>`
+                : `<span class="sf-detail-tag">${name}</span>`;
+        }).join("");
+        const sec = (title, raw) => splitPipe(raw).length ? `<h4>${title}</h4><div class="sf-detail-tags">${tags(raw)}</div>` : "";
+        return head(d.img, d.name || "مدينة", [])
+            + (d.desc ? `<p class="sf-detail-desc">${esc(d.desc)}</p>` : "")
+            + (countryEn ? '<p class="ai-plan-hint">اضغط على أي مكان يفتح لك موقعه في الخريطة.</p>' : "")
+            + sec("أفضل الأماكن التاريخية", d.historic)
+            + sec("أفضل المطاعم", d.restaurants)
+            + sec("أفضل المقاهي", d.cafes)
+            + sec("فعاليات المدينة", d.events);
+    }
+    // cityId مثل japan_tokyo — countryPath مسار صفحة الدولة
+    async function openCity(cityId, countryPath) {
+        if (!cityId || !countryPath) return;
+        const m = detailBox('<p class="ai-plan-loading">جاري فتح الكرت…</p>');
+        try {
+            const [doc, names] = await Promise.all([loadPage(countryPath), loadMapNames()]);
+            if (!m.isConnected) return;
+            let cite = null, saved = null;
+            for (const c of doc.querySelectorAll(".cite")) {
+                const on = c.querySelector(".save-btn")?.getAttribute("onclick") || "";
+                const mm = on.match(/saveItem\(\s*'city'\s*,\s*'([^']*)'\s*,\s*'([^']*)'\s*,\s*'([^']*)'/);
+                if (mm && mm[1] === cityId) { cite = c; saved = mm; break; }
+            }
+            if (!cite) { detailBox('<p class="ai-plan-error">ما لقينا هذي المدينة</p>'); return; }
+            detailBox(cityHtml(cite, names[countryPath.split("/").pop()] || ""));
+            if (window.sfBookmark) sfBookmark.mount(m.querySelector(".sf-detail-body"), "city", cityId, saved[2], saved[3]);
+            m.querySelector(".sf-detail-box").scrollTop = 0;
+        } catch (_) {
+            if (m.isConnected) detailBox('<p class="ai-plan-error">تعذر فتح الكرت، حاول بعد لحظات</p>');
+        }
+    }
+
     document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape") return;
         const det = document.getElementById("sfDetailModal");
         if (det) det.remove(); else close();
     });
 
-    return { esc, html, modal, close, show, openSaved, openDetail, loadMapNames };
+    return { esc, html, modal, close, show, openSaved, openDetail, openCity, loadMapNames };
 })();
 
 function resolveImg(src) {
