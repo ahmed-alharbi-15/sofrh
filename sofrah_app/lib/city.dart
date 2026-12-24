@@ -63,6 +63,19 @@ class City {
     );
   }
 
+  /// من كرت المدينة في صفحة الدولة بالموقع
+  factory City.fromSite(Map<String, String> d) => City(
+        id: 0,
+        slug: d['ref'] ?? '',
+        name: d['name'] ?? '',
+        imageUrl: cityImageUrl(d['img'] ?? ''),
+        description: d['desc'] ?? '',
+        historic: _splitList(d['historic']),
+        restaurants: _splitList(d['restaurants']),
+        cafes: _splitList(d['cafes']),
+        activities: _splitList(d['events']),
+      );
+
   /// الاسم بالعربي (قبل الشرطة): "أوساكا – Osaka" يرجع "أوساكا"
   String get arabicName => name.split(' – ').first.trim();
 

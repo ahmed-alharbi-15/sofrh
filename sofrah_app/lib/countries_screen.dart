@@ -189,12 +189,11 @@ class _CountriesScreenState extends State<CountriesScreen> {
 
   void _openCountry(Country country) {
     if (!country.isActive) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(country.status == 'in_development'
-              ? '${country.name} قيد التطوير، ترجع لك قريب'
-              : '${country.name} قريباً في سفرة'),
-        ),
+      SfToast.show(
+        context,
+        country.status == 'in_development'
+            ? '${country.name} قيد التطوير، ترجع لك قريب'
+            : '${country.name} قريباً في سفرة',
       );
       return;
     }
@@ -293,16 +292,12 @@ class CountryCard extends StatelessWidget {
     final loggedIn = await UserSession.isLoggedIn();
     if (!context.mounted) return;
     if (!loggedIn) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('سجّل دخولك أول عشان تحفظ')),
-      );
+      SfToast.show(context, 'سجّل دخولك أول عشان تحفظ', type: SfToastType.error);
       return;
     }
     // ② تحقق من وجود slug (يتعبّأ في قاعدة البيانات)
     if (country.slug.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر حفظ هذي الدولة')),
-      );
+      SfToast.show(context, 'تعذر حفظ هذي الدولة', type: SfToastType.error);
       return;
     }
     final email = await UserSession.getUserEmail() ?? '';
@@ -314,7 +309,7 @@ class CountryCard extends StatelessWidget {
       email: email,
     );
     if (err != null && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      SfToast.show(context, err, type: SfToastType.error);
     }
   }
 

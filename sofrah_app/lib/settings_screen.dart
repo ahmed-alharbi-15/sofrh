@@ -68,11 +68,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
-  }
+  void _showMessage(String message, {SfToastType type = SfToastType.error}) =>
+      SfToast.show(context, message, type: type);
 
   String _detail(http.Response response, String fallback) {
     try {
@@ -108,7 +105,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await UserSession.saveAvatar(url);
     if (!mounted) return;
     setState(() => _avatarUrl = url);
-    _showMessage('تم تحديث الصورة');
+    _showMessage('تم تحديث الصورة', type: SfToastType.success);
   }
 
   Future<void> _saveProfile() async {
@@ -141,7 +138,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         await UserSession.savePhone(phone);
         if (!mounted) return;
         setState(() => _savedName = name);
-        _showMessage('تم حفظ التغييرات');
+        _showMessage('تم حفظ التغييرات', type: SfToastType.success);
       } else {
         _showMessage(_detail(response, 'تعذر حفظ التغييرات'));
       }
@@ -194,7 +191,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _currentPasswordController.clear();
         _newPasswordController.clear();
         _confirmPasswordController.clear();
-        _showMessage('تم تغيير كلمة المرور');
+        _showMessage('تم تغيير كلمة المرور', type: SfToastType.success);
       } else {
         _showMessage(_detail(response, 'تعذر تغيير كلمة المرور'));
       }

@@ -104,7 +104,9 @@ class _LoginScreenState extends State<LoginScreen> {
         // مثل الموقع: تبقى شاشة التحميل ظاهرة 1.5 ثانية قبل الانتقال
         await Future.delayed(const Duration(milliseconds: 1500));
         if (!mounted) return;
+        final overlay = Overlay.of(context, rootOverlay: true);
         Navigator.pop(context);
+        SfToast.showOn(overlay, 'أهلاً بك يا $name', type: SfToastType.success);
       } else {
         setState(() {
           _isLoading = false;
@@ -137,15 +139,12 @@ class _LoginScreenState extends State<LoginScreen> {
         _emailController.text = email;
         _passwordController.clear();
       });
-      _showMessage('تم تغيير كلمة المرور، سجّل دخولك بالكلمة الجديدة');
+      _showMessage('تم تغيير كلمة المرور، سجّل دخولك بالكلمة الجديدة', type: SfToastType.success);
     }
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
-  }
+  void _showMessage(String message, {SfToastType type = SfToastType.error}) =>
+      SfToast.show(context, message, type: type);
 
   @override
   Widget build(BuildContext context) {
@@ -277,7 +276,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     return data;
   }
 
-  void _msg(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  void _msg(String m) => SfToast.show(context, m, type: SfToastType.error);
 
   Map<String, bool> get _rules {
     final p = _passController.text;

@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'app_colors.dart';
 import 'image_url.dart';
 import 'countries_screen.dart' show hiddenCountryNames;
+import 'favorites_service.dart' show SiteContent;
+import 'favorites_store.dart' show FavoriteBookmark;
 
 String normalizeArabicText(String text) {
   return text
@@ -21,9 +23,11 @@ class RecipeItem {
   final String category;
   final String imageUrl;
   final String country;
+  final String ref; // معرّف الوصفة في الموقع (لو معروف)
 
   const RecipeItem({
     this.id = 0,
+    this.ref = '',
     required this.title,
     required this.category,
     required this.imageUrl,
@@ -278,8 +282,25 @@ void openRecipeDetails(BuildContext context, RecipeItem recipe) {
 
 class RecipeDetailsScreen extends StatefulWidget {
   final RecipeItem recipe;
+  final RecipeDetails? details; // جاهزة لو فتحناها من بطاقة الموقع
 
-  const RecipeDetailsScreen({super.key, required this.recipe});
+  const RecipeDetailsScreen({super.key, required this.recipe, this.details});
+
+  /// من بطاقة صفحة الوصفات في الموقع
+  RecipeDetailsScreen.fromSite(String ref, Map<String, String> d, {super.key})
+      : recipe = RecipeItem(
+          ref: ref,
+          title: d['title'] ?? '',
+          category: d['region'] ?? '',
+          imageUrl: resolveImageUrl(d['img'] ?? ''),
+          country: d['country'] ?? '',
+        ),
+        details = RecipeDetails(
+          ingredients: d['ingredients'] ?? '',
+          spices: d['spices'] ?? '',
+          sauces: d['sauces'] ?? '',
+          steps: d['steps'] ?? '',
+        );
 
   @override
   State<RecipeDetailsScreen> createState() => _RecipeDetailsScreenState();
@@ -287,6 +308,7 @@ class RecipeDetailsScreen extends StatefulWidget {
 
 class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
   late final Future<RecipeDetails> _future;
+  late final Future<String?> _ref;
 
   // الكمية (مثل الموقع): تضرب المقادير الرقمية، من 1 إلى 100
   int _servings = 1;
@@ -404,9 +426,13 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    _future = widget.recipe.id == 0
-        ? Future<RecipeDetails>.error('no id')
-        : fetchRecipeDetails(widget.recipe.id);
+    final r = widget.recipe;
+    _ref = r.ref.isNotEmpty ? Future.value(r.ref) : SiteContent.refFor('recipe', r.title, r.country);
+    _future = widget.details != null
+        ? Future.value(widget.details)
+        : r.id == 0
+            ? Future<RecipeDetails>.error('no id')
+            : fetchRecipeDetails(r.id);
   }
 
   Widget _list(String title, List<List<String>> rows, AppPalette pal, {bool scale = false}) {
@@ -501,6 +527,10 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
           children: [
             SfPageHero(
               image: r.imageUrl,
+              underNav: !SfHeroBar.isStandalone(context),
+              leading: SfHeroBar(
+                trailing: FavoriteBookmark(type: 'recipe', id: _ref, name: r.title, img: r.imageUrl),
+              ),
               eyebrow: r.country.isEmpty ? 'وصفة' : 'وصفة — ${r.country}',
               title: r.title,
               subtitle: _categoryNames[r.category] ?? '',

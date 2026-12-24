@@ -1017,12 +1017,30 @@ window.sfAiPlan = (function () {
         return pages[path];
     }
     const splitPipe = (raw) => String(raw || "").split("|").map((x) => x.trim()).filter(Boolean);
-    function triples(raw) {
+    // المقادير × الكمية — نفس حساب نافذة الوصفات (recipes.js): رقم + وحدة + تقريبها بالملعقة أو الكوب
+    const NO_CUPS = ["لحم","دجاج","سمك","سلمون","تونة","روبيان","جمبري","فيليه","ستيك","مفروم","كبدة",
+        "بصل","ثوم","طماطم","بطاطس","جزر","كوسة","باذنجان","فلفل","خيار","خس","سبانخ",
+        "بروكلي","قرنبيط","فطر","فاصوليا","بازلاء","ملفوف","ذرة","كرفس","شمندر","جرجير",
+        "تفاح","موز","برتقال","فراولة","عنب","مانجا","أناناس","رمان","كيوي","تمر","تين",
+        "خوخ","كمثرى","بطيخ","شمام","ليمون","نودلز","بيض","فول","بسكوت","عدس","حلبة","لوز","بلح","حبار","كزبرة","بط","سلطعون","ثلج","شعيرية"];
+    const NO_SPOONS = ["فطر","بيض","بصل","ثوم","حلبة","كزبرة"];
+    const nice = (n) => Number.isInteger(n) ? n : Number(n.toFixed(2));
+    const hasWord = (words, name) => words.some((w) => name.includes(w));
+    function measure(value, unit, name) {
+        if (unit !== "غ" && unit !== "مل") return "";
+        if (value > 0 && value <= 49 && !hasWord(NO_SPOONS, name)) {
+            return ` (${value >= 1 && value <= 4 ? "½" : Math.round(value / 5 * 2) / 2} ملعقة صغيرة)`;
+        }
+        return hasWord(NO_CUPS, name) ? "" : ` (${nice(value / 250)} كوب)`;
+    }
+    function triples(raw, times = 1) {
         const parts = splitPipe(raw);
         const out = [];
         for (let i = 0; i + 2 < parts.length; i += 3) {
-            const qty = Number(parts[i + 1]);
-            if (parts[i] && !Number.isNaN(qty) && parts[i + 2]) out.push(`${esc(parts[i])} <span class="sf-detail-qty">${esc(parts[i + 1])} ${esc(parts[i + 2])}</span>`);
+            const name = parts[i], qty = Number(parts[i + 1]), unit = parts[i + 2];
+            if (!name || Number.isNaN(qty) || !unit) continue;
+            const value = nice(qty * times);
+            out.push(`${esc(name)} <span class="sf-detail-qty">${value} ${esc(unit)}${measure(value, unit, name)}</span>`);
         }
         return out;
     }
@@ -1033,11 +1051,37 @@ window.sfAiPlan = (function () {
         ${img ? `<img class="sf-detail-img" src="${esc(img)}" alt="${esc(title)}" loading="lazy">` : ""}
         <h3>${esc(title)}</h3>${chips(tags.filter(Boolean))}`;
 
+    const qtyLists = (d, times) => list("المكونات", triples(d.ingredients, times), "ul") + list("البهارات", triples(d.spices, times), "ul");
+    // الكمية للأكلات الرئيسية بس، زي نافذة الوصفات
+    const canScale = (card, d) => card.dataset.region === "main-foods" && triples(d.ingredients).length > 0;
+    function bindServings(box, d) {
+        const bar = box.querySelector(".sf-serv");
+        if (!bar) return;
+        const input = bar.querySelector("input");
+        let times = 1;
+        const read = () => parseInt(input.value.replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[^0-9]/g, ""), 10);
+        const set = (n, typing) => {
+            times = Math.min(100, Math.max(1, n));
+            if (!typing) input.value = times;
+            box.querySelector(".sf-qty-lists").innerHTML = qtyLists(d, times);
+        };
+        bar.querySelectorAll("[data-serv]").forEach((b) => b.addEventListener("click", () => set(times + Number(b.dataset.serv))));
+        input.addEventListener("focus", () => input.select());
+        input.addEventListener("input", () => { const n = read(); if (n >= 1) set(n, true); });
+        input.addEventListener("change", () => { const n = read(); set(Number.isNaN(n) ? times : n); });
+        input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
+    }
+
     function recipeHtml(card, btn) {
         const d = btn.dataset;
         return head(d.img, d.title || "وصفة", [card.dataset.country])
-            + list("المكونات", triples(d.ingredients), "ul")
-            + list("البهارات", triples(d.spices), "ul")
+            + (canScale(card, d) ? `
+                <div class="sf-serv"><span>الكمية:</span>
+                    <button type="button" data-serv="-1" aria-label="تقليل الكمية">−</button>
+                    <input type="text" value="1" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="الكمية">
+                    <button type="button" data-serv="1" aria-label="زيادة الكمية">+</button>
+                </div>` : "")
+            + `<div class="sf-qty-lists">${qtyLists(d, 1)}</div>`
             + (splitPipe(d.sauces).length ? `<h4>الصوصات</h4>${chips(splitPipe(d.sauces))}` : "")
             + list("طريقة التحضير", splitPipe(d.steps).map(esc), "ol");
     }
@@ -1084,6 +1128,7 @@ window.sfAiPlan = (function () {
             const btn = card && card.querySelector(type === "recipe" ? ".recipes-item" : ".event-item");
             if (!btn) { detailBox('<p class="ai-plan-error">ما لقينا هذا الكرت</p>'); return; }
             detailBox(type === "recipe" ? recipeHtml(card, btn) : eventHtml(card, btn));
+            if (type === "recipe") bindServings(m, btn.dataset);
             if (window.sfBookmark) sfBookmark.mount(m.querySelector(".sf-detail-body"), type, ref, sfBookmark.shortName(btn.dataset.title), btn.dataset.img || "");
             m.querySelector(".sf-detail-box").scrollTop = 0;
         } catch (_) {

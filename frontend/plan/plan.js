@@ -4198,7 +4198,10 @@ document.addEventListener("DOMContentLoaded", () => {
                         const minPeople = TYPE_MIN_PEOPLE[state.tripType] || 1;
                         if (state.tripType === "honeymoon") state.people = 2;
                         else if (state.people < minPeople) state.people = minPeople;
-                        if (peopleDisplay) peopleDisplay.textContent = state.people;
+                        if (peopleDisplay) {
+                                peopleDisplay.value = state.people;
+                                peopleDisplay.readOnly = state.tripType === "honeymoon"; // شهر العسل شخصين
+                        }
                         syncBudgetUI();
 
                         updateNextButtonState();
@@ -4211,7 +4214,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (state.tripType === "honeymoon") return; // شهر العسل شخصين
                 if (state.people < 20) {
                         state.people++;
-                        if (peopleDisplay) peopleDisplay.textContent = state.people;
+                        if (peopleDisplay) peopleDisplay.value = state.people;
                         renderTicketStub();
                 }
         });
@@ -4219,7 +4222,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const minPeople = TYPE_MIN_PEOPLE[state.tripType] || 1;
                 if (state.people > minPeople) {
                         state.people--;
-                        if (peopleDisplay) peopleDisplay.textContent = state.people;
+                        if (peopleDisplay) peopleDisplay.value = state.people;
                         renderTicketStub();
                 }
         });
@@ -4228,17 +4231,53 @@ document.addEventListener("DOMContentLoaded", () => {
         increaseDuration?.addEventListener("click", () => {
                 if (state.duration < 30) {
                         state.duration++;
-                        if (durationDisplay) durationDisplay.textContent = state.duration;
+                        if (durationDisplay) durationDisplay.value = state.duration;
                         renderTicketStub();
                 }
         });
         decreaseDuration?.addEventListener("click", () => {
                 if (state.duration > 1) {
                         state.duration--;
-                        if (durationDisplay) durationDisplay.textContent = state.duration;
+                        if (durationDisplay) durationDisplay.value = state.duration;
                         renderTicketStub();
                 }
         });
+
+        // ===== كتابة الرقم مباشرة (المسافرين والأيام) =====
+        // نقبل الأرقام العربية والإنجليزية، ولو الرقم برا الحدود نرجعه لأقرب رقم مسموح
+        function bindCounterInput(input, key, limits) {
+                if (!input) return;
+                const read = () => parseInt(input.value
+                        .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+                        .replace(/[^0-9]/g, ""), 10);
+                input.addEventListener("focus", () => { if (!input.readOnly) input.select(); });
+                input.addEventListener("input", () => {
+                        const n = read();
+                        const { min, max } = limits();
+                        if (n >= min && n <= max) {
+                                state[key] = n;
+                                renderTicketStub();
+                        }
+                });
+                input.addEventListener("change", () => {
+                        const n = read();
+                        const { min, max, unit } = limits();
+                        if (!Number.isNaN(n)) {
+                                state[key] = Math.min(max, Math.max(min, n));
+                                if (n > max) showToast(`أقصى شي ${max} ${unit}`, "info");
+                                else if (n < min) showToast(`أقل شي ${min} ${unit}`, "info");
+                        }
+                        input.value = state[key];
+                        renderTicketStub();
+                });
+                input.addEventListener("keydown", (e) => {
+                        if (e.key === "Enter") { e.preventDefault(); input.blur(); }
+                });
+        }
+        bindCounterInput(peopleDisplay, "people", () => state.tripType === "honeymoon"
+                ? { min: 2, max: 2, unit: "مسافرين" }
+                : { min: TYPE_MIN_PEOPLE[state.tripType] || 1, max: 20, unit: "مسافر" });
+        bindCounterInput(durationDisplay, "duration", () => ({ min: 1, max: 30, unit: "يوم" }));
 
         // ===== اختيار القارة =====
         document.querySelectorAll(".continent-chip").forEach((chip) => {
@@ -4389,8 +4428,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 state.activities = [];
 
                 syncBudgetUI();
-                if (peopleDisplay) peopleDisplay.textContent = "1";
-                if (durationDisplay) durationDisplay.textContent = "5";
+                if (peopleDisplay) { peopleDisplay.value = "1"; peopleDisplay.readOnly = false; }
+                if (durationDisplay) durationDisplay.value = "5";
                 document.querySelectorAll(".trip-card").forEach((c) => c.classList.remove("active"));
                 document.querySelectorAll(".hotel-chip").forEach((c) => c.classList.remove("active"));
                 document.querySelectorAll(".continent-chip").forEach((c) => c.classList.remove("active"));

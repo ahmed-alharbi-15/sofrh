@@ -430,3 +430,9 @@ button.ai-day-link{width:auto;background:transparent}
 .sf-detail-tags{display:flex;flex-wrap:wrap;gap:8px}
 .sf-detail-tag{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border-radius:10px;background:var(--surface2);border:1px solid transparent;color:var(--ink);font-size:13px;line-height:1.5;text-decoration:none;transition:border-color .2s}
 a.sf-detail-tag:hover,a.sf-detail-tag:focus-visible{border-color:#F28500}
+
+/* كمية الوصفة داخل كرتها (نفس شكل نافذة الوصفات) */
+.sf-serv{display:flex;width:fit-content;align-items:center;gap:10px;margin-top:16px;padding:6px 14px 6px 6px;border-radius:12px;background:var(--surface2);font-weight:600;font-size:14px;color:var(--ink2)}
+.sf-serv button{width:40px;height:40px;padding:0;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--brand);font-size:18px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.sf-serv input{width:56px;height:40px;margin:0;padding:0 4px;text-align:center;font-family:var(--mono);font-size:16px;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:10px}
+.sf-serv button:hover,.sf-serv input:hover,.sf-serv input:focus{border-color:#F28500;outline:none}

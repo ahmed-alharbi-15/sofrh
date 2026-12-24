@@ -122,3 +122,25 @@ html.user-logged-in .sf-cta-signup{display:none}
   .sf-burj{padding:18px}
   .sf-burj-lead{font-size:16px!important}
 }
+
+/* زر "ابدأ خطتك": بارز، ومع المؤشر الطيارة تقلع وترجع تدخل من الجهة الثانية */
+.sf-start-plan{align-self:flex-start;display:inline-flex;align-items:center;gap:14px;min-height:58px;margin-top:8px;padding:8px 26px 8px 10px;border-radius:16px;background:#F28500;color:#1F1238;font-size:18px;font-weight:700;text-decoration:none;box-shadow:0 14px 30px -14px rgba(242,133,0,.75);transition:background .25s,transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
+.sf-start-plan .fly{position:relative;display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:11px;background:#1F1238;color:#F28500;overflow:hidden;transition:width .3s cubic-bezier(.2,.8,.2,1)}
+.sf-start-plan svg{width:22px;height:22px;fill:currentColor;transform:rotate(-90deg)}
+.sf-start-plan:hover,.sf-start-plan:focus-visible{background:#FF9A1F;transform:translateY(-3px);box-shadow:0 20px 36px -14px rgba(242,133,0,.9)}
+.sf-start-plan:hover .fly,.sf-start-plan:focus-visible .fly{width:64px}
+.sf-start-plan:hover svg,.sf-start-plan:focus-visible svg{animation:sf-takeoff .7s cubic-bezier(.45,.05,.35,1)}
+.sf-start-plan:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
+.sf-start-plan:active{transform:translateY(0) scale(.98)}
+@keyframes sf-takeoff{
+  0%{transform:translateX(0) rotate(-90deg)}
+  45%{transform:translateX(-52px) rotate(-90deg)}
+  46%{transform:translateX(52px) rotate(-90deg)}
+  100%{transform:translateX(0) rotate(-90deg)}
+}
+@media (max-width:600px){.sf-start-plan{align-self:stretch;justify-content:space-between}}
+@media (prefers-reduced-motion:reduce){
+  .sf-start-plan,.sf-start-plan .fly{transition:none}
+  .sf-start-plan:hover,.sf-start-plan:focus-visible{transform:none}
+  .sf-start-plan:hover svg,.sf-start-plan:focus-visible svg{animation:none}
+}

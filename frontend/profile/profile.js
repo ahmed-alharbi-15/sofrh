@@ -114,7 +114,12 @@ document.querySelectorAll(".profile-nav a, .profile-mobile-nav a").forEach(link 
 });
 
 function getCountryLink(id) {
-    const fileId = ({ 'sri-lanka': 'srilanka', 'south-africa': 'southafrica' })[id] || id;
+    const fileId = ({
+        'sri-lanka': 'srilanka', 'south-africa': 'southafrica',
+        // مدن معرّفها ما يبدأ باسم ملف دولتها
+        philippine: 'philippines', tyrkey: 'turkey', 'ari-atoll': 'maldives', puno: 'peru', ica: 'peru',
+        antigua: 'antiguabarbuda', stkitts: 'stkittsnevis', stvincent: 'stvincentgrenadines',
+    })[id] || id;
     const africa = ['ivorycoast','capeverde','burkinafaso','centralafricanrepublic','democraticrepubliccongo','eswatini','guineabissau','southsudan','equatorialguinea','saotomeprincipe','sierraleone','southafrica'];
     const continent = countryContinent[id] || countryContinent[fileId] || (africa.includes(fileId) ? 'africa' : 'asia');
     return `/countries/${continent}/${fileId}`;

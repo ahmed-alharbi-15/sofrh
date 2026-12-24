@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'app_colors.dart';
+import 'city.dart';
+import 'city_details_screen.dart';
 import 'countries_screen.dart'
     show
         Country,
@@ -13,10 +16,14 @@ import 'countries_screen.dart'
         fetchCountryStatuses,
         kSoonImage,
         kUpgradeImage,
+        hiddenCountryNames,
         normalizeArabic;
 import 'country_details_screen.dart';
+import 'events_screen.dart' show EventDetailsScreen;
+import 'favorites_service.dart' show SiteContent, SiteCountryPage;
 import 'favorites_store.dart';
 import 'image_url.dart';
+import 'recipes_screen.dart' show RecipeDetailsScreen;
 import 'user_session.dart';
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -76,6 +83,9 @@ class PlanCountry {
 
   /// معرّف الدولة في الأدمن/الصفحات (المغرب: moroco)
   String get statusId => id == 'morocco' ? 'moroco' : id;
+
+  /// مسار صفحة الدولة في الموقع
+  String get sitePath => '/countries/${continent.replaceAll('_', '-')}/$statusId';
 
   /// حالة الأدمن أولاً، وإلا علامة ready في البيانات
   bool get isActive => status.isNotEmpty ? status == 'active' : ready;
@@ -170,7 +180,6 @@ const _tripTypes = [
 ];
 
 const _hotels = [
-  [3, '★★★', '٣ نجوم', '٢٥٠ – ٥٥٠ ﷼ / ليلة'],
   [4, '★★★★', '٤ نجوم', '٥٥٠ – ١٣٠٠ ﷼ / ليلة'],
   [5, '★★★★★', '٥ نجوم', '١٣٠٠ – ٤٠٠٠+ ﷼ / ليلة'],
 ];
@@ -266,6 +275,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   void initState() {
     super.initState();
     _future = fetchPlanCountries();
+    _loadDraft();
   }
 
   Future<void> _reload() async {
@@ -416,7 +426,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   Future<void> _openCountry(PlanCountry c) async {
     if (!c.isActive) {
-      _snack('${c.nameAr} قريباً 🚧');
+      _snack('${c.nameAr} قريباً');
       return;
     }
     try {
@@ -438,20 +448,20 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         MaterialPageRoute(builder: (_) => CountryDetailsScreen(country: found!)),
       );
     } catch (_) {
-      _snack('تعذر فتح الدولة، تأكد من الاتصال');
+      _snack('تعذر فتح الدولة، تأكد من الاتصال', type: SfToastType.error);
     }
   }
 
   Future<void> _savePlan(PlanCountry c) async {
     if (!await UserSession.isLoggedIn()) {
-      _snack('سجّل دخولك أول عشان تحفظ خطتك');
+      _snack('سجّل دخولك أول عشان تحفظ خطتك', type: SfToastType.error);
       return;
     }
     final email = await UserSession.getUserEmail() ?? '';
     final today = DateTime.now().toIso8601String().substring(0, 10);
     final id = '${c.id}-$today';
     if (FavoritesStore.instance.isFavorite('plan', id)) {
-      _snack('الخطة محفوظة من قبل ✅');
+      _snack('الخطة محفوظة من قبل');
       return;
     }
     final err = await FavoritesStore.instance.toggle(
@@ -461,21 +471,22 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       img: c.img,
       email: email,
     );
-    _snack(err ?? 'انحفظت الخطة في ملفك ✈️');
+    _snack(err ?? 'انحفظت الخطة في ملفك', type: err == null ? SfToastType.success : SfToastType.error);
   }
 
   // ✨ خطة بالذكاء الاصطناعي — نفس /api/plan اللي يستخدمه الموقع
   Future<void> _aiPlan(PlanCountry c) async {
     if (!await UserSession.isLoggedIn()) {
-      _snack('سجّل دخولك أول عشان نسوي لك خطة بالذكاء الاصطناعي');
+      _snack('سجّل دخولك أول عشان نسوي لك خطة بالذكاء الاصطناعي', type: SfToastType.error);
       return;
     }
     if (!mounted) return;
-    Navigator.push(
-      context,
+    // فوق التطبيق كامل: شاشة الخطة لها شريطها وزر رجوعها
+    await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
         builder: (_) => AiPlanScreen(
           countryId: c.id,
+          sitePath: c.sitePath,
           countryName: c.nameAr,
           countryEn: c.nameEn,
           img: c.img,
@@ -489,13 +500,57 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         ),
       ),
     );
+    _loadDraft();
   }
 
-  void _snack(String msg) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(msg)));
+  // آخر خطة ذكاء اصطناعي ما انحفظت (نفس شريط الموقع)
+  Map<String, dynamic>? _draft;
+
+  Future<void> _loadDraft() async {
+    final d = await AiPlanDraft.load();
+    if (mounted) setState(() => _draft = d);
+  }
+
+  Future<void> _openDraft() async {
+    final d = _draft;
+    if (d == null) return;
+    await Navigator.of(context, rootNavigator: true)
+        .push(MaterialPageRoute(builder: (_) => AiPlanScreen.fromDraft(d)));
+    _loadDraft();
+  }
+
+  Widget _draftBar(AppPalette pal, Map<String, dynamic> d) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 6, 8),
+      decoration: BoxDecoration(
+        color: pal.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.accent),
+      ),
+      child: Row(children: [
+        Expanded(
+          child: Text('عندك خطة ${d['countryName']} ما حفظتها',
+              style: AppText.sans(size: 14, weight: FontWeight.w600, color: pal.ink)),
+        ),
+        TextButton(
+          onPressed: _openDraft,
+          child: Text('افتحها', style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.accentInk)),
+        ),
+        IconButton(
+          tooltip: 'إخفاء',
+          onPressed: () async {
+            await AiPlanDraft.clear();
+            _loadDraft();
+          },
+          icon: Icon(Icons.close, size: 18, color: pal.ink3),
+        ),
+      ]),
+    );
+  }
+
+  void _snack(String msg, {SfToastType type = SfToastType.info}) {
+    if (mounted) SfToast.show(context, msg, type: type);
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -535,7 +590,11 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                         SfPrimaryButton(label: 'حاول مرة ثانية', onPressed: _reload),
                       ]);
                     }
-                    return _mode == _Mode.wizard ? _wizard(pal, all) : _results(pal, all);
+                    final draft = _draft;
+                    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      if (draft != null) _draftBar(pal, draft),
+                      _mode == _Mode.wizard ? _wizard(pal, all) : _results(pal, all),
+                    ]);
                   }),
                 ),
               ],
@@ -706,11 +765,19 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           _q(pal, 'كم عدد المسافرين، وكم مدة الإقامة؟', 'حدد العدد والمدة بالأيام'),
           _counter(pal, 'عدد المسافرين', 'PAX', _people,
               dec: _people > (_typeMinPeople[_tripType] ?? 1) ? () => setState(() => _people--) : null,
-              inc: _tripType != 'honeymoon' && _people < 20 ? () => setState(() => _people++) : null),
+              inc: _tripType != 'honeymoon' && _people < 20 ? () => setState(() => _people++) : null,
+              min: _typeMinPeople[_tripType] ?? 1,
+              max: _tripType == 'honeymoon' ? 2 : 20,
+              unit: 'مسافر',
+              onTyped: _tripType == 'honeymoon' ? null : (n) => setState(() => _people = n)),
           const SizedBox(height: 10),
           _counter(pal, 'مدة الإقامة', 'NIGHTS', _duration,
               dec: _duration > 1 ? () => setState(() => _duration--) : null,
-              inc: _duration < 30 ? () => setState(() => _duration++) : null),
+              inc: _duration < 30 ? () => setState(() => _duration++) : null,
+              min: 1,
+              max: 30,
+              unit: 'يوم',
+              onTyped: (n) => setState(() => _duration = n)),
         ]);
 
       case 4:
@@ -859,7 +926,12 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   }
 
   Widget _counter(AppPalette pal, String label, String code, int value,
-      {VoidCallback? dec, VoidCallback? inc}) {
+      {VoidCallback? dec,
+      VoidCallback? inc,
+      required int min,
+      required int max,
+      required String unit,
+      ValueChanged<int>? onTyped}) {
     Widget btn(IconData icon, VoidCallback? onTap) => IconButton.filledTonal(
           onPressed: onTap,
           icon: Icon(icon, size: 18),
@@ -880,12 +952,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           ]),
         ),
         btn(Icons.remove, dec),
-        SizedBox(
-          width: 44,
-          child: Text(_ar(value),
-              textAlign: TextAlign.center,
-              style: AppText.mono(size: 22, weight: FontWeight.w700, color: pal.brand)),
-        ),
+        const SizedBox(width: 6),
+        _CounterField(value: value, min: min, max: max, unit: unit, label: label, onTyped: onTyped),
+        const SizedBox(width: 6),
         btn(Icons.add, inc),
       ]),
     );
@@ -1092,6 +1161,112 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               onAi: skip ? null : () => _aiPlan(list[i]),
             ),
       ],
+    );
+  }
+}
+
+// ── رقم العداد: ينكتب مباشرة (عربي أو إنجليزي)، ولو برا الحدود يرجع لأقرب رقم مسموح
+class _CounterField extends StatefulWidget {
+  final int value;
+  final int min;
+  final int max;
+  final String unit;
+  final String label;
+  final ValueChanged<int>? onTyped; // null = الرقم ثابت (شهر العسل)
+
+  const _CounterField({
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.unit,
+    required this.label,
+    required this.onTyped,
+  });
+
+  @override
+  State<_CounterField> createState() => _CounterFieldState();
+}
+
+class _CounterFieldState extends State<_CounterField> {
+  late final TextEditingController _ctrl = TextEditingController(text: _ar(widget.value));
+  final FocusNode _focus = FocusNode();
+
+  int? get _typed => int.tryParse(
+      _ctrl.text.split('').map((c) => '٠١٢٣٤٥٦٧٨٩'.contains(c) ? '${'٠١٢٣٤٥٦٧٨٩'.indexOf(c)}' : c).join());
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (_focus.hasFocus) {
+        _ctrl.selection = TextSelection(baseOffset: 0, extentOffset: _ctrl.text.length);
+      } else {
+        _commit();
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(_CounterField old) {
+    super.didUpdateWidget(old);
+    if (widget.value != _typed && (!_focus.hasFocus || widget.value != old.value)) {
+      _ctrl.text = _ar(widget.value);
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _commit() {
+    if (!mounted) return;
+    final n = _typed;
+    final v = n == null ? widget.value : n.clamp(widget.min, widget.max);
+    _ctrl.text = _ar(v);
+    if (n != null && n > widget.max) SfToast.show(context, 'أقصى شي ${_ar(widget.max)} ${widget.unit}');
+    if (n != null && n < widget.min) SfToast.show(context, 'أقل شي ${_ar(widget.min)} ${widget.unit}');
+    if (v != widget.value) widget.onTyped?.call(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = AppPalette.of(context);
+    final fixed = widget.onTyped == null;
+    UnderlineInputBorder line(Color c, double w) => UnderlineInputBorder(borderSide: BorderSide(color: c, width: w));
+    return SizedBox(
+      width: 58,
+      child: Semantics(
+        label: widget.label,
+        child: TextField(
+          controller: _ctrl,
+          focusNode: _focus,
+          readOnly: fixed,
+          canRequestFocus: !fixed,
+          textAlign: TextAlign.center,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp('[0-9٠-٩]')),
+            LengthLimitingTextInputFormatter(3),
+          ],
+          style: AppText.mono(size: 22, weight: FontWeight.w700, color: pal.brand),
+          decoration: InputDecoration(
+            isDense: true,
+            filled: false,
+            contentPadding: const EdgeInsets.only(top: 4, bottom: 4),
+            enabledBorder: line(fixed ? Colors.transparent : pal.ink3, 1.5),
+            focusedBorder: line(AppColors.accent, 2),
+          ),
+          onChanged: (_) {
+            final n = _typed;
+            if (n != null && n >= widget.min && n <= widget.max) widget.onTyped?.call(n);
+          },
+          onTapOutside: (_) => _focus.unfocus(),
+        ),
+      ),
     );
   }
 }
@@ -1360,6 +1535,126 @@ class _BurjLineState extends State<_BurjLine> {
 // ===== ✨ شاشة خطة الذكاء الاصطناعي =====
 const _kAiApi = 'https://sofrh-1.onrender.com';
 
+/// آخر خطة تولدت وما انحفظت: تبقى أسبوع في الجهاز (مثل الموقع)
+class AiPlanDraft {
+  static const _key = 'ai_plan_last';
+
+  static Future<void> store(Map<String, dynamic> draft) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_key, jsonEncode({...draft, 'ts': DateTime.now().millisecondsSinceEpoch}));
+  }
+
+  static Future<void> clear() async => (await SharedPreferences.getInstance()).remove(_key);
+
+  static Future<Map<String, dynamic>?> load() async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(_key);
+      if (raw == null) return null;
+      final d = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      final age = DateTime.now().millisecondsSinceEpoch - (d['ts'] as int);
+      final mine = d['email'] == (await UserSession.getUserEmail() ?? '');
+      if (age > const Duration(days: 7).inMilliseconds) {
+        await clear();
+        return null;
+      }
+      return mine && d['plan'] is Map ? d : null;
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// معرّفات مدن ما تبدأ باسم ملف دولتها (نفس قائمة profile.js في الموقع)
+const _cityCountryAlias = {
+  'philippine': 'philippines',
+  'tyrkey': 'turkey',
+  'ari-atoll': 'maldives',
+  'puno': 'peru',
+  'ica': 'peru',
+  'antigua': 'antiguabarbuda',
+  'stkitts': 'stkittsnevis',
+  'stvincent': 'stvincentgrenadines',
+};
+
+/// يفتح كرت أكلة (recipe) أو فعالية (event) أو مدينة (city) بمعرّف الموقع، فوق الشاشة الحالية
+Future<void> openSiteCard(BuildContext context, String type, String ref) => Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => _SiteCardPage(type: type, id: ref)),
+    );
+
+class _SiteCardPage extends StatefulWidget {
+  final String type;
+  final String id;
+
+  const _SiteCardPage({required this.type, required this.id});
+
+  @override
+  State<_SiteCardPage> createState() => _SiteCardPageState();
+}
+
+class _SiteCardPageState extends State<_SiteCardPage> {
+  late Future<Widget?> _future = _load();
+
+  Future<Widget?> _load() async {
+    final id = widget.id;
+    if (widget.type == 'city') {
+      final prefix = id.split('_').first;
+      final slug = _cityCountryAlias[prefix] ?? prefix;
+      final countries = await fetchPlanCountries();
+      final c = countries.where((c) => c.statusId == slug || c.id == slug).firstOrNull;
+      if (c == null) return null;
+      final page = await SiteContent.country(c.sitePath);
+      final city = page.cities.where((x) => x['ref'] == id).firstOrNull;
+      if (city == null) return null;
+      return CityDetailsScreen(city: City.fromSite(city), countryName: '${c.nameAr} – ${c.nameEn}');
+    }
+    final card = (await SiteContent.cards(widget.type))[id];
+    if (card == null) return null;
+    final hidden = await hiddenCountryNames();
+    final country = SiteContent.plainCountry(card['country'] ?? '');
+    if (hidden.any((h) => SiteContent.plainCountry(h) == country)) return null;
+    return widget.type == 'recipe'
+        ? RecipeDetailsScreen.fromSite(id, card)
+        : EventDetailsScreen.fromSite(id, card);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = AppPalette.of(context);
+    return FutureBuilder<Widget?>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.data != null) return snap.data!;
+        final waiting = snap.connectionState == ConnectionState.waiting;
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            backgroundColor: pal.bg,
+            appBar: AppBar(backgroundColor: pal.bg, foregroundColor: pal.ink, elevation: 0),
+            body: Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                SfMessage(
+                  waiting
+                      ? 'جاري فتح الكرت…'
+                      : snap.hasError
+                          ? 'تعذر فتح الكرت، تأكد من الاتصال'
+                          : 'هذا المحتوى غير متاح حالياً',
+                  loading: waiting,
+                ),
+                if (!waiting && snap.hasError)
+                  OutlinedButton(
+                    onPressed: () => setState(() => _future = _load()),
+                    child: const Text('حاول مرة ثانية'),
+                  ),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class AiPlanScreen extends StatefulWidget {
   final String countryId;
   final String countryName;
@@ -1373,6 +1668,21 @@ class AiPlanScreen extends StatefulWidget {
   final int? hotelStars;
   final List<String> activities;
   final int estimatedCost;
+  final String sitePath; // صفحة الدولة في الموقع: منها المدن والأكلات والفعاليات
+  final Map<String, dynamic>? draft; // خطة تولدت قبل وما انحفظت
+
+  AiPlanScreen.fromDraft(Map<String, dynamic> d, {Key? key})
+      : this(
+          key: key,
+          countryId: '${d['countryId']}',
+          countryName: '${d['countryName']}',
+          countryEn: '${d['countryEn']}',
+          img: '${d['img']}',
+          budget: d['budget'] as int,
+          people: d['people'] as int,
+          duration: d['duration'] as int,
+          draft: Map<String, dynamic>.from(d['plan'] as Map),
+        );
 
   const AiPlanScreen({
     super.key,
@@ -1388,6 +1698,8 @@ class AiPlanScreen extends StatefulWidget {
     this.hotelStars,
     this.activities = const [],
     this.estimatedCost = 0,
+    this.sitePath = '',
+    this.draft,
   });
 
   @override
@@ -1399,6 +1711,7 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
   String? _error;
   bool _saving = false;
   bool _saved = false;
+  late String _countryEn = widget.countryEn;
 
   static const _icons = {'historic': '🏛️', 'restaurant': '🍽️', 'cafe': '☕', 'activity': '🎉', 'recipe': '🥘', 'event': '🎟️'};
   static const _labels = {'historic': 'معلم', 'restaurant': 'مطعم', 'cafe': 'كافيه', 'activity': 'نشاط', 'recipe': 'جرّب أكلة', 'event': 'فعالية'};
@@ -1418,7 +1731,16 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
       await _loadSaved();
       return;
     }
+    if (widget.draft != null) {
+      setState(() => _plan = widget.draft);
+      return;
+    }
     try {
+      // نفس الموقع: الخطة تنبني من مدن وأكلات وفعاليات صفحة الدولة بس
+      var page = const SiteCountryPage();
+      try {
+        if (widget.sitePath.isNotEmpty) page = await SiteContent.country(widget.sitePath);
+      } catch (_) {}
       final res = await http
           .post(
             Uri.parse('$_kAiApi/api/plan'),
@@ -1433,6 +1755,9 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
               'hotel_stars': widget.hotelStars,
               'activities': widget.activities,
               'estimated_cost': widget.estimatedCost,
+              'page_cities': page.cities,
+              'page_recipes': page.recipes,
+              'page_events': page.events,
             }),
           )
           .timeout(const Duration(seconds: 90));
@@ -1443,7 +1768,19 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
         setState(() => _error = (data is Map && data['detail'] is String) ? data['detail'] : 'صار خطأ، حاول مرة ثانية');
         return;
       }
-      setState(() => _plan = Map<String, dynamic>.from(data as Map));
+      final plan = Map<String, dynamic>.from(data as Map);
+      setState(() => _plan = plan);
+      await AiPlanDraft.store({
+        'email': await UserSession.getUserEmail() ?? '',
+        'countryId': widget.countryId,
+        'countryName': widget.countryName,
+        'countryEn': widget.countryEn,
+        'img': widget.img,
+        'budget': widget.budget,
+        'people': widget.people,
+        'duration': widget.duration,
+        'plan': plan,
+      });
     } catch (_) {
       if (mounted) setState(() => _error = 'تعذر الاتصال بالسيرفر، حاول بعد لحظات');
     }
@@ -1461,6 +1798,14 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
         setState(() => _error = (data is Map && data['detail'] is String) ? data['detail'] : 'تعذر فتح الخطة');
         return;
       }
+      if (_countryEn.isEmpty) {
+        // اسم الدولة بالإنجليزي عشان روابط الخريطة تطلع نفس الموقع
+        try {
+          final all = await fetchPlanCountries();
+          _countryEn = all.where((c) => c.id == data['country_id']).firstOrNull?.nameEn ?? '';
+        } catch (_) {}
+        if (!mounted) return;
+      }
       setState(() {
         _saved = true;
         _plan = Map<String, dynamic>.from(data['plan'] as Map);
@@ -1475,6 +1820,7 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
     if (plan == null || _saving || _saved) return;
     setState(() => _saving = true);
     String msg;
+    var ok = false;
     try {
       final res = await http
           .post(
@@ -1494,8 +1840,9 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
       await UserSession.handleUnauthorized(res.statusCode);
       final data = jsonDecode(utf8.decode(res.bodyBytes));
       if (res.statusCode == 200) {
-        _saved = true;
-        msg = 'انحفظت الخطة في ملفك الشخصي ✨';
+        _saved = ok = true;
+        msg = 'انحفظت الخطة في خطتي Ai بملفك الشخصي';
+        await AiPlanDraft.clear();
       } else {
         msg = (data is Map && data['detail'] is String) ? data['detail'] : 'ما قدرنا نحفظ الخطة، حاول مرة ثانية';
       }
@@ -1504,19 +1851,26 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
     }
     if (!mounted) return;
     setState(() => _saving = false);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(msg)));
+    SfToast.show(context, msg, type: ok ? SfToastType.success : SfToastType.error);
   }
 
   static final _emoji = RegExp(r'[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]', unicode: true);
   String _clean(String t) => t.replaceAll(_emoji, '').replaceAll(RegExp(r'\s+'), ' ').trim();
 
+  void _openStop(Map<String, dynamic> st, String city) {
+    final type = st['type'];
+    if (type == 'recipe' || type == 'event') {
+      openSiteCard(context, type as String, (st['ref'] ?? '').toString());
+    } else {
+      _openMap((st['name'] ?? '').toString(), city);
+    }
+  }
+
   void _openMap(String name, String city) {
     final place = _clean(name).split(RegExp(r'\s+[–-]\s+')).where((x) => x.isNotEmpty).join(' ');
     final cityParts = _clean(city).split(RegExp(r'\s+[–-]\s+'));
     final cityPart = cityParts.length > 1 ? cityParts[1] : cityParts.first;
-    final q = [place, cityPart, widget.countryEn].where((x) => x.isNotEmpty).join(', ');
+    final q = [place, cityPart, _countryEn].where((x) => x.isNotEmpty).join(', ');
     launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(q)}'),
         mode: LaunchMode.externalApplication);
   }
@@ -1561,15 +1915,19 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.accent,
                             foregroundColor: const Color(0xFF1F1238),
+                            disabledBackgroundColor: pal.tint,
                             elevation: 0,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
-                          child: Text(_saved ? '✓ محفوظة في خططي' : (_saving ? '⏳ جاري الحفظ…' : '💾 احفظ الخطة'),
-                              style: AppText.sans(size: 14, weight: FontWeight.w700, color: const Color(0xFF1F1238))),
+                          child: Text(_saved ? 'محفوظة في خطتي Ai' : (_saving ? 'جاري الحفظ…' : 'احفظ الخطة'),
+                              style: AppText.sans(
+                                  size: 14,
+                                  weight: FontWeight.w700,
+                                  color: (_saving || _saved) ? pal.brand : const Color(0xFF1F1238))),
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text('اضغط على أي مكان يفتح لك موقعه في الخريطة.', style: AppText.small(pal.ink3)),
+                      Text('اضغط على أي مكان يفتح لك موقعه في الخريطة، والأكلات والفعاليات تنفتح لك هنا.', style: AppText.small(pal.ink3)),
                       for (final d in (plan['days'] as List? ?? const [])) _day(pal, Map<String, dynamic>.from(d as Map)),
                       if ((plan['tips'] as List? ?? const []).isNotEmpty) ...[
                         const SizedBox(height: 22),
@@ -1592,6 +1950,7 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
 
   Widget _day(AppPalette pal, Map<String, dynamic> d) {
     final city = (d['city_name'] ?? '').toString();
+    final cityRef = (d['city_ref'] ?? '').toString();
     final stops = (d['stops'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     return Container(
       margin: const EdgeInsets.only(top: 14),
@@ -1614,13 +1973,24 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
         ]),
         if (city.isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text('📍 $city', style: AppText.small(pal.ink3)),
+          InkWell(
+            onTap: cityRef.isEmpty ? null : () => openSiteCard(context, 'city', cityRef),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text('📍 $city',
+                  style: AppText.sans(size: 14, weight: FontWeight.w700, color: cityRef.isEmpty ? pal.ink3 : pal.brand)),
+            ),
+          ),
         ],
         const SizedBox(height: 8),
-        if (stops.isEmpty) Text('يوم راحة حر في المدينة', style: AppText.body(pal.ink2)),
+        // خطط قديمة انحفظت بتقسيم صباحاً/ظهراً/مساءً
+        for (final e in const {'morning': 'صباحاً', 'afternoon': 'ظهراً', 'evening': 'مساءً'}.entries)
+          if ('${d[e.key] ?? ''}'.isNotEmpty) Text('${e.value}: ${d[e.key]}', style: AppText.body(pal.ink2)),
+        if (stops.isEmpty && d['morning'] == null && d['afternoon'] == null && d['evening'] == null)
+          Text('يوم راحة حر في المدينة', style: AppText.body(pal.ink2)),
         for (final st in stops)
           InkWell(
-            onTap: st['type'] == 'place' ? () => _openMap((st['name'] ?? '').toString(), city) : null,
+            onTap: () => _openStop(st, city),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(children: [
@@ -1630,6 +2000,8 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
                     style: AppText.small(pal.ink3)),
                 const SizedBox(width: 8),
                 Expanded(child: Text(_clean((st['name'] ?? '').toString()), style: AppText.body(pal.ink))),
+                Icon(st['type'] == 'place' ? Icons.location_on_outlined : Icons.chevron_right,
+                    size: 18, color: AppColors.accent),
               ]),
             ),
           ),

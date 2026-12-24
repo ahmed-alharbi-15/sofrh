@@ -98,11 +98,9 @@ class _SignupScreenState extends State<SignupScreen> {
         // مثل الموقع: تبقى شاشة التحميل ظاهرة 1.5 ثانية قبل الانتقال
         await Future.delayed(const Duration(milliseconds: 1500));
         if (!mounted) return;
-        final messenger = ScaffoldMessenger.of(context);
+        final overlay = Overlay.of(context, rootOverlay: true);
         Navigator.pop(context);
-        messenger.showSnackBar(
-          const SnackBar(content: Text('تم إنشاء الحساب بنجاح')),
-        );
+        SfToast.showOn(overlay, 'تم إنشاء الحساب بنجاح', type: SfToastType.success);
       } else {
         setState(() => _isLoading = false);
         _showMessage(_detail(created, 'تعذر إنشاء الحساب'));
@@ -128,11 +126,8 @@ class _SignupScreenState extends State<SignupScreen> {
     );
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
-  }
+  void _showMessage(String message, {SfToastType type = SfToastType.error}) =>
+      SfToast.show(context, message, type: type);
 
   @override
   Widget build(BuildContext context) {
