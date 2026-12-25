@@ -186,6 +186,11 @@ html[data-theme="dark"] .sf-btn-p{background:#5A2BC4}
 .sf-btn-g:hover{background:rgba(255,255,255,.28)}
 .sf-btn-line{background:transparent;color:var(--brand);border:1.5px solid var(--line)}
 .sf-btn-line:hover{border-color:#F28500}
+/* زر ينقل من الوصفة / الفعالية لصفحة دولتها */
+.sf-country-go{align-self:flex-start;min-height:44px;padding:10px 20px}
+.sf-country-go[hidden]{display:none}
+.sf-country-go svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:900px){.sf-country-go{align-self:stretch}}
 .sf-card{background:var(--surface);border:1px solid var(--line);border-radius:18px}
 .sf-chip,.sf-filters>button{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:var(--surface);color:var(--brand);border-radius:999px;padding:10px 18px;min-height:44px;font-weight:600;font-size:14px;white-space:nowrap;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
 .sf-chip:hover,.sf-filters>button:hover{border-color:#F28500}

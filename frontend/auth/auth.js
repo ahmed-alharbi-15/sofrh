@@ -1894,3 +1894,37 @@ function setPassName(name) {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);
     else run();
 })();
+
+// ======================================
+// زر "اكتشف الدولة" داخل كرت الوصفة والفعالية: ياخذ اسم الدولة ويطلع رابط صفحتها
+// ======================================
+(function () {
+    const ALIAS = { kyrgyzstan: ['قرغيزستان'], bosnia: ['البوسنة والهرسك'], belarus: ['بيلاروس'], antiguabarbuda: ['أنتيغوا وبربودا'], stvincentgrenadines: ['سانت فنسنت والغرينادين'], micronesia: ['ميكرونيسيا'], malawi: ['ملاوي'], democraticrepubliccongo: ['جمهورية الكونغو الديمقراطية'], saotomeprincipe: ['ساو تومي وبرينسيبي'], eritrea: ['إريتريا'], uk: ['المملكة المتحدة'], usa: ['الولايات المتحدة'], bahamas: ['جزر البهاما'], centralafricanrepublic: ['جمهورية أفريقيا الوسطى'], vaticancity: ['روما قرب الفاتيكان'] };
+    const norm = s => String(s || '').replace(/[^\u0600-\u06FF\s]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+    let mapP = null;
+    function loadMap() {
+        if (!mapP) mapP = fetch('/plan/plan.js').then(r => r.text()).then(t => {
+            const m = t.match(/const\s+countries\s*=\s*(\[[\s\S]*?\]);/);
+            const map = {};
+            (m ? JSON.parse(m[1]) : []).forEach(c => {
+                const id = c.id === 'morocco' ? 'moroco' : c.id;
+                const url = `/countries/${String(c.continent).replace(/_/g, '-')}/${id}`;
+                [c.nameAr, ...(ALIAS[c.id] || [])].forEach(n => { map[norm(n)] = { url, name: c.nameAr }; });
+            });
+            return map;
+        }).catch(() => { mapP = null; return {}; });
+        return mapP;
+    }
+    window.sfCountryGo = async function (el, countryText) {
+        if (!el) return;
+        el.hidden = true;
+        el.dataset.country = countryText || '';
+        const hit = (await loadMap())[norm(countryText)];
+        if (!hit || el.dataset.country !== (countryText || '')) return;
+        const name = /–/.test(countryText) ? hit.name : countryText.replace(/[^\u0600-\u06FF\s]/g, '').trim();
+        el.href = hit.url;
+        el.textContent = 'اكتشف ' + name;
+        el.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>');
+        el.hidden = false;
+    };
+})();

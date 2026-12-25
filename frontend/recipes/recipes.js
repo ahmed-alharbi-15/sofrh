@@ -314,6 +314,8 @@ window.openRecipeFromData = function (btn) {
         countryEl.textContent = country ? '📍 ' + country : '';
         countryEl.style.display = country ? 'inline-block' : 'none';
     }
+    // زر ينقل لصفحة دولة الوصفة
+    if (window.sfCountryGo) sfCountryGo(document.getElementById('modalCountryGo'), country);
 
     const ingredientsRaw = btn.dataset.ingredients || "";
     const spicesRaw = btn.dataset.spices || "";
@@ -372,7 +374,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (country) {
             card.dataset.country = country;
             const badge = card.querySelector('.country-badge');
-            if (badge) badge.textContent = '📍 ' + country;
+            if (badge && !badge.textContent.trim()) badge.textContent = '📍 ' + country;
         }
     });
 
@@ -486,6 +488,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const img = document.createElement('img'); img.src = r.image_url || ''; img.alt = (r.title || '').split('–')[0].trim();
             const nm = document.createElement('span'); nm.textContent = r.title || '';
             const badge = document.createElement('span'); badge.className = 'country-badge';
+            if (r.country_slug) badge.textContent = '📍 ' + (names[r.country_slug] || r.country_slug);
             head.append(img, nm, badge);
             const arrow = document.createElement('span'); arrow.className = 'arrow'; arrow.textContent = 'الوصفة ←';
             btn.append(head, arrow);
