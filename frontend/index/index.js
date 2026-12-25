@@ -41,7 +41,7 @@
     });
 })();
 
-// ===== فرشة الألوان على العناوين اللي بلونين =====
+// ===== فرشة الألوان على عناوين الرئيسية =====
 // المؤشر يلوّن الجزء اللي يمر عليه بس بالبرتقالي (حتى نص حرف)، يبقى شوي وبعدها يتلاشى
 document.addEventListener("DOMContentLoaded", () => {
     const SIZE = 30;      // نص عرض الفرشة بالبكسل
@@ -52,7 +52,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    document.querySelectorAll(".sf-intro h2, .sf-feat-txt h2").forEach((title) => {
+    document.querySelectorAll(".sf-intro h2, .sf-feat-txt h2, .sf-sec-head .sf-h2").forEach((title) => {
         const text = title.innerHTML;
         let paint = null, dabs = [], last = null, raf = 0;
 
@@ -84,6 +84,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         title.addEventListener("pointermove", (e) => {
             if (e.pointerType === "touch") return;
+            // لو home.css القديم لسه بالمتصفح (وقت الرفع مثلا) ما نشغل الفرشة عشان ما يتكرر الكلام
+            if (!paint && getComputedStyle(title).position !== "relative") return;
             if (!paint) {   // نسخة برتقالية مطابقة فوق الكلام، ما ينكشف منها إلا اللي مرت عليه الفرشة
                 paint = document.createElement("span");
                 paint.className = "sf-brush";
