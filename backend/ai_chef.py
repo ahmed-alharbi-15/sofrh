@@ -125,6 +125,10 @@ def _active_country_refs(refs: list) -> set:
         if conn: conn.close()
 
 
+class ChatBusy(Exception):
+    """Gemini ما رد من كل النماذج (ضغط أو تأخير) — الموقع يطلع زر «حاول مرة ثانية»"""
+
+
 def ask_chef_agent(user_message: str, agent_type: str = "chef", user_email: str = None,
                    catalog: list = None, history: list = None) -> tuple:
     """يرجع (الرد، مسجل دخول؟، الاقتراحات)"""
@@ -219,7 +223,7 @@ def ask_chef_agent(user_message: str, agent_type: str = "chef", user_email: str 
                 break
         reply = _chat_re.sub(r"^\s*#+\s*|^\s*[-*•]\s+|[*#`_]{2,}", "", out.reply.strip(), flags=_chat_re.M)[:1200]
         return (reply or "تفضل، هذي اقتراحاتي 👇", True, picks)
-    return ("حصل ضغط بسيط، يرجى المحاولة بعد لحظات!", True, [])
+    raise ChatBusy()
 
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -4715,60 +4715,81 @@ document.addEventListener("DOMContentLoaded", () => {
                 wizardEl.parentNode.insertBefore(bar, wizardEl);
         }
 
-        resultsGrid?.addEventListener("click", async (e) => {
+        // يطلب الخطة. الطلب نفسه (ميزانية، أيام، ...) ينحفظ، وزر «حاول مرة ثانية» يعيده مثل ما هو
+        const AI_LOADING = "جاري تجهيز خطتك… قد تأخذ حوالي نصف دقيقة أول مرة";
+        async function aiMakePlan(btn, req, tries) {
+                btn.disabled = true;
+                let error = "", wait = 0, data = null;
+                try {
+                        for (let n = 1; ; n++) {
+                                aiPlanModal(`<p class="ai-plan-loading">${n > 1 ? "لسه فيه ضغط على الذكاء، نحاول لك مرة ثانية…" : AI_LOADING}</p>`);
+                                const ctrl = new AbortController();
+                                const timer = setTimeout(() => ctrl.abort(), 90000);
+                                try {
+                                        if (!req.page) req.page = req.ctry ? await sfAiPlan.readCountry(countryPath(req.ctry)) : { cities: [], recipes: [], events: [] };
+                                        const res = await fetch(AI_PLAN_API, {
+                                                method: "POST",
+                                                headers: { "Content-Type": "application/json" },
+                                                signal: ctrl.signal,
+                                                body: JSON.stringify({ ...req.body, page_cities: req.page.cities, page_recipes: req.page.recipes, page_events: req.page.events }),
+                                        });
+                                        const out = await res.json().catch(() => ({}));
+                                        if (res.ok && Array.isArray(out.days) && out.days.length) { data = out; break; }
+                                        error = out.detail || "صار خطأ، حاول مرة ثانية";
+                                        wait = sfRetry.after(res.ok ? 500 : res.status, out.detail);
+                                } catch (_) {
+                                        error = "تعذر الاتصال بالسيرفر، حاول بعد لحظات";
+                                        wait = 0;
+                                } finally {
+                                        clearTimeout(timer);
+                                }
+                                if (wait !== 0 || n >= tries) break;
+                                await sfRetry.pause(n);
+                                if (!document.getElementById("aiPlanModal")) return;   // قفل النافذة، نوقف المحاولات
+                        }
+                } finally {
+                        btn.disabled = false;
+                }
+                if (!data) {
+                        aiPlanModal(`<p class="ai-plan-error">${escHtml(error)}</p>`);
+                        if (wait !== null) document.querySelector("#aiPlanModal .ai-plan-error").after(sfRetry.button(() => aiMakePlan(btn, req, sfRetry.TRIES), wait));
+                        return;
+                }
+                const plan = {
+                        countryId: req.body.country_id,
+                        countryName: req.body.country_name,
+                        countryPath: req.ctry ? countryPath(req.ctry) : "/countries",
+                        img: req.ctry ? req.ctry.img : "",
+                        budget: req.body.budget,
+                        people: req.body.people,
+                        duration: req.body.duration,
+                        data,
+                        savedId: null,
+                        ts: Date.now(),
+                };
+                aiStore(plan);
+                aiShow(plan);
+        }
+
+        resultsGrid?.addEventListener("click", (e) => {
                 const btn = e.target.closest(".bp-ai-plan");
                 if (!btn || btn.disabled) return;
-                btn.disabled = true;
-                aiPlanModal('<p class="ai-plan-loading">جاري تجهيز خطتك… قد تأخذ حوالي نصف دقيقة أول مرة</p>');
                 const ctry = countries.find((x) => x.id === btn.dataset.id);
-                const ctrl = new AbortController();
-                const timer = setTimeout(() => ctrl.abort(), 90000);
-                try {
-                        const page = ctry ? await sfAiPlan.readCountry(countryPath(ctry)) : { cities: [], recipes: [], events: [] };
-                        const res = await fetch(AI_PLAN_API, {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                signal: ctrl.signal,
-                                body: JSON.stringify({
-                                        country_id: btn.dataset.id,
-                                        country_name: btn.dataset.name,
-                                        budget: state.budget,
-                                        people: state.people,
-                                        duration: state.duration,
-                                        trip_type: state.tripType,
-                                        hotel_stars: state.hotelStars ? Number(state.hotelStars) : null,
-                                        activities: state.activities.filter((a) => a !== "all"),
-                                        estimated_cost: ctry ? tripCost(ctry) : 0,
-                                        page_cities: page.cities,
-                                        page_recipes: page.recipes,
-                                        page_events: page.events,
-                                }),
-                        });
-                        const data = await res.json().catch(() => ({}));
-                        if (!res.ok) {
-                                aiPlanModal(`<p class="ai-plan-error">${escHtml(data.detail || "صار خطأ، حاول مرة ثانية")}</p>`);
-                                return;
-                        }
-                        const plan = {
-                                countryId: btn.dataset.id,
-                                countryName: btn.dataset.name,
-                                countryPath: ctry ? countryPath(ctry) : "/countries",
-                                img: ctry ? ctry.img : "",
+                aiMakePlan(btn, {
+                        ctry,
+                        page: null,
+                        body: {
+                                country_id: btn.dataset.id,
+                                country_name: btn.dataset.name,
                                 budget: state.budget,
                                 people: state.people,
                                 duration: state.duration,
-                                data,
-                                savedId: null,
-                                ts: Date.now(),
-                        };
-                        aiStore(plan);
-                        aiShow(plan);
-                } catch (_) {
-                        aiPlanModal('<p class="ai-plan-error">تعذر الاتصال بالسيرفر، حاول بعد لحظات</p>');
-                } finally {
-                        clearTimeout(timer);
-                        btn.disabled = false;
-                }
+                                trip_type: state.tripType,
+                                hotel_stars: state.hotelStars ? Number(state.hotelStars) : null,
+                                activities: state.activities.filter((a) => a !== "all"),
+                                estimated_cost: ctry ? tripCost(ctry) : 0,
+                        },
+                }, 1);
         });
 
         // فتح خطة محفوظة من الملف الشخصي: /plan?ai=<رقم>

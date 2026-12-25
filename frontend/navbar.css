@@ -6,6 +6,8 @@
    ===================================================================== */
 
 /* ---------- 1. الألوان ---------- */
+/* رمز الريال الجديد: خط فيه حرف واحد، أي ﷼ بالموقع يطلع بالرمز الجديد */
+@font-face{font-family:SfRiyal;font-weight:100 900;unicode-range:U+FDFC,U+20C1;src:url(data:font/woff2;base64,d09GMgABAAAAAAGYAAoAAAAAAvAAAAFNAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAPAqBEIERATYCJAMICwYABCAFYAcsGzoCIJ6FsXuiyckVYn51scKkWMUT/eLe7v+c4pIoiGbMjcRo5KhmsTBgXN5DCVJIUhSmBiGuklFRSQnsRHKT4igBvlhteZxoHggEGOYJdfcgFjQY7uYDHw14ukNdxYxRSkf+bjXaTujFzhTyhaL3EXBZ+/0h5++ZGQIXAMAFUAycMAQnTFewN0WXxP8/pHj1KQWBQMFk9wZeACagiy5/dFKUP6fMoKcImc6kJSeMmOqNZyK1LHNWGhghJBP71oFVAR5mlyBocu2Y4/N6I5uGE9FLlFVzf3Av6jtWBXuW4uNNGLm9b793lh5zsGEKIAi/NzGdr/RBuoN/ahWitv3f9qCnGArClaZGsWEjHggAoHkZeBLUDQWlVdMTAbEgoBaLIZOBWK0lFc7JokRpa27FW6pfIKlIQqlWuSokFCrWqEKuOkSmIyml1JW25lYAAAAA) format('woff2')}
 :root{
   --bg:#FAF5EB;--surface:#FFFFFF;--surface2:#F0EBE0;--soft:#F3ECDD;--line:#E6DDCB;
   --ink:#1F1238;--ink2:#4A3D63;--ink3:#5A4E70;--brand:#32127A;--tint:#EFE7FA;
@@ -20,7 +22,7 @@
   --lan-glow:0 0 0 1.5px rgba(50,18,122,.55),0 0 14px 4px rgba(242,133,0,.55);
   --steam:rgba(255,255,255,.75);--steam-blur:5px;
   --ok-bg:rgba(47,158,98,.14);--ok-ink:#1F7A48;--soon-bg:rgba(242,133,0,.16);--soon-ink:#9A4E00;
-  --font:'IBM Plex Sans Arabic',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace;
+  --font:SfRiyal,'IBM Plex Sans Arabic',system-ui,sans-serif;--mono:SfRiyal,'IBM Plex Mono',ui-monospace,monospace;
   --nav-h:76px;
   color-scheme:light;
 }
@@ -382,6 +384,16 @@ html[data-theme="dark"] .sf-chip.active,html[data-theme="dark"] .sf-chip.on,html
 .ai-plan-body{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 24px 20px;transition:opacity .25s;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .ai-plan-body.is-busy{opacity:.45;pointer-events:none}
 .ai-plan-loading,.ai-plan-error{margin:24px 0;text-align:center;line-height:1.9}
+/* زر «حاول مرة ثانية» لما يعلق الذكاء */
+.sf-retry{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 20px;border:none;border-radius:12px;background:#F28500;color:#1F1238;font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:background .2s}
+.sf-retry:hover:not(:disabled){background:#FF9A1F}
+.sf-retry:hover:not(:disabled) svg{transform:rotate(180deg)}
+.sf-retry svg{flex:none;transition:transform .4s}
+.sf-retry:disabled{opacity:.6;cursor:default}
+.sf-retry:focus-visible{outline:3px solid #FFB054;outline-offset:2px}
+.ai-plan-error+.sf-retry{display:flex;margin:-8px auto 28px}
+.sf-retry-row{flex-basis:100%;width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font-size:14px;color:var(--ink2)}
+.bot-msg .sf-retry{margin-top:12px}
 .ai-plan-hint{margin:0 0 8px;font-size:13px;color:var(--ink3)}
 
 .aip-ticket{display:flex;margin:0;border:1px solid var(--line);border-radius:16px;background:var(--surface2)}

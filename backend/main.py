@@ -19,7 +19,7 @@ from psycopg2 import pool as pg_pool, errors as pg_errors
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from email_service import get_rendered_template, send_verification_email, email_enabled
-from ai_chef import ask_chef_agent, ask_plan_agent, PLAN_TRIP_TYPES, PLAN_ACTIVITIES
+from ai_chef import ask_chef_agent, ask_plan_agent, PLAN_TRIP_TYPES, PLAN_ACTIVITIES, ChatBusy
 import json as _plan_json
 from pydantic import BaseModel
 from datetime import datetime, timezone, timedelta
@@ -1252,6 +1252,8 @@ def chat_with_chef(chat: ChatMessage, user: Optional[CurrentUser] = Depends(opti
         if not is_auth:
             return {"status": "unauthorized", "reply": reply}
         return {"status": "success", "reply": reply, "picks": picks}
+    except ChatBusy:
+        return {"status": "busy", "reply": "فيه ضغط على المساعد الحين، جرّب مرة ثانية"}
     except Exception as e:
         raise _server_error("api/chat", e)
 
@@ -1347,6 +1349,8 @@ def ai_plan(req: PlanRequest, user: CurrentUser = Depends(current_user)):
                                 _clean_page_items(req.page_recipes),
                                 _clean_page_items(req.page_events))
     except Exception as e:
+        with _plan_daily_lock:   # الفشل ما يُحسب من حد المستخدم
+            _plan_daily[day_key] = max(0, _plan_daily[day_key] - 1)
         raise _server_error("api/plan", e)
 
     if result["status"] == "locked":
@@ -1407,6 +1411,8 @@ def edit_ai_plan(req: PlanEditRequest, user: CurrentUser = Depends(current_user)
                                 current_plan=plan, instruction=instruction,
                                 focus_day=req.day if 1 <= req.day <= days else 0)
     except Exception as e:
+        with _plan_daily_lock:
+            _plan_edit_daily[day_key] = max(0, _plan_edit_daily[day_key] - 1)
         raise _server_error("api/plan/edit", e)
 
     if result["status"] == "rejected":

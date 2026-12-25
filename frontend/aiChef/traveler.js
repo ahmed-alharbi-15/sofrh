@@ -171,46 +171,73 @@ document.addEventListener("DOMContentLoaded", () => {
       .trim();
   }
 
-  async function sendMessage() {
+  function sendMessage() {
     const text = travelerInput.value.trim();
     if (!text) return;
+    travelerMessages.querySelectorAll(".sf-retry").forEach((b) => b.remove()); // سؤال جديد، زر الإعادة القديم ما له داعي
 
     appendMessage(text, "user");
     travelerInput.value = "";
-    const loadingId = appendLoadingIndicator();
-
-    const catalog = buildCatalog();
-    catalogByRef = Object.fromEntries(catalog.map((x) => [x.ref, x]));
     const history = chatHistory.slice(-8);
     chatHistory.push({ role: "user", text });
+    askAgent(text, history, 1);
+  }
 
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: text,
-          agent_type: "traveler",
-          user_email: userEmail,
-          catalog: catalog.map(({ ref, name, meta }) => ({ ref, name, meta })),
-          history,
-        }),
-      });
-      const data = await response.json();
-      removeLoadingIndicator(loadingId);
+  // يرسل السؤال، ولو علق يطلع زر «حاول مرة ثانية» يعيد نفس السؤال بدون ما ينكتب من جديد
+  async function askAgent(text, history, tries) {
+    const loadingId = appendLoadingIndicator();
+    const catalog = buildCatalog();
+    catalogByRef = Object.fromEntries(catalog.map((x) => [x.ref, x]));
+    let error = "", wait = 0, data = null;
 
-      if (!response.ok && data.detail) {
-        appendMessage(String(data.detail), "bot");
-      } else if (data.status === "success") {
-        const picks = (data.picks || []).filter((p) => catalogByRef[p.ref]);
-        appendMessage(data.reply, "bot", picks);
-        chatHistory.push({ role: "bot", text: data.reply, picks: picks.map((p) => p.ref) });
-      } else {
-        appendMessage(data.reply || "حصل خطأ بسيط أثناء الرحلة!", "bot");
+    for (let n = 1; ; n++) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 75000);
+      try {
+        const response = await fetch(`${BACKEND_URL}/api/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: ctrl.signal,
+          body: JSON.stringify({
+            message: text,
+            agent_type: "traveler",
+            user_email: userEmail,
+            catalog: catalog.map(({ ref, name, meta }) => ({ ref, name, meta })),
+            history,
+          }),
+        });
+        const out = await response.json().catch(() => ({}));
+        if (response.ok && (out.status === "success" || out.status === "unauthorized")) { data = out; break; }
+        error = String(out.detail || out.reply || "حصل خطأ بسيط في تحضير الرد!");
+        wait = sfRetry.after(response.ok ? 503 : response.status, out.detail); // 200 مع busy = ضغط على Gemini
+      } catch (err) {
+        error = "تعذر الاتصال بالرحال، تأكد من اتصال الإنترنت وحاول مجدداً.";
+        wait = 0;
+      } finally {
+        clearTimeout(timer);
       }
-    } catch (err) {
-      removeLoadingIndicator(loadingId);
-      appendMessage("تعذر الاتصال بالرحال، تأكد من اتصال الإنترنت وحاول مجدداً.", "bot");
+      if (wait !== 0 || n >= tries) break;
+      const row = document.getElementById(loadingId);
+      if (row) row.lastElementChild.textContent = "لسه فيه ضغط، أحاول مرة ثانية…";
+      await sfRetry.pause(n);
+    }
+    removeLoadingIndicator(loadingId);
+
+    if (!data) {
+      const row = appendMessage(error, "bot");
+      if (wait !== null) {
+        row.querySelector(".bot-msg").appendChild(sfRetry.button(() => {
+          row.remove(); // رسالة الخطأ تروح، وسؤاله يبقى مكانه
+          askAgent(text, history, sfRetry.TRIES);
+        }, wait));
+        travelerMessages.scrollTop = travelerMessages.scrollHeight;
+      }
+    } else if (data.status === "success") {
+      const picks = (data.picks || []).filter((p) => catalogByRef[p.ref]);
+      appendMessage(data.reply, "bot", picks);
+      chatHistory.push({ role: "bot", text: data.reply, picks: picks.map((p) => p.ref) });
+    } else {
+      appendMessage(data.reply || "سجّل دخولك أول", "bot");
     }
   }
 
@@ -261,6 +288,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     travelerMessages.appendChild(row);
     travelerMessages.scrollTop = travelerMessages.scrollHeight;
+    return row;
   }
 
   function appendLoadingIndicator() {
