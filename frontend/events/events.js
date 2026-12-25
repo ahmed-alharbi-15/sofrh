@@ -61,6 +61,9 @@ function openEventModal(btn) {
 
     document.getElementById("modalEventDesc").textContent = btn.dataset.desc || "";
 
+    // زر ينقل لصفحة دولة الفعالية
+    if (window.sfCountryGo) sfCountryGo(document.getElementById("modalCountryGo"), btn.dataset.country || "");
+
     document.getElementById("modalEventExtra").innerHTML = `
         <span>📍 ${btn.dataset.location || ""}</span>
         <span>🕐 المدة: ${btn.dataset.duration || ""}</span>

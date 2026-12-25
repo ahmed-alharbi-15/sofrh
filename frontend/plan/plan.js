@@ -856,7 +856,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "nameAr": "طاجيكستان",
                                 "nameEn": "Tajikistan",
                                 "continent": "asia",
-                                "img": "https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/tajikistan-logo.jpg",
+                                "img": "https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/v1798160000/tajikistan-logo.jpg",
                                 "dailyCost": 110,
                                 "durationMin": 5,
                                 "durationMax": 8,
@@ -874,7 +874,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                                                 "nameAr": "تركمانستان",
                                 "nameEn": "Turkmenistan",
                                 "continent": "asia",
-                                "img": "https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/turkmenistan-logo.jpg",
+                                "img": "https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/v1798160000/turkmenistan-logo.jpg",
                                 "dailyCost": 250,
                                 "durationMin": 4,
                                 "durationMax": 7,
@@ -3584,7 +3584,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "nameAr": "سوريا",
                                 "nameEn": "Syria",
                                 "continent": "asia",
-                                "img": "https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/syria-logo.jpg",
+                                "img": "https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/v1798160000/syria-logo.jpg",
                                 "dailyCost": 100,
                                 "durationMin": 5,
                                 "durationMax": 9,
@@ -3641,7 +3641,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "nameAr": "فلسطين",
                                 "nameEn": "Palestine",
                                 "continent": "asia",
-                                "img": "https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/palestine-logo.jpg",
+                                "img": "https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/v1798160000/palestine-logo.jpg",
                                 "dailyCost": 250,
                                 "durationMin": 4,
                                 "durationMax": 7,
@@ -4174,7 +4174,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
                 if (budgetDisplay) budgetDisplay.textContent = formatNumber(state.budget);
                 const minLabel = document.getElementById("budgetMinLabel");
-                if (minLabel) minLabel.textContent = arabicDigits(formatNumber(minBudgetFor()));
+                if (minLabel) minLabel.textContent = arabicDigits(formatNumber(minBudgetFor())) + " ريال";
                 updateBudgetTrack();
         }
 
@@ -4984,8 +4984,8 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
             <span class="hero-stat-divider"></span>
             <div class="hero-stat">
-                <span class="hero-stat-num">٣٠٠٠+</span>
-                <span class="hero-stat-label">ريال نقطة البداية</span>
+                <span class="hero-stat-num">٣٠٠٠+ ريال</span>
+                <span class="hero-stat-label">نقطة البداية</span>
             </div>
         `;
         }
