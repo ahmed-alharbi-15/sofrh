@@ -869,6 +869,34 @@ window.sfBookmark = (function () {
     return { button, mount, shortName };
 })();
 
+// --- زر «حاول مرة ثانية» لما يعلق الذكاء الاصطناعي (خطتي والمساعدين الثلاثة) ---
+const sfRetry = {
+    TRIES: 3,   // كم مرة يحاول لحاله مع كل ضغطة
+    // كم ثانية ننتظر قبل ما نعيد نفس الطلب، أو null لو الإعادة ما تفيد (حد يومي، دولة مقفلة، ...)
+    after(status, detail) {
+        if (!status || status >= 500) return 0;   // 0 = انقطع الاتصال أو طوّل
+        const m = status === 429 && String(detail || "").match(/(\d+)\s*ثانية/);
+        return m ? Number(m[1]) : null;
+    },
+    // انتظار بسيط بين المحاولات التلقائية: 2.5 ثانية ثم 5
+    pause: (n) => new Promise((ok) => setTimeout(ok, 2500 * n)),
+    button(onClick, secs) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "sf-retry";
+        b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg><span></span>';
+        const label = b.lastElementChild;
+        let left = secs || 0;
+        (function tick() {
+            b.disabled = left > 0;
+            label.textContent = left > 0 ? `حاول بعد ${left} ثانية` : "حاول مرة ثانية";
+            if (left-- > 0) setTimeout(tick, 1000);
+        })();
+        b.addEventListener("click", (e) => { e.stopPropagation(); b.disabled = true; onClick(); });
+        return b;
+    },
+};
+
 // --- خطط الذكاء الاصطناعي: عرض الخطة + كروت الأكلات والفعاليات (مشترك بين خطتي والملف الشخصي) ---
 window.sfAiPlan = (function () {
     const API = "https://sofrh-1.onrender.com";
@@ -1091,7 +1119,7 @@ window.sfAiPlan = (function () {
         view.ctrl = new AbortController();
         const timer = setTimeout(() => view.ctrl.abort(), 90000);
         renderFoot();
-        let error = "";
+        let error = "", wait = 0;   // wait: متى يقدر يعيد نفس التعديل (null = ما تفيد الإعادة)
         try {
             const page = await readCountry(plan.countryPath);
             const res = await fetch(API + "/api/plan/edit", {
@@ -1108,7 +1136,10 @@ window.sfAiPlan = (function () {
             });
             const data = await res.json().catch(() => ({}));
             if (V !== view) return;
-            if (!res.ok || !Array.isArray(data.days) || !data.days.length) error = data.detail || "صار خطأ، حاول مرة ثانية";
+            if (!res.ok || !Array.isArray(data.days) || !data.days.length) {
+                error = data.detail || "صار خطأ، حاول مرة ثانية";
+                wait = sfRetry.after(res.ok ? 500 : res.status, data.detail);
+            }
             else {
                 view.undo.push({ data: plan.data, budget: plan.budget, people: plan.people, changed: view.changed, note: view.note });
                 plan.data = { summary: data.summary, days: data.days, tips: data.tips };
@@ -1129,7 +1160,12 @@ window.sfAiPlan = (function () {
             renderFoot();
             const input = $(".aip-form input");
             if (input) input.value = ask;   // ما يضيع اللي كتبه
-            showToast(error, "error");
+            if (wait !== null) {
+                const row = document.createElement("div");
+                row.className = "sf-retry-row";
+                row.append(Object.assign(document.createElement("span"), { textContent: error }), sfRetry.button(() => askEdit(ask), wait));
+                $(".ai-plan-foot").prepend(row);
+            } else showToast(error, "error");
             return;
         }
         view.composing = false;
