@@ -48,7 +48,9 @@ function openEventModal(btn) {
         if (typeof showToast === 'function') showToast('هذا المحتوى غير متاح حالياً', 'info');
         return;
     }
-    document.getElementById("modalEventImg").src = btn.dataset.img || "";
+    const evImg = document.getElementById("modalEventImg");
+    if (!window.sfFullImg) evImg.src = btn.dataset.img || "";
+    else sfFullImg(evImg, btn.querySelector(".event-head img")?.currentSrc, btn.dataset.img || "");
     document.getElementById("modalEventImg").alt = btn.dataset.title || "";
     document.getElementById("modalEventTitle").textContent = btn.dataset.title || "";
     // زر الحفظ (علامة) داخل الكرت
@@ -223,7 +225,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const data = { title: e.title, img: e.image_url, country, date: e.date_info, desc: e.description, location: country, duration: e.duration, weather: e.weather, airport: e.airport, activities: e.activities, 'hotel-price': e.hotel_price, total: e.total_cost };
             Object.entries(data).forEach(([k, v]) => btn.setAttribute('data-' + k, v || ''));
             const head = document.createElement('div'); head.className = 'event-head';
-            const img = document.createElement('img'); img.src = e.image_url || ''; img.alt = (e.title || '').split('–')[0].trim();
+            const img = document.createElement('img'); img.loading = 'lazy'; img.src = window.sfThumb ? sfThumb(e.image_url, 320) : e.image_url || ''; img.alt = (e.title || '').split('–')[0].trim();
             const info = document.createElement('div'); info.className = 'event-info';
             const nm = document.createElement('span'); nm.className = 'event-name'; nm.textContent = e.title || '';
             const meta = document.createElement('div'); meta.className = 'event-meta';

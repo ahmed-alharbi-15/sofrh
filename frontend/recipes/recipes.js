@@ -303,7 +303,8 @@ window.openRecipeFromData = function (btn) {
 
     if (titleEl) titleEl.textContent = title;
     if (imgEl) {
-        imgEl.src = img;
+        if (!window.sfFullImg) imgEl.src = img;
+        else sfFullImg(imgEl, btn.querySelector('.recipes-head img')?.currentSrc, img);
         imgEl.alt = title;
         imgEl.style.display = img ? "block" : "none";
     }
@@ -485,7 +486,7 @@ document.addEventListener("DOMContentLoaded", () => {
             Object.entries(data).forEach(([k, v]) => btn.setAttribute('data-' + k, v || ''));
             btn.addEventListener('click', () => openRecipeFromData(btn));
             const head = document.createElement('div'); head.className = 'recipes-head';
-            const img = document.createElement('img'); img.src = r.image_url || ''; img.alt = (r.title || '').split('–')[0].trim();
+            const img = document.createElement('img'); img.loading = 'lazy'; img.src = window.sfThumb ? sfThumb(r.image_url, 480) : r.image_url || ''; img.alt = (r.title || '').split('–')[0].trim();
             const nm = document.createElement('span'); nm.textContent = r.title || '';
             const badge = document.createElement('span'); badge.className = 'country-badge';
             if (r.country_slug) badge.textContent = '📍 ' + (names[r.country_slug] || r.country_slug);

@@ -1855,6 +1855,20 @@ function setPassName(name) {
     s.addEventListener("click", hide);
 })();
 
+// --- 18-ب. صور الكروت: مصغرة بالكرت، والكبيرة لما ينفتح ---
+window.sfThumb = (url, w) => String(url || "").replace(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(?:[a-z]+_[^/]*\/)*/, `$1f_webp,q_auto,c_limit,w_${w}/`);
+// تطلع المصغرة فورًا (محملة أصلًا) وتتبدل بالكبيرة أول ما تجهز
+window.sfFullImg = (img, small, url) => {
+    if (!img) return;
+    const big = sfThumb(url, 1200);
+    img.dataset.want = big;
+    img.src = small || big;
+    if (!small || !big) return;
+    const pre = new Image();
+    pre.onload = () => { if (img.dataset.want === big) img.src = big; };
+    pre.src = big;
+};
+
 // --- 19. تطبيق تعديلات لوحة التحكم على الكروت ---
 (function () {
     const KEY = "sfr_card_overrides_v1";
@@ -1873,7 +1887,7 @@ function setPassName(name) {
             setData(btn, "date", f.date); setData(btn, "location", f.location); setData(btn, "duration", f.duration);
             setData(btn, "weather", f.weather); setData(btn, "airport", f.airport); setData(btn, "activities", f.activities);
             setData(btn, "hotel-price", f.hotelPrice); setData(btn, "total", f.total);
-            setImg(btn.querySelector(".event-head img"), f.img);
+            setImg(btn.querySelector(".event-head img"), f.img && sfThumb(f.img, 320));
             setText(btn.querySelector(".event-name"), f.name);
             const tags = btn.querySelectorAll(".event-tag");
             if (f.date && tags[1]) tags[1].textContent = f.date;
@@ -1885,7 +1899,7 @@ function setPassName(name) {
             setData(btn, "title", f.name); setData(btn, "img", f.img); setData(btn, "ingredients", f.ingredients);
             setData(btn, "spices", f.spices); setData(btn, "sauces", f.sauces); setData(btn, "steps", f.steps);
             if (f.country) card.setAttribute("data-country", f.country);
-            setImg(btn.querySelector(".recipes-head img"), f.img);
+            setImg(btn.querySelector(".recipes-head img"), f.img && sfThumb(f.img, 480));
             setText(btn.querySelector(".recipes-head span"), f.name);
         });
         const cites = document.querySelectorAll(".cite");
