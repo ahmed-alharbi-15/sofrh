@@ -387,6 +387,17 @@ def create_tables():
         );
     """)
     cur.execute("CREATE INDEX IF NOT EXISTS ai_plans_email_idx ON ai_plans (email);")
+    # عداد استخدام الذكاء الاصطناعي اليومي لكل مستخدم (ما يتصفر مع إعادة تشغيل السيرفر)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS ai_usage (
+            email TEXT NOT NULL,
+            day   DATE NOT NULL,
+            kind  TEXT NOT NULL,
+            used  INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (email, day, kind)
+        );
+    """)
+    cur.execute("DELETE FROM ai_usage WHERE day < CURRENT_DATE - 30;")
     cur.execute("""
         ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
     """)
@@ -1237,6 +1248,52 @@ class ChatMessage(BaseModel):
     catalog: list[dict] = []   # بطاقات الصفحة: {ref, name, meta} — المساعد يقترح منها بس
     history: list[dict] = []   # آخر الرسائل: {role, text, picks}
 
+# --- الحد اليومي للذكاء الاصطناعي: محفوظ في جدول ai_usage (يحمي حصة Gemini) ---
+CHAT_DAILY_LIMIT = 50          # رسائل المساعدين الثلاثة مع بعض
+PLAN_DAILY_LIMIT = 10          # الخطط الجديدة
+PLAN_EDIT_DAILY_LIMIT = 20     # التعديلات لحالها، ما تاكل من حد الخطط الجديدة
+
+def _ai_usage_sql(sql: str, args: tuple):
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(sql, args)
+        row = cur.fetchone()
+        conn.commit()
+        cur.close()
+        return row
+    finally:
+        conn.close()
+
+def _ai_take(email: str, kind: str, limit: int, over: str):
+    """يحسب استخدام واحد ويرجع مفتاحه (عشان _ai_refund)، أو يرفض إذا وصل المستخدم حده"""
+    key = (email.strip().lower(), datetime.now(timezone.utc).date(), kind)
+    try:
+        row = _ai_usage_sql("""
+            INSERT INTO ai_usage (email, day, kind, used) VALUES (%s, %s, %s, 1)
+            ON CONFLICT (email, day, kind) DO UPDATE SET used = ai_usage.used + 1
+            WHERE ai_usage.used < %s
+            RETURNING used;
+        """, key + (limit,))
+    except Exception as e:   # خلل بالعداد ما يوقف الميزة
+        print(f"[ai_usage] take {kind}: {e!r}")
+        return None
+    if row is None:
+        raise HTTPException(status_code=429, detail=over)
+    return key
+
+def _ai_refund(key):
+    """الفشل ما يُحسب من حد المستخدم"""
+    if not key:
+        return
+    try:
+        _ai_usage_sql("""
+            UPDATE ai_usage SET used = GREATEST(used - 1, 0)
+            WHERE email = %s AND day = %s AND kind = %s RETURNING used;
+        """, key)
+    except Exception as e:
+        print(f"[ai_usage] refund {key[2]}: {e!r}")
+
 @app.post("/api/chat")
 def chat_with_chef(chat: ChatMessage, user: Optional[CurrentUser] = Depends(optional_user)):
     chat.message = (chat.message or "").strip()
@@ -1246,6 +1303,7 @@ def chat_with_chef(chat: ChatMessage, user: Optional[CurrentUser] = Depends(opti
         raise HTTPException(status_code=400, detail=f"الرسالة طويلة، الحد {CHAT_MAX_CHARS} حرف")
     if chat.agent_type not in ("chef", "guide", "traveler"):
         chat.agent_type = "chef"
+    used = _ai_take(user.email, "chat", CHAT_DAILY_LIMIT, "وصلت الحد اليومي لرسائل المساعد، نكمل بكرة") if user else None
     try:
         reply, is_auth, picks = ask_chef_agent(chat.message, chat.agent_type, user.email if user else None,
                                                chat.catalog, chat.history)
@@ -1253,16 +1311,14 @@ def chat_with_chef(chat: ChatMessage, user: Optional[CurrentUser] = Depends(opti
             return {"status": "unauthorized", "reply": reply}
         return {"status": "success", "reply": reply, "picks": picks}
     except ChatBusy:
+        _ai_refund(used)
         return {"status": "busy", "reply": "فيه ضغط على المساعد الحين، جرّب مرة ثانية"}
     except Exception as e:
+        _ai_refund(used)
         raise _server_error("api/chat", e)
 
 
 # --- مخطط الرحلة بالذكاء الاصطناعي ---
-PLAN_DAILY_LIMIT = 10          # عدد الخطط لكل مستخدم باليوم (يتصفّر مع إعادة تشغيل السيرفر)
-_plan_daily = defaultdict(int)
-_plan_daily_lock = threading.Lock()
-
 class PlanRequest(BaseModel):
     country_id: str
     country_name: str
@@ -1333,14 +1389,7 @@ def ai_plan(req: PlanRequest, user: CurrentUser = Depends(current_user)):
     activities  = [a for a in dict.fromkeys(req.activities) if a in PLAN_ACTIVITIES]
     estimated_cost = max(0, min(req.estimated_cost, 10_000_000))
 
-    # حد يومي لكل مستخدم (يحمي فاتورة Gemini)
-    day_key = (user.email, datetime.now(timezone.utc).strftime("%Y-%m-%d"))
-    with _plan_daily_lock:
-        if _plan_daily[day_key] >= PLAN_DAILY_LIMIT:
-            raise HTTPException(status_code=429, detail="وصلت الحد اليومي لخطط الذكاء الاصطناعي، جرّب بكرة")
-        for k in [k for k in _plan_daily if k[1] != day_key[1]]:
-            del _plan_daily[k]
-        _plan_daily[day_key] += 1
+    used = _ai_take(user.email, "plan", PLAN_DAILY_LIMIT, "وصلت الحد اليومي لخطط الذكاء الاصطناعي، جرّب بكرة")
 
     try:
         result = ask_plan_agent(req.country_id, name, budget, people, duration,
@@ -1349,8 +1398,7 @@ def ai_plan(req: PlanRequest, user: CurrentUser = Depends(current_user)):
                                 _clean_page_items(req.page_recipes),
                                 _clean_page_items(req.page_events))
     except Exception as e:
-        with _plan_daily_lock:   # الفشل ما يُحسب من حد المستخدم
-            _plan_daily[day_key] = max(0, _plan_daily[day_key] - 1)
+        _ai_refund(used)
         raise _server_error("api/plan", e)
 
     if result["status"] == "locked":
@@ -1358,16 +1406,12 @@ def ai_plan(req: PlanRequest, user: CurrentUser = Depends(current_user)):
     if result["status"] == "no_cities":
         raise HTTPException(status_code=404, detail="ما أضفنا مدن هذي الدولة بعد")
     if result["status"] != "success":
-        with _plan_daily_lock:   # الفشل ما يُحسب من حد المستخدم
-            _plan_daily[day_key] = max(0, _plan_daily[day_key] - 1)
+        _ai_refund(used)
         raise HTTPException(status_code=502, detail="حصل ضغط بسيط، حاول بعد لحظات")
     return result
 
 
 # --- عدّل الخطة: المستخدم يكتب اللي يبيه وتتعدل نفس الخطة ---
-PLAN_EDIT_DAILY_LIMIT = 20     # حد التعديلات لحاله، ما ياكل من حد الخطط الجديدة
-_plan_edit_daily = defaultdict(int)
-
 class PlanEditRequest(BaseModel):
     country_id: str
     country_name: str
@@ -1395,13 +1439,7 @@ def edit_ai_plan(req: PlanEditRequest, user: CurrentUser = Depends(current_user)
     people = max(1, min(req.people, 20))
     days = len(plan["days"])
 
-    day_key = (user.email, datetime.now(timezone.utc).strftime("%Y-%m-%d"))
-    with _plan_daily_lock:
-        if _plan_edit_daily[day_key] >= PLAN_EDIT_DAILY_LIMIT:
-            raise HTTPException(status_code=429, detail="وصلت الحد اليومي لتعديل الخطط، جرّب بكرة")
-        for k in [k for k in _plan_edit_daily if k[1] != day_key[1]]:
-            del _plan_edit_daily[k]
-        _plan_edit_daily[day_key] += 1
+    used = _ai_take(user.email, "plan_edit", PLAN_EDIT_DAILY_LIMIT, "وصلت الحد اليومي لتعديل الخطط، جرّب بكرة")
 
     try:
         result = ask_plan_agent(req.country_id, name, budget, people, days, None, None, [], 0,
@@ -1411,8 +1449,7 @@ def edit_ai_plan(req: PlanEditRequest, user: CurrentUser = Depends(current_user)
                                 current_plan=plan, instruction=instruction,
                                 focus_day=req.day if 1 <= req.day <= days else 0)
     except Exception as e:
-        with _plan_daily_lock:
-            _plan_edit_daily[day_key] = max(0, _plan_edit_daily[day_key] - 1)
+        _ai_refund(used)
         raise _server_error("api/plan/edit", e)
 
     if result["status"] == "rejected":
@@ -1422,8 +1459,7 @@ def edit_ai_plan(req: PlanEditRequest, user: CurrentUser = Depends(current_user)
     if result["status"] == "no_cities":
         raise HTTPException(status_code=404, detail="ما أضفنا مدن هذي الدولة بعد")
     if result["status"] != "success":
-        with _plan_daily_lock:
-            _plan_edit_daily[day_key] = max(0, _plan_edit_daily[day_key] - 1)
+        _ai_refund(used)
         raise HTTPException(status_code=502, detail="حصل ضغط بسيط، حاول بعد لحظات")
     result["budget"] = max(500, min(result["budget"], 1_000_000)) if result["budget"] > 0 else budget
     result["people"] = min(result["people"], 20) if result["people"] > 0 else people

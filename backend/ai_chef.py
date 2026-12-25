@@ -64,7 +64,8 @@ def fetch_table_data(table_name: str, limit: int = 15):
 # ─────────────────────────────────────────────────────────────────────────────
 import re as _chat_re
 
-CHAT_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"]
+# الشات على النماذج الخفيفة بس (لكل نموذج حصة يومية لحالها)، والقوي 3.6 نتركه للخطط: حصته المجانية 20 طلب باليوم
+CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 CHAT_MODEL_TIMEOUT_MS = 30_000
 CHAT_MAX_CATALOG = 1300
 CHAT_MAX_PICKS = 3
