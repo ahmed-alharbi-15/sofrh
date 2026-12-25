@@ -1384,6 +1384,7 @@ window.sfAiPlan = (function () {
         m.querySelector(".sf-detail-body").innerHTML = bodyHtml;
         return m;
     }
+    const warmUp = (type) => { loadPage(type === "recipe" ? "/recipes" : "/events").catch(() => {}); };
     async function openDetail(type, ref) {
         if (!ref || (type !== "recipe" && type !== "event")) return;
         const m = detailBox('<p class="ai-plan-loading">جاري فتح الكرت…</p>');
@@ -1448,7 +1449,7 @@ window.sfAiPlan = (function () {
         if (det) det.remove(); else close();
     });
 
-    return { esc, modal, close, show, openSaved, openDetail, openCity, readCountry };
+    return { esc, modal, close, show, openSaved, openDetail, openCity, readCountry, warmUp };
 })();
 
 function resolveImg(src) {

@@ -481,7 +481,7 @@ html[data-theme="dark"] .sf-chip.active,html[data-theme="dark"] .sf-chip.on,html
 
 /* كرت الأكلة / الفعالية فوق الخطة */
 .sf-detail-modal{position:fixed;inset:0;z-index:1001;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(31,18,56,.55);animation:sf-fade .2s ease}
-.sf-detail-box{position:relative;width:min(560px,100%);max-height:86vh;overflow-y:auto;padding:22px;border-radius:24px;background:var(--surface);color:var(--ink);border:1px solid var(--line);animation:sf-rise .25s ease}
+.sf-detail-box{position:relative;width:min(560px,100%);max-height:86vh;overflow-y:auto;overscroll-behavior:contain;padding:22px;border-radius:24px;background:var(--surface);color:var(--ink);border:1px solid var(--line);animation:sf-rise .25s ease}
 .sf-detail-body h3{margin:12px 0 8px;padding-inline-start:52px;font-size:21px;color:var(--brand);line-height:1.5}
 .sf-detail-body .sf-detail-img + h3{padding-inline-start:0}
 .sf-detail-body h4{margin:16px 0 8px;font-size:15px}
