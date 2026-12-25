@@ -4174,7 +4174,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
                 if (budgetDisplay) budgetDisplay.textContent = formatNumber(state.budget);
                 const minLabel = document.getElementById("budgetMinLabel");
-                if (minLabel) minLabel.textContent = arabicDigits(formatNumber(minBudgetFor()));
+                if (minLabel) minLabel.textContent = arabicDigits(formatNumber(minBudgetFor())) + " ريال";
                 updateBudgetTrack();
         }
 
@@ -4984,8 +4984,8 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
             <span class="hero-stat-divider"></span>
             <div class="hero-stat">
-                <span class="hero-stat-num">٣٠٠٠+</span>
-                <span class="hero-stat-label">ريال نقطة البداية</span>
+                <span class="hero-stat-num">٣٠٠٠+ ريال</span>
+                <span class="hero-stat-label">نقطة البداية</span>
             </div>
         `;
         }

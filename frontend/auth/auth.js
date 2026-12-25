@@ -1547,8 +1547,8 @@ if (menuBtn && sideMenu && closeBtn) {
     const KEY = "currency";
     const RATE = 3.75;
     const NUM = "[0-9\u0660-\u0669][0-9\u0660-\u0669,\u066C.]*\\+?";
-    const RANGE = NUM + "(?:\\s*[\u2013-]\\s*" + NUM + ")*";
-    const CUR = "(?:ريال(?:\\s*سعودي)?|\uFDFC|ر\\.س|SAR)";
+    const RANGE = NUM + "(?:\\s*(?:[\u2013\u2014-]|إلى|الى|لـ)\\s*" + NUM + ")*";
+    const CUR = "(?:ريال(?:ات|اً|ًا)?(?:\\s*سعودي[اةًً]*)?|\uFDFC|ر\\.س|SAR)";
     const RE_AFTER = new RegExp("(" + RANGE + ")\\s*" + CUR, "g");
     const RE_BEFORE = new RegExp("SAR\\s*(" + RANGE + ")", "g");
     const RE_NUM = new RegExp(NUM, "g");
