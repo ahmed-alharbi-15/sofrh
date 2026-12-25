@@ -78,18 +78,22 @@ class AppPalette {
 }
 
 class AppText {
+  // رمز الريال الجديد (\u20C1) مو موجود بالخطوط، فيجي من assets/fonts/SfRiyal.ttf
+  static TextStyle _riyal(TextStyle s) =>
+      s.copyWith(fontFamilyFallback: [...?s.fontFamilyFallback, 'SfRiyal']);
+
   static TextStyle sans({
     double size = 14,
     FontWeight weight = FontWeight.w400,
     Color? color,
     double? height,
   }) =>
-      GoogleFonts.ibmPlexSansArabic(
+      _riyal(GoogleFonts.ibmPlexSansArabic(
         fontSize: size,
         fontWeight: weight,
         color: color,
         height: height,
-      );
+      ));
 
   static TextStyle mono({
     double size = 12,
@@ -98,13 +102,13 @@ class AppText {
     double letterSpacing = 0,
     double? height,
   }) =>
-      GoogleFonts.ibmPlexMono(
+      _riyal(GoogleFonts.ibmPlexMono(
         fontSize: size,
         fontWeight: weight,
         color: color,
         letterSpacing: letterSpacing,
         height: height,
-      );
+      ));
 
   static TextStyle h1({Color color = Colors.white}) =>
       sans(size: 28, weight: FontWeight.w600, color: color, height: 1.45);

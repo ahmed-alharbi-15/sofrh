@@ -180,8 +180,8 @@ const _tripTypes = [
 ];
 
 const _hotels = [
-  [4, '★★★★', '٤ نجوم', '٥٥٠ – ١٣٠٠ ﷼ / ليلة'],
-  [5, '★★★★★', '٥ نجوم', '١٣٠٠ – ٤٠٠٠+ ﷼ / ليلة'],
+  [4, '★★★★', '٤ نجوم', '٥٥٠ – ١٣٠٠ ⃁ / ليلة'],
+  [5, '★★★★★', '٥ نجوم', '١٣٠٠ – ٤٠٠٠+ ⃁ / ليلة'],
 ];
 
 const _activities = [
@@ -736,7 +736,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           Center(
             child: Text.rich(TextSpan(children: [
               TextSpan(text: _fmt(_budget), style: AppText.mono(size: 34, weight: FontWeight.w700, color: pal.brand)),
-              TextSpan(text: '  ﷼', style: AppText.sans(size: 18, weight: FontWeight.w600, color: pal.ink3)),
+              TextSpan(text: '  ⃁', style: AppText.sans(size: 18, weight: FontWeight.w600, color: pal.ink3)),
             ])),
           ),
           SliderTheme(
@@ -963,7 +963,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   /// كعب التذكرة — ملخص اختياراتك (renderTicketStub)
   Widget _ticketStub(AppPalette pal) {
     final fields = [
-      ['BUDGET', '${_fmt(_budget)} ﷼'],
+      ['BUDGET', '${_fmt(_budget)} ⃁'],
       ['CLASS', _tripLabel(_tripType)],
       ['PAX', _ar(_people)],
       ['NIGHTS', _ar(_duration)],
@@ -1314,7 +1314,7 @@ class _PassCard extends StatelessWidget {
     final fields = skipMode
         ? [
             ['DURATION', '${_ar(c.durationMin)}–${_ar(c.durationMax)} يوم'],
-            ['BUDGET', '${_fmt(c.dailyCost * c.durationMin)}–${_fmt(c.dailyCost * c.durationMax)} ﷼'],
+            ['BUDGET', '${_fmt(c.dailyCost * c.durationMin)}–${_fmt(c.dailyCost * c.durationMax)} ⃁'],
             ['BOARDING', c.bestTime],
           ]
         : [
@@ -2172,7 +2172,7 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
     final fields = [
       ('DAYS', count(days.length, 'يوم واحد', 'يومين', 'أيام', 'يوم')),
       if (_people > 0) ('PAX', count(_people, 'مسافر واحد', 'مسافرين', 'مسافرين', 'مسافر')),
-      if (_budget > 1) ('BUDGET', '${_fmt(_budget)} ﷼'),
+      if (_budget > 1) ('BUDGET', '${_fmt(_budget)} ⃁'),
       ('CITIES', cities.length > 2 ? '${cities.take(2).join('، ')} +${_ar(cities.length - 2)}' : cities.join('، ')),
     ];
     Widget cell((String, String) f) => Expanded(
