@@ -1586,8 +1586,10 @@ if (menuBtn && sideMenu && closeBtn) {
     const btn = document.createElement("button");
     btn.id = "sf-currency-toggle";
     btn.type = "button";
+    // رمز الريال السعودي الجديد مرسوم SVG، لأن أغلب خطوط الأجهزة ما فيها الرمز
+    const RIYAL = '<svg viewBox="50 6 1124 1256" fill="currentColor" aria-hidden="true"><path d="M750 1119c-20 44-34 92-39 143l425-90c20-45 33-93 38-144zM1136 901c20-44 33-92 38-143l-331 70V693l293-62c20-44 33-93 38-143l-331 70V72c-50 28-95 66-132 111v403l-132 28V6c-51 28-96 66-132 111v525l-296 63c-20 45-34 93-39 144l335-72v171L88 1024c-20 44-33 93-38 143l375-79c31-7 57-25 74-50l69-102c7-10 11-23 11-37V749l132-28v271z"/></svg>';
     const paint = () => {
-        btn.textContent = isUSD() ? "$" : "\uFDFC";
+        btn.innerHTML = isUSD() ? "$" : RIYAL;
         btn.setAttribute("aria-label", isUSD() ? "الأسعار بالدولار — اضغط للريال" : "الأسعار بالريال — اضغط للدولار");
         btn.title = isUSD() ? "USD — دولار" : "SAR — ريال";
     };

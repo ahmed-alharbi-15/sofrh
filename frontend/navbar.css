@@ -73,6 +73,7 @@ html[data-theme="dark"] .sf-nav.scrolled{background:rgba(17,10,34,.9)}
 #dark-mode-toggle:hover,#sf-currency-toggle:hover,.sf-nav .hamburger:hover{background:rgba(255,255,255,.28)}
 #dark-mode-toggle svg,.sf-nav .hamburger svg{width:20px;height:20px}
 #sf-currency-toggle{font-family:var(--mono);font-size:18px;font-weight:700;line-height:1;cursor:pointer}
+#sf-currency-toggle svg{height:20px;width:auto}
 .auth-buttons{display:flex;gap:8px;align-items:center}
 .auth-buttons a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 18px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap;transition:background .2s}
 .auth-buttons .login{background:var(--glass);border:1px solid var(--glass-bd);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff}
