@@ -144,3 +144,8 @@ html.user-logged-in .sf-cta-signup{display:none}
   .sf-start-plan:hover,.sf-start-plan:focus-visible{transform:none}
   .sf-start-plan:hover svg,.sf-start-plan:focus-visible svg{animation:none}
 }
+
+/* فرشة الألوان على العناوين اللي بلونين (index.js) */
+.sf-intro h2,.sf-feat-txt h2{position:relative}
+.sf-brush{position:absolute;inset:0;pointer-events:none;user-select:none;background-repeat:no-repeat;-webkit-background-clip:text;background-clip:text}
+.sf-brush,.sf-brush *{color:transparent!important}
