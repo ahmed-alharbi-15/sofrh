@@ -1,164 +1,109 @@
-const BACKEND_URL = "https://sofrh-1.onrender.com";
+// ===== شيف سفرة: يساعد في الوصفات (صفحة /recipes) =====
+// الكود تحت نفسه في الملفات الثلاثة (chef.js و guide.js و traveler.js)، والمختلف بس تعريف AGENT هذا
+const AGENT = {
+  type: "chef",
+  name: "شيف سفرة",
+  short: "الشيف",
+  role: "يطبخ معك من اللي عندك",
+  open: "اسأل الشيف",
+  hello: "وش نطبخ اليوم؟",
+  intro: "قل لي وش عندك بالمطبخ أو وش مشتهي، وأطلع لك وصفات من سفرة.",
+  guest: "تقول له وش عندك بالمطبخ، ويطلع لك وصفات تناسبك.",
+  ask: "عندي دجاج وبطاط…",
+  busy: "الشيف يفكر",
+  starters: ["عندي دجاج ورز، وش أطبخ؟", "أبي حلى سهل وسريع", "عشاء خفيف بدون لحم", "فاجئني بأكلة من دولة بعيدة"],
+  more: ["عطني غيرها", "أبي شي أسهل"],
+  // بخار يطلع من القدر
+  scene: '<svg viewBox="0 0 408 88" preserveAspectRatio="xMinYMid slice"><path d="M34 96c-14-18 14-28 0-46s14-28 0-46M70 104c-14-18 14-28 0-46s14-28 0-46M106 96c-14-18 14-28 0-46s14-28 0-46M142 104c-14-18 14-28 0-46s14-28 0-46M178 96c-14-18 14-28 0-46s14-28 0-46M214 104c-14-18 14-28 0-46s14-28 0-46"/></svg>',
+  catalog: () => [...document.querySelectorAll(".foods-card")]
+    .filter((c) => !c.dataset.countryHidden && c.id)
+    .map((c) => ({
+      ref: c.id,
+      name: c.querySelector(".recipes-head span")?.textContent.trim() || "",
+      meta: [c.dataset.country, c.querySelector(".country-badge")?.textContent.replace("📍", "").trim()].filter(Boolean)[0] || "",
+      img: c.querySelector(".recipes-item")?.dataset.img || "",
+    }))
+    .filter((x) => x.name),
+  // يفتح الكرت بس، بدون ما ينزل الصفحة لمكانه
+  openPick(item, close) {
+    const btn = document.getElementById(item.ref)?.querySelector(".recipes-item");
+    if (btn) { close(); btn.click(); }
+  },
+};
 
-const CHEF_IMG_MAIN = "https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/chef-main.PNG";
-const CHEF_IMG_THINKING = "https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/chef-thinking.PNG";
-const FALLBACK_ICON = "data:image/svg+xml;utf8,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27%23F28C28%27><path d=%27M12 2a5 5 0 0 0-5 5v1H6a3 3 0 0 0-3 3v2a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-2a3 3 0 0 0-3-3h-1V7a5 5 0 0 0-5-5zm-3 16v2a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-2H9z%27/></svg>";
-
-function getLoggedUserEmail() {
-  const user = localStorage.getItem("safraUser");
-  if (!user) return null;
-  try {
-    const parsed = JSON.parse(user);
-    return parsed.email || null;
-  } catch (e) {
-    return null;
-  }
-}
-
-(function injectChefStyles() {
+(function () {
   const link = document.createElement("link");
   link.rel = "stylesheet";
-  link.href = "../aiChef/chef.css";
+  link.href = "/aiChef/chef.css";
   document.head.appendChild(link);
 })();
 
 document.addEventListener("DOMContentLoaded", () => {
-  const userEmail = getLoggedUserEmail();
-  const chefContainer = document.createElement("div");
-  chefContainer.className = "chef-widget-container";
+  const API = "https://sofrh-1.onrender.com";
+  const face = (mood) => `https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_320/${AGENT.type}-${mood}.PNG`;
+  const icon = (d, size = 20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICON = {
+    close: icon('<path d="M6 6l12 12M18 6L6 18"/>'),
+    grow: icon('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>', 18),
+    fresh: icon('<path d="M12 5v14M5 12h14"/>'),
+    send: icon('<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/>'),
+    go: icon('<path d="M14 6l-6 6 6 6"/>', 18),
+  };
+  let email = null;
+  try { email = JSON.parse(localStorage.getItem("safraUser") || "null")?.email || null; } catch (_) {}
 
-  if (!userEmail) {
-    chefContainer.innerHTML = `
-      <div class="chef-chat-box" id="chefChatBox" style="display: none;">
-        <div class="chef-header">
-          <div class="chef-info">
-            <h4>شيف سُفرة 👨‍🍳</h4>
-            <p>تنبيه</p>
-          </div>
-          <button class="chef-header-btn" id="closeChefBtn">&times;</button>
+  const root = document.createElement("div");
+  root.className = "chef-widget-container";
+  root.innerHTML = `
+    <section class="chef-chat-box" role="dialog" aria-label="${AGENT.name}" hidden>
+      <header class="chef-header">
+        <span class="chef-scene" aria-hidden="true">${AGENT.scene}</span>
+        <span class="chef-face" aria-hidden="true"><img class="calm" src="${face("main")}" alt=""><img class="think" src="${face("thinking")}" alt=""></span>
+        <div class="chef-info"><h4>${AGENT.name}</h4><p>${AGENT.role}</p></div>
+        <div class="chef-header-actions">
+          <button type="button" class="chef-header-btn" data-do="fresh" aria-label="محادثة جديدة" title="محادثة جديدة" hidden>${ICON.fresh}</button>
+          <button type="button" class="chef-header-btn grow" data-do="grow" aria-label="تكبير أو تصغير النافذة" title="تكبير / تصغير">${ICON.grow}</button>
+          <button type="button" class="chef-header-btn" data-do="close" aria-label="إغلاق" title="إغلاق">${ICON.close}</button>
         </div>
-        <div class="chef-messages" style="padding: 25px; text-align: center; color: #fff;">
-          <p style="margin-bottom: 18px; font-size: 15px; line-height: 1.6;">
-            أهلاً بك! لتتمكن من التحدث مع <b>شيف سُفرة</b>، يرجى تسجيل الدخول أولاً 🔒
-          </p>
-          <a href="/login" style="background: #F28C28; color: #fff; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">
-            تسجيل الدخول / إنشاء حساب
-          </a>
-        </div>
-      </div>
-      <button class="chef-floating-btn" id="openChefBtn" title="تحدث مع شيف سُفرة">
-        <img src="${CHEF_IMG_MAIN}" onerror="this.onerror=null; this.src='${FALLBACK_ICON}';" alt="شيف سُفرة" class="chef-btn-icon">
-        <span class="pulse-ring"></span>
-      </button>
-    `;
-  } else {
-    chefContainer.innerHTML = `
-      <div class="chef-chat-box" id="chefChatBox">
-        <div class="chef-header">
-          <div class="chef-info">
-            <div class="chef-avatar-wrapper">
-              <img src="${CHEF_IMG_MAIN}" onerror="this.onerror=null; this.src='${FALLBACK_ICON}';" alt="Chef Avatar">
-              <span class="online-indicator"></span>
-            </div>
-            <div>
-              <h4>شيف سُفرة 👨‍🍳</h4>
-              <p>مساعدك الذكي للطبخ</p>
-            </div>
-          </div>
-          <div class="chef-header-actions">
-            <button class="chef-header-btn" id="expandChefBtn" title="تكبير / تصغير">⛶</button>
-            <button class="chef-header-btn" id="closeChefBtn" title="إغلاق">&times;</button>
-          </div>
-        </div>
+      </header>
+      <div class="chef-messages" role="log" aria-live="polite"></div>
+      ${email ? `<form class="chef-input-area">
+        <textarea rows="1" maxlength="1000" placeholder="${AGENT.ask}" aria-label="اكتب رسالتك" enterkeyhint="send"></textarea>
+        <button type="submit" aria-label="إرسال" disabled>${ICON.send}</button>
+      </form>` : ""}
+    </section>
+    <button type="button" class="chef-floating-btn" aria-label="${AGENT.open}" aria-expanded="false">
+      <span class="lbl">${AGENT.open}</span><span class="pic"><img src="${face("main")}" alt=""></span>
+    </button>`;
+  document.body.appendChild(root);
 
-        <div class="chef-messages" id="chefMessages">
-          <div class="msg-row bot-row">
-            <img src="${CHEF_IMG_THINKING}" onerror="this.onerror=null; this.src='${FALLBACK_ICON}';" class="msg-avatar" alt="Chef">
-            <div class="msg bot-msg">
-              أهلاً وسهلاً بك! 👋 أنا شيف سُفرة، علمني وش المكونات اللي عندك أو وش ودك تطبخ وأنا معك خطوة بخطوة! 🍽️
-            </div>
-          </div>
-        </div>
+  const $ = (s) => root.querySelector(s);
+  const box = $(".chef-chat-box"), list = $(".chef-messages"), launcher = $(".chef-floating-btn");
+  const form = $(".chef-input-area"), input = $("textarea"), sendBtn = form && form.querySelector("button"), freshBtn = $('[data-do="fresh"]');
 
-        <div class="chef-input-area">
-          <input type="text" id="chefInput" maxlength="1000" placeholder="اكتب مكوناتك أو استفسارك هنا..." autocomplete="off">
-          <button id="sendChefBtn">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="22" y1="2" x2="11" y2="13"></line>
-              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <button class="chef-floating-btn" id="openChefBtn" title="تحدث مع شيف سُفرة">
-        <img src="${CHEF_IMG_MAIN}" onerror="this.onerror=null; this.src='${FALLBACK_ICON}';" alt="شيف سُفرة" class="chef-btn-icon">
-        <span class="pulse-ring"></span>
-      </button>
-    `;
+  // ---------- فتح وإغلاق ----------
+  function toggle(show) {
+    box.hidden = !show;
+    root.classList.toggle("open", show);
+    launcher.setAttribute("aria-expanded", show);
+    if (show) {
+      if (input && matchMedia("(hover: hover)").matches) input.focus();
+      list.scrollTop = chatHistory.length ? list.scrollHeight : 0;
+    } else if (root.contains(document.activeElement) || document.activeElement === document.body) launcher.focus({ preventScroll: true });
   }
-
-  document.body.appendChild(chefContainer);
-
-  const openChefBtn = document.getElementById("openChefBtn");
-  const closeChefBtn = document.getElementById("closeChefBtn");
-  const chefChatBox = document.getElementById("chefChatBox");
-  const expandChefBtn = document.getElementById("expandChefBtn");
-
-  // حدث فتح وإغلاق الشات بالزر العائم
-  openChefBtn.addEventListener("click", () => {
-    chefChatBox.style.display = chefChatBox.style.display === "flex" ? "none" : "flex";
+  launcher.addEventListener("click", () => toggle(true));
+  box.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); toggle(false); } });
+  root.querySelector(".chef-header-actions").addEventListener("click", (e) => {
+    const act = e.target.closest("[data-do]")?.dataset.do;
+    if (act === "close") toggle(false);
+    if (act === "grow") box.classList.toggle("expanded");
+    if (act === "fresh") fresh();
   });
+  // اسم المساعد يطلع جنب صورته بالبداية، ويختفي أول ما يبدأ ينزل بالصفحة
+  addEventListener("scroll", () => launcher.classList.add("small"), { once: true, passive: true });
 
-  // حدث إغلاق الشات بزر الإكس
-  closeChefBtn.addEventListener("click", () => {
-    chefChatBox.style.display = "none";
-  });
-
-  // حدث زر التكبير والتصغير واستعادة الحجم
-  if (expandChefBtn) {
-    expandChefBtn.addEventListener("click", () => {
-      const hasManualResize = chefChatBox.style.width || chefChatBox.style.height;
-
-      if (hasManualResize) {
-        chefChatBox.style.width = "";
-        chefChatBox.style.height = "";
-        chefChatBox.classList.remove("expanded");
-      } else {
-        chefChatBox.classList.toggle("expanded");
-      }
-    });
-  }
-
-  if (!userEmail) return;
-
-  const sendChefBtn = document.getElementById("sendChefBtn");
-  const chefInput = document.getElementById("chefInput");
-  const chefMessages = document.getElementById("chefMessages");
-
-  function buildCatalog() {
-    return [...document.querySelectorAll(".foods-card")]
-      .filter((c) => !c.dataset.countryHidden && c.id)
-      .map((c) => ({
-        ref: c.id,
-        name: c.querySelector(".recipes-head span")?.textContent.trim() || "",
-        meta: [c.dataset.country, c.querySelector(".country-badge")?.textContent.replace("📍", "").trim()].filter(Boolean)[0] || "",
-      }))
-      .filter((x) => x.name);
-  }
-  const PICK_ICON = "🍽️";
-  function openPick(item) {
-    const card = document.getElementById(item.ref);
-    const btn = card && card.querySelector(".recipes-item");
-    if (!btn) return;
-    chatBoxEl().style.display = "none";
-    btn.click(); // يفتح الكرت بس، بدون ما ينزل الصفحة لمكانه
-  }
-
-  // ===== المساعد يقترح من بطاقات الصفحة بس، ويتذكر آخر الرسائل =====
-  const chatHistory = [];
-  let catalogByRef = {};
-  const chatBoxEl = () => chefMessages.closest(".chef-chat-box");
+  // ---------- المحادثة ----------
+  let chatHistory = [], catalogByRef = {}, busy = false, session = 0;
 
   // لو Gemini كتب تنسيق (** أو # أو شرطات) نشيله عشان يطلع النص نظيف
   function cleanReply(t) {
@@ -170,140 +115,171 @@ document.addEventListener("DOMContentLoaded", () => {
       .replace(/\n{3,}/g, "\n\n")
       .trim();
   }
+  const node = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text) n.textContent = text; return n; };
+  const down = () => list.scrollTo({ top: list.scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  function chips(items, cls) {
+    const w = node("div", "chef-chips " + (cls || ""));
+    items.forEach((t) => {
+      const b = node("button", "chef-chip", t);
+      b.type = "button";
+      b.addEventListener("click", () => send(t));
+      w.appendChild(b);
+    });
+    return w;
+  }
 
-  function sendMessage() {
-    const text = chefInput.value.trim();
-    if (!text) return;
-    chefMessages.querySelectorAll(".sf-retry").forEach((b) => b.remove()); // سؤال جديد، زر الإعادة القديم ما له داعي
+  function fresh() {
+    session++;   // أي رد جاي من المحادثة القديمة ينترك
+    chatHistory = [];
+    setBusy(false);
+    list.innerHTML = "";
+    freshBtn.hidden = true;
+    const hello = node("div", "chef-hello");
+    hello.append(node("h5", "", email ? AGENT.hello : `سجّل دخولك وابدأ مع ${AGENT.short}`), node("p", "", email ? AGENT.intro : AGENT.guest));
+    if (email) hello.appendChild(chips(AGENT.starters, "start"));
+    else {
+      const a = node("a", "chef-login", "تسجيل الدخول");
+      a.href = "/login";
+      hello.appendChild(a);
+    }
+    list.appendChild(hello);
+    if (input && !box.hidden && matchMedia("(hover: hover)").matches) input.focus();
+  }
 
-    appendMessage(text, "user");
-    chefInput.value = "";
+  function setBusy(on) {
+    busy = on;
+    box.classList.toggle("thinking", on);   // الشخصية تفكر معه
+    if (sendBtn) sendBtn.disabled = on || !input.value.trim();
+  }
+
+  // اقتراح: صورة حقيقية من نفس كرت الصفحة
+  function pickCard(item) {
+    const b = node("button", "chat-pick");
+    b.type = "button";
+    const [ar, en] = item.name.split(/\s+[–-]\s+/);
+    const pic = node("span", "pic");
+    if (item.img) {
+      const im = new Image();
+      im.alt = "";
+      im.src = item.img.replace(/\/image\/upload\/(?:[a-z]+_[^/]*\/)?/, "/image/upload/f_webp,q_auto,w_200,h_200,c_fill/");
+      im.onerror = () => im.remove();
+      pic.appendChild(im);
+    }
+    const meta = item.meta.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F]/gu, "").replace(/\s+/g, " ").trim();
+    const tx = node("span", "tx");
+    tx.append(node("b", "", ar), node("small", "", meta || en || ""));
+    const go = node("span", "go");
+    go.innerHTML = ICON.go;
+    b.append(pic, tx, go);
+    b.addEventListener("click", () => AGENT.openPick(item, () => toggle(false)));
+    return b;
+  }
+
+  function say(text, who, picks) {
+    const row = node("div", `msg-row ${who}-row`);
+    row.appendChild(node("div", `msg ${who}-msg`, who === "bot" ? cleanReply(text) : text));   // نص فقط، مو HTML
+    if (picks && picks.length) {
+      const w = node("div", "chat-picks");
+      picks.forEach((p, i) => { const c = pickCard(catalogByRef[p.ref]); c.style.setProperty("--i", i); w.appendChild(c); });
+      row.appendChild(w);
+      row.appendChild(chips(AGENT.more, "more"));
+    }
+    list.appendChild(row);
+    down();
+    return row;
+  }
+
+  function send(raw) {
+    const text = String(raw || "").trim();
+    if (!text || busy || !email) return;
+    list.querySelectorAll(".chef-hello, .chef-chips.more, .sf-retry").forEach((n) => n.remove());   // سؤال جديد، الأزرار القديمة ما لها داعي
+    freshBtn.hidden = false;
+    say(text, "user");
+    input.value = "";
+    fit();
     const history = chatHistory.slice(-8);
     chatHistory.push({ role: "user", text });
-    askAgent(text, history, 1);
+    ask(text, history, 1);
   }
 
   // يرسل السؤال، ولو علق يطلع زر «حاول مرة ثانية» يعيد نفس السؤال بدون ما ينكتب من جديد
-  async function askAgent(text, history, tries) {
-    const loadingId = appendLoadingIndicator();
-    const catalog = buildCatalog();
-    catalogByRef = Object.fromEntries(catalog.map((x) => [x.ref, x]));
-    let error = "", wait = 0, data = null;
+  async function ask(text, history, tries) {
+    const mine = session;
+    setBusy(true);
+    const wait = node("div", "msg-row bot-row");
+    wait.innerHTML = `<div class="msg bot-msg chef-typing"><i></i><i></i><i></i><span>${AGENT.busy}</span></div>`;
+    list.appendChild(wait);
+    down();
+    const catalog = AGENT.catalog();
+    catalogByRef = { ...catalogByRef, ...Object.fromEntries(catalog.map((x) => [x.ref, x])) };
+    let error = "", secs = 0, data = null;
 
     for (let n = 1; ; n++) {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 75000);
       try {
-        const response = await fetch(`${BACKEND_URL}/api/chat`, {
+        const response = await fetch(`${API}/api/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           signal: ctrl.signal,
           body: JSON.stringify({
             message: text,
-            agent_type: "chef",
-            user_email: userEmail,
+            agent_type: AGENT.type,
+            user_email: email,
             catalog: catalog.map(({ ref, name, meta }) => ({ ref, name, meta })),
             history,
           }),
         });
         const out = await response.json().catch(() => ({}));
         if (response.ok && (out.status === "success" || out.status === "unauthorized")) { data = out; break; }
-        error = String(out.detail || out.reply || "حصل خطأ بسيط في تحضير الرد!");
-        wait = sfRetry.after(response.ok ? 503 : response.status, out.detail); // 200 مع busy = ضغط على Gemini
-      } catch (err) {
-        error = "تعذر الاتصال بالشيف، تأكد من اتصال الإنترنت وحاول مجدداً.";
-        wait = 0;
+        error = String(out.detail || out.reply || "صار خطأ وما وصل الرد");
+        secs = sfRetry.after(response.ok ? 503 : response.status, out.detail);   // 200 مع busy = ضغط على Gemini
+      } catch (_) {
+        error = "ما قدرنا نوصل للسيرفر، تأكد من اتصالك";
+        secs = 0;
       } finally {
         clearTimeout(timer);
       }
-      if (wait !== 0 || n >= tries) break;
-      const row = document.getElementById(loadingId);
-      if (row) row.lastElementChild.textContent = "لسه فيه ضغط، أحاول مرة ثانية…";
+      if (mine !== session) return;
+      if (secs !== 0 || n >= tries) break;
+      wait.querySelector("span").textContent = "لسه فيه ضغط، أحاول مرة ثانية";
       await sfRetry.pause(n);
+      if (mine !== session) return;
     }
-    removeLoadingIndicator(loadingId);
+    if (mine !== session) return;
+    wait.remove();
+    setBusy(false);
 
     if (!data) {
-      const row = appendMessage(error, "bot");
-      if (wait !== null) {
-        row.querySelector(".bot-msg").appendChild(sfRetry.button(() => {
-          row.remove(); // رسالة الخطأ تروح، وسؤاله يبقى مكانه
-          askAgent(text, history, sfRetry.TRIES);
-        }, wait));
-        chefMessages.scrollTop = chefMessages.scrollHeight;
+      const row = say(error, "bot");
+      row.classList.add("fail");
+      if (secs !== null) {
+        row.appendChild(sfRetry.button(() => {
+          row.remove();   // رسالة الخطأ تروح، وسؤاله يبقى مكانه
+          ask(text, history, sfRetry.TRIES);
+        }, secs));
+        down();
       }
     } else if (data.status === "success") {
       const picks = (data.picks || []).filter((p) => catalogByRef[p.ref]);
-      appendMessage(data.reply, "bot", picks);
+      say(data.reply, "bot", picks);
       chatHistory.push({ role: "bot", text: data.reply, picks: picks.map((p) => p.ref) });
-    } else {
-      appendMessage(data.reply || "سجّل دخولك أول", "bot");
-    }
+    } else say(data.reply || "سجّل دخولك أول", "bot");
   }
 
-  sendChefBtn.addEventListener("click", sendMessage);
-  chefInput.addEventListener("keypress", (e) => { if (e.key === "Enter") sendMessage(); });
-
-  function appendMessage(text, sender, picks) {
-    const row = document.createElement("div");
-    row.className = `msg-row ${sender}-row`;
-    if (sender === "bot") {
-      row.innerHTML = `<img src="${CHEF_IMG_THINKING}" onerror="this.onerror=null; this.src='${FALLBACK_ICON}';" class="msg-avatar" alt="Chef"><div class="msg bot-msg"><div class="bot-text"></div></div>`;
-      row.querySelector(".bot-text").textContent = cleanReply(text); // نص فقط، مو HTML
-      if (picks && picks.length) {
-        const list = document.createElement("div");
-        list.className = "chat-picks";
-        picks.forEach((p) => {
-          const item = catalogByRef[p.ref];
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "chat-pick";
-          const icon = document.createElement("span");
-          icon.className = "chat-pick-icon";
-          icon.textContent = PICK_ICON;
-          const body = document.createElement("span");
-          body.className = "chat-pick-body";
-          const nm = document.createElement("span");
-          nm.className = "chat-pick-name";
-          nm.textContent = item.name;
-          body.appendChild(nm);
-          if (item.meta) {
-            const mt = document.createElement("span");
-            mt.className = "chat-pick-meta";
-            mt.textContent = item.meta;
-            body.appendChild(mt);
-          }
-          const arrow = document.createElement("span");
-          arrow.className = "chat-pick-arrow";
-          arrow.textContent = "←";
-          b.append(icon, body, arrow);
-          b.addEventListener("click", () => openPick(item));
-          list.appendChild(b);
-        });
-        row.querySelector(".bot-msg").appendChild(list);
-      }
-    } else {
-      row.innerHTML = `<div class="msg user-msg"></div>`;
-      row.firstElementChild.textContent = text;
-    }
-    chefMessages.appendChild(row);
-    chefMessages.scrollTop = chefMessages.scrollHeight;
-    return row;
+  // ---------- خانة الكتابة ----------
+  function fit() {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 132) + "px";
+    sendBtn.disabled = busy || !input.value.trim();
   }
-
-  function appendLoadingIndicator() {
-    const id = "loading-" + Date.now();
-    const row = document.createElement("div");
-    row.className = "msg-row bot-row";
-    row.id = id;
-    row.innerHTML = `<img src="${CHEF_IMG_THINKING}" onerror="this.onerror=null; this.src='${FALLBACK_ICON}';" class="msg-avatar" style="animation: pulse-anim 1s infinite alternate;" alt="Chef"><div class="msg bot-msg" style="color: #F28C28;">كتابة .. 🍳</div>`;
-    chefMessages.appendChild(row);
-    chefMessages.scrollTop = chefMessages.scrollHeight;
-    return id;
+  if (form) {
+    form.addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
+    form.addEventListener("click", (e) => { if (e.target === form) input.focus(); });
+    input.addEventListener("input", fit);
+    input.addEventListener("keydown", (e) => {   // إنتر يرسل، وشفت + إنتر سطر جديد
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(input.value); }
+    });
   }
-
-  function removeLoadingIndicator(id) {
-    const el = document.getElementById(id);
-    if (el) el.remove();
-  }
+  fresh();
 });
