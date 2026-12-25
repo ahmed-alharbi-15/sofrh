@@ -12,17 +12,17 @@
 .sf-logo-panel{position:relative;overflow:hidden;border-radius:28px;background:radial-gradient(90% 70% at 50% 30%,#4A1FA8 0%,#32127A 55%,#1A0846 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:40px 24px;min-height:420px;color:#FAF5EB}
 .sf-logo-panel::after{content:"";position:absolute;width:260px;height:260px;border-radius:50%;background:#F28500;filter:blur(110px);opacity:.3;bottom:-80px;left:-60px}
 /* الشعار مرسوم قطع عشان يتفكك ويتركب (السكربت آخر about.html) */
-.sf-logo{position:relative;z-index:1;width:204px;height:auto;overflow:visible;fill:#FDFEFF}
-.sf-logo .or{fill:#F78102}
-.sf-logo .dk{fill:#32156A}
-.sf-logo path.ds:not(.dk){fill:none;stroke:#32156A;stroke-width:4.6;stroke-linecap:round}
+.sf-logo-panel .sf-logo{position:relative;z-index:1;width:204px;height:auto;overflow:visible;fill:#FDFEFF}
+.sf-logo-panel .sf-logo .or{fill:#F78102}
+.sf-logo-panel .sf-logo .dk{fill:#32156A}
+.sf-logo-panel .sf-logo path.ds:not(.dk){fill:none;stroke:#32156A;stroke-width:4.6;stroke-linecap:round}
 .sf-logo-fx{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
 .sf-logo-panel::before{content:"";position:absolute;inset:0;background:radial-gradient(80% 70% at 50% 45%,rgba(18,4,48,.35),rgba(12,2,34,.95));opacity:var(--dim,0)}
 .sf-logo-panel p b,.sf-logo-panel p span{display:inline-block;font-weight:inherit}
 /* تمر على كرت: قطعته تنوّر */
-.sf-logo .rest>g{transition:opacity .35s}
-.sf-logo[data-focus] .rest>g{opacity:.16}
-.sf-logo[data-focus=spoon] .rest>[data-k=spoon],.sf-logo[data-focus=spoon] .rest>[data-k=diamond],.sf-logo[data-focus=fork] .rest>[data-k=fork],.sf-logo[data-focus=ra] .rest>[data-k=ra],.sf-logo[data-focus=olive] .rest>[data-k=olive],.sf-logo[data-focus=olive] .rest>[data-k=dots],.sf-logo[data-focus=orbit] .rest>[data-k=orbit],.sf-logo[data-focus=track] .rest>[data-k=track],.sf-logo[data-focus=track] .rest>[data-k=fork],.sf-logo[data-focus=track] .rest>[data-k=spoon]{opacity:1}
+.sf-logo-panel .sf-logo .rest>g{transition:opacity .35s}
+.sf-logo-panel .sf-logo[data-focus] .rest>g{opacity:.16}
+.sf-logo-panel .sf-logo[data-focus=spoon] .rest>[data-k=spoon],.sf-logo-panel .sf-logo[data-focus=spoon] .rest>[data-k=diamond],.sf-logo-panel .sf-logo[data-focus=fork] .rest>[data-k=fork],.sf-logo-panel .sf-logo[data-focus=ra] .rest>[data-k=ra],.sf-logo-panel .sf-logo[data-focus=olive] .rest>[data-k=olive],.sf-logo-panel .sf-logo[data-focus=olive] .rest>[data-k=dots],.sf-logo-panel .sf-logo[data-focus=orbit] .rest>[data-k=orbit],.sf-logo-panel .sf-logo[data-focus=track] .rest>[data-k=track],.sf-logo-panel .sf-logo[data-focus=track] .rest>[data-k=fork],.sf-logo-panel .sf-logo[data-focus=track] .rest>[data-k=spoon]{opacity:1}
 .sf-story .sf-litem{transition:border-color .3s,box-shadow .3s,transform .3s}
 .sf-story .sf-litem .ic{transition:background .3s,color .3s}
 .sf-story .sf-litem.lit,.sf-story .sf-litem:hover{border-color:#F28500;box-shadow:0 14px 34px -18px rgba(242,133,0,.7);transform:translateY(-3px)}
