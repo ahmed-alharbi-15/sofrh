@@ -1360,6 +1360,70 @@ def ai_plan(req: PlanRequest, user: CurrentUser = Depends(current_user)):
     return result
 
 
+# --- عدّل الخطة: المستخدم يكتب اللي يبيه وتتعدل نفس الخطة ---
+PLAN_EDIT_DAILY_LIMIT = 20     # حد التعديلات لحاله، ما ياكل من حد الخطط الجديدة
+_plan_edit_daily = defaultdict(int)
+
+class PlanEditRequest(BaseModel):
+    country_id: str
+    country_name: str
+    budget: int = 0
+    people: int = 1
+    plan: dict
+    instruction: str
+    day: int = 0               # اليوم المفتوح قدام المستخدم
+    page_cities: list[dict] = []
+    page_recipes: list[dict] = []
+    page_events: list[dict] = []
+
+@app.post("/api/plan/edit")
+def edit_ai_plan(req: PlanEditRequest, user: CurrentUser = Depends(current_user)):
+    if not re.fullmatch(r"[a-z0-9_]{2,40}", req.country_id or ""):
+        raise HTTPException(status_code=400, detail="دولة غير صالحة")
+    name = re.sub(r"[^\w\s\-–]", "", req.country_name or "", flags=re.UNICODE).strip()[:40]
+    plan = _clean_saved_plan(req.plan or {})
+    instruction = _plan_txt(req.instruction, 200)
+    if not name or not plan["days"]:
+        raise HTTPException(status_code=400, detail="الخطة فاضية")
+    if len(instruction) < 2:
+        raise HTTPException(status_code=400, detail="اكتب وش تبي تغيّر في الخطة")
+    budget = max(0, min(req.budget, 1_000_000))
+    people = max(1, min(req.people, 20))
+    days = len(plan["days"])
+
+    day_key = (user.email, datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    with _plan_daily_lock:
+        if _plan_edit_daily[day_key] >= PLAN_EDIT_DAILY_LIMIT:
+            raise HTTPException(status_code=429, detail="وصلت الحد اليومي لتعديل الخطط، جرّب بكرة")
+        for k in [k for k in _plan_edit_daily if k[1] != day_key[1]]:
+            del _plan_edit_daily[k]
+        _plan_edit_daily[day_key] += 1
+
+    try:
+        result = ask_plan_agent(req.country_id, name, budget, people, days, None, None, [], 0,
+                                _clean_page_cities(req.page_cities),
+                                _clean_page_items(req.page_recipes),
+                                _clean_page_items(req.page_events),
+                                current_plan=plan, instruction=instruction,
+                                focus_day=req.day if 1 <= req.day <= days else 0)
+    except Exception as e:
+        raise _server_error("api/plan/edit", e)
+
+    if result["status"] == "rejected":
+        raise HTTPException(status_code=422, detail=result["note"] or "ما قدرنا ننفذ هذا التعديل، جرّب تكتبه بطريقة ثانية")
+    if result["status"] == "locked":
+        raise HTTPException(status_code=409, detail="هذي الدولة قريباً على سفرة")
+    if result["status"] == "no_cities":
+        raise HTTPException(status_code=404, detail="ما أضفنا مدن هذي الدولة بعد")
+    if result["status"] != "success":
+        with _plan_daily_lock:
+            _plan_edit_daily[day_key] = max(0, _plan_edit_daily[day_key] - 1)
+        raise HTTPException(status_code=502, detail="حصل ضغط بسيط، حاول بعد لحظات")
+    result["budget"] = max(500, min(result["budget"], 1_000_000)) if result["budget"] > 0 else budget
+    result["people"] = min(result["people"], 20) if result["people"] > 0 else people
+    return result
+
+
 # --- حفظ خطط الذكاء الاصطناعي ---
 PLAN_SAVE_MAX = 50   # أقصى عدد خطط محفوظة لكل مستخدم
 
@@ -1454,6 +1518,43 @@ def save_ai_plan(req: SavePlan, user: CurrentUser = Depends(current_user)):
     except Exception as e:
         conn.rollback()
         raise _server_error("api/plans/save", e)
+    finally:
+        cur.close()
+        conn.close()
+
+class UpdatePlan(BaseModel):
+    budget: int = 0
+    people: int = 1
+    plan: dict
+
+@app.patch("/api/plans/{plan_id}")
+def update_ai_plan(plan_id: int, req: UpdatePlan, user: CurrentUser = Depends(current_user)):
+    plan = _clean_saved_plan(req.plan or {})
+    if not plan["days"]:
+        raise HTTPException(status_code=400, detail="الخطة فاضية")
+    budget   = max(0, min(req.budget, 1_000_000))
+    people   = max(1, min(req.people, 20))
+    duration = len(plan["days"])
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        params = {"budget": budget, "people": people, "duration": duration}
+        cur.execute(
+            "UPDATE ai_plans SET plan = %s::jsonb, params = %s::jsonb WHERE id = %s AND email = %s RETURNING country_name",
+            (_plan_json.dumps(plan, ensure_ascii=False), _plan_json.dumps(params, ensure_ascii=False), plan_id, user.email))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="الخطة غير موجودة")
+        cur.execute("UPDATE favorites SET name = %s WHERE email = %s AND type = 'plan' AND item_id = %s",
+                    (f"✨ {row[0]} – {budget:,} ريال – {duration} أيام", user.email, f"ai-{plan_id}"))
+        conn.commit()
+        return {"status": "ok", "id": plan_id}
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception as e:
+        conn.rollback()
+        raise _server_error("api/plans/update", e)
     finally:
         cur.close()
         conn.close()

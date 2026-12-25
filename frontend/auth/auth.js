@@ -898,49 +898,274 @@ window.sfAiPlan = (function () {
         const query = [place, city, countryEn].filter(Boolean).join(", ");
         return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
     }
-    const ICONS = { historic: "🏛️", restaurant: "🍽️", cafe: "☕", activity: "🎉", recipe: "🥘", event: "🎟️" };
+    // ===== عرض الخطة: بطاقة سفر + تبويبات للأيام + "عدّل الخطة" =====
+    // plan = { countryId, countryName, countryPath, img, budget, people, duration, savedId, data: { summary, days, tips } }
+    const svg = (d, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+    const PATHS = {
+        historic: "M4 20h16M5 10h14l-7-6-7 6zM7 10v7M12 10v7M17 10v7",
+        restaurant: "M7 3v6.5a2 2 0 0 0 4 0V3M9 11.5V21M17 21V3c-2 1-3 3.6-3 6.5V13h3",
+        cafe: "M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V9zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v2.5M12 3v2.5",
+        activity: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5 5-2z",
+        recipe: "M4 10h16v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-5zM2.5 10h19M8 6.5h8M12 4v2.5",
+        event: "M4 7h16v3.5a1.5 1.5 0 0 0 0 3V17H4v-3.5a1.5 1.5 0 0 0 0-3V7zM14 7v2M14 11v2M14 15v2",
+        pin: "M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11zM12 12.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z",
+        edit: "M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19 4 20zM13.5 7l3.5 3.5",
+        undo: "M9 6L4.5 10.5 9 15M5 10.5h9a5 5 0 0 1 0 10h-3",
+        left: "M14.5 5.5L8 12l6.5 6.5",
+        right: "M9.5 5.5L16 12l-6.5 6.5",
+    };
+    const PLANE = "M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z";
     const LABELS = { historic: "معلم", restaurant: "مطعم", cafe: "كافيه", activity: "نشاط", recipe: "جرّب أكلة", event: "فعالية" };
+    const countWord = (n, one, two, few, many) =>
+        n === 1 ? one : n === 2 ? two : `${arDigits(n)} ${n >= 3 && n <= 10 ? few : many}`;
+    const daysWord = (n) => countWord(n, "يوم واحد", "يومين", "أيام", "يوم");
 
-    // plan = { countryName, countryPath, countryEn?, data: { summary, days, tips } }
-    function html(plan, actionsHtml) {
-        const base = plan.countryPath || "/countries";
-        const countryEn = (mapNames || {})[base.split("/").pop()] || plan.countryEn || "";
-        const days = ((plan.data && plan.data.days) || []).map((d) => {
-            const cityHref = d.city_ref ? `${base}?city=${encodeURIComponent(d.city_ref)}` : base;
-            const stops = (d.stops || []).map((st) => {
-                const kind = st.type === "place" ? st.kind : st.type;
-                const inner = `<span class="ai-stop-icon" aria-hidden="true">${ICONS[kind] || "📍"}</span><span class="ai-stop-label">${LABELS[kind] || ""}</span><span class="ai-stop-name">${esc(stripEmoji(st.name))}</span>`;
-                if (st.type === "recipe" || st.type === "event") return `<li>${openBtn(st.type, st.ref, "ai-stop", inner)}</li>`;
-                return `<li>${extLink(countryEn ? mapUrl(st.name, d.city_name, countryEn) : cityHref, "ai-stop", inner)}</li>`;
-            }).join("");
-            // خطط قديمة انحفظت قبل التحديث (صباحاً/ظهراً/مساءً)
-            const old = ["morning", "afternoon", "evening"].filter((f) => d[f]).map((f) =>
-                `<p><b>${{ morning: "صباحاً", afternoon: "ظهراً", evening: "مساءً" }[f]}:</b> ${esc(d[f])}</p>`).join("");
-            const oldLinks = [
-                d.recipe ? openBtn("recipe", d.recipe.ref, "ai-day-link", `🍽️ ${esc(d.recipe.name)}`) : "",
-                d.event ? openBtn("event", d.event.ref, "ai-day-link", `🎟️ ${esc(d.event.name)}`) : "",
-            ].filter(Boolean).join("");
-            return `
-                <article class="ai-day">
-                    <h4><span class="ai-day-num">اليوم ${arDigits(d.day)}</span> ${esc(d.title)}</h4>
-                    ${extLink(cityHref, "ai-day-city", `📍 ${esc(d.city_name)}`)}
-                    ${stops ? `<ol class="ai-stops">${stops}</ol>` : (old ? "" : '<p class="ai-rest">يوم راحة حر في المدينة</p>')}
-                    ${old}
-                    ${oldLinks ? `<div class="ai-day-links">${oldLinks}</div>` : ""}
-                </article>`;
+    let V = null;   // { plan, day, undo: [], savedJson, changed: Set, note, composing, busy, saving, ctrl, opts }
+    const planJson = (p) => JSON.stringify([p.data.days, p.data.summary, p.data.tips, p.budget, p.people]);
+    const isDirty = () => !!V && !!V.plan.savedId && planJson(V.plan) !== V.savedJson;
+    const planDays = () => V.plan.data.days || [];
+    const $ = (sel) => document.querySelector("#aiPlanModal " + sel);
+
+    function dayHtml(d) {
+        const base = V.plan.countryPath || "/countries";
+        const countryEn = (mapNames || {})[base.split("/").pop()] || "";
+        const cityHref = d.city_ref ? `${base}?city=${encodeURIComponent(d.city_ref)}` : base;
+        const stops = (d.stops || []).map((st) => {
+            const kind = st.type === "place" ? st.kind : st.type;
+            const card = st.type === "recipe" || st.type === "event";
+            const inner = `<span class="aip-ic">${svg(PATHS[kind] || PATHS.pin)}</span>
+                <span class="aip-tx"><small>${LABELS[kind] || ""}</small><b>${esc(stripEmoji(st.name))}</b></span>
+                ${svg(card ? PATHS.left : PATHS.pin, "aip-go")}`;
+            return `<li>${card ? openBtn(st.type, st.ref, "aip-stop", inner)
+                : extLink(countryEn ? mapUrl(st.name, d.city_name, countryEn) : cityHref, "aip-stop", inner)}</li>`;
         }).join("");
-        const tips = ((plan.data && plan.data.tips) || []).map((t) => `<li>${esc(t)}</li>`).join("");
-        return `<h3>خطتك في ${esc(plan.countryName)}</h3>
-                    ${actionsHtml ? `<div class="ai-plan-actions">${actionsHtml}</div>` : ""}
-                    <p class="ai-plan-summary">${esc(plan.data && plan.data.summary)}</p>
-                    <p class="ai-plan-hint">اضغط على أي مكان يفتح لك موقعه في الخريطة، والأكلات والفعاليات تنفتح لك هنا.</p>
-                    ${days}
-                    ${tips ? `<h4>نصائح</h4><ul class="ai-plan-tips">${tips}</ul>` : ""}
-                    <p class="ai-plan-note">الخطة مقترحة بالذكاء الاصطناعي من أماكن سفرة، تأكد من الأسعار والمواعيد قبل الحجز.</p>`;
+        // خطط قديمة انحفظت قبل التحديث (صباحاً/ظهراً/مساءً)
+        const old = ["morning", "afternoon", "evening"].filter((f) => d[f]).map((f) =>
+            `<p class="aip-old"><b>${{ morning: "صباحاً", afternoon: "ظهراً", evening: "مساءً" }[f]}:</b> ${esc(d[f])}</p>`).join("");
+        const oldCards = ["recipe", "event"].filter((f) => d[f] && d[f].ref).map((f) =>
+            `<li>${openBtn(f, d[f].ref, "aip-stop", `<span class="aip-ic">${svg(PATHS[f])}</span><span class="aip-tx"><small>${LABELS[f]}</small><b>${esc(stripEmoji(d[f].name))}</b></span>${svg(PATHS.left, "aip-go")}`)}</li>`).join("");
+        const route = stops + oldCards;
+        return `<div class="aip-day-head">
+                <h4>${esc(d.title) || `اليوم ${arDigits(d.day)}`}</h4>
+                ${extLink(cityHref, "aip-city", `${svg(PATHS.pin)}${esc(stripEmoji(d.city_name))}`)}
+            </div>
+            ${old}
+            ${route ? `<ol class="aip-route">${route}</ol>` : (old ? "" : '<p class="aip-rest">يوم راحة حر في المدينة، بدون برنامج.</p>')}`;
     }
 
-    // نافذة الخطة — opts: { onClose(), onClick(event) }
-    function modal(bodyHtml, opts) {
+    function viewHtml() {
+        const p = V.plan, days = planDays();
+        const cities = [...new Set(days.map((d) => stripEmoji(d.city_name).split(/\s+[–-]\s+/)[0]).filter(Boolean))];
+        const field = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+        const tips = (p.data.tips || []).map((t) => `<li>${esc(t)}</li>`).join("");
+        return `<dl class="aip-ticket">
+                ${field("DAYS", daysWord(days.length))}
+                ${p.people ? field("PAX", countWord(p.people, "مسافر واحد", "مسافرين", "مسافرين", "مسافر")) : ""}
+                ${p.budget > 1 ? field("BUDGET", `${Number(p.budget).toLocaleString("en-US")} ﷼`) : ""}
+                ${field("CITIES", esc(cities.length > 2 ? `${cities.slice(0, 2).join("، ")} +${arDigits(cities.length - 2)}` : cities.join("، ")))}
+            </dl>
+            <p class="aip-summary">${esc(p.data.summary)}</p>
+            <div class="aip-tabs" role="tablist" aria-label="أيام الخطة">
+                ${days.map((d, i) => `<button type="button" role="tab" id="aipTab${i}" data-day="${i}" aria-controls="aipDay"><small>يوم</small><b>${arDigits(d.day)}</b>${V.changed.has(d.day) ? '<i title="تعدّل"></i>' : ""}</button>`).join("")}
+            </div>
+            <section class="aip-day" id="aipDay" role="tabpanel" tabindex="0"></section>
+            ${days.length > 1 ? `<div class="aip-step">
+                <button type="button" data-step="-1">${svg(PATHS.right)}<span></span></button>
+                <button type="button" data-step="1"><span></span>${svg(PATHS.left)}</button>
+            </div>` : ""}
+            ${tips ? `<div class="aip-tips"><h4>نصائح لرحلتك</h4><ul>${tips}</ul></div>` : ""}
+            <p class="aip-legal">الخطة مقترحة بالذكاء الاصطناعي من أماكن سفرة، تأكد من الأسعار والمواعيد قبل الحجز.</p>`;
+    }
+
+    function footHtml() {
+        const saved = V.plan.savedId && !isDirty();
+        const saveText = V.saving ? "جاري الحفظ…" : saved ? "محفوظة في خطتي Ai" : V.plan.savedId ? "احفظ التعديل" : "احفظ الخطة";
+        const n = planDays()[V.day]?.day || 1;
+        const chips = ["خلها أرخص", `غيّر اليوم ${arDigits(n)}`, "زوّد كافيهات ومطاعم", ...(planDays().length > 1 ? ["قلل الأيام"] : ["زوّد يوم"])];
+        const note = V.note && !V.busy ? `<div class="aip-note" role="status"><span>${esc(V.note)}</span>
+                ${V.undo.length ? `<button type="button" class="aip-undo">${svg(PATHS.undo)}تراجع</button>` : ""}</div>` : "";
+        if (V.busy) return `<div class="aip-busy" role="status"><span>نعدّل خطتك…</span><span class="aip-fly">${svg(PLANE)}</span></div>`;
+        if (V.composing) return `${note}<form class="aip-form" autocomplete="off">
+                <div class="aip-chips">${chips.map((c) => `<button type="button" data-ask="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+                <div class="aip-field">
+                    <input type="text" maxlength="200" enterkeyhint="send" aria-label="وش تبي تغيّر في الخطة؟" placeholder="اكتب التغيير، مثل: خل اليوم الثاني أهدى">
+                    <button type="submit">عدّل</button>
+                    <button type="button" class="aip-cancel" aria-label="إلغاء التعديل">✕</button>
+                </div>
+            </form>`;
+        return `${note}<div class="aip-actions">
+                <button type="button" class="ai-plan-save"${saved || V.saving ? " disabled" : ""}>${saveText}</button>
+                <button type="button" class="aip-edit">${svg(PATHS.edit)}عدّل الخطة</button>
+            </div>`;
+    }
+    function renderFoot() {
+        const f = $(".ai-plan-foot");
+        if (!f || !V) return;
+        f.hidden = false;
+        f.innerHTML = footHtml();
+        $(".ai-plan-body").classList.toggle("is-busy", !!V.busy);
+        if (V.composing && !V.busy) f.querySelector("input").focus({ preventScroll: true });
+    }
+    function setDay(i, focusTab) {
+        const days = planDays();
+        V.day = Math.max(0, Math.min(i, days.length - 1));
+        document.querySelectorAll("#aiPlanModal .aip-tabs [role=tab]").forEach((t, k) => {
+            const on = k === V.day;
+            t.setAttribute("aria-selected", on ? "true" : "false");
+            t.tabIndex = on ? 0 : -1;
+            if (on) {
+                const rail = t.parentElement;   // نوسّط التبويب بدون ما ننزّل النافذة
+                rail.scrollTo({ left: t.offsetLeft - (rail.clientWidth - t.offsetWidth) / 2, behavior: "smooth" });
+                if (focusTab) t.focus({ preventScroll: true });
+            }
+        });
+        const box = $("#aipDay");
+        box.setAttribute("aria-labelledby", "aipTab" + V.day);
+        box.innerHTML = dayHtml(days[V.day]);
+        box.classList.remove("in"); void box.offsetWidth; box.classList.add("in");
+        document.querySelectorAll("#aiPlanModal .aip-step button").forEach((b) => {
+            const to = days[V.day + Number(b.dataset.step)];
+            b.style.visibility = to ? "visible" : "hidden";
+            if (to) b.querySelector("span").textContent = `اليوم ${arDigits(to.day)}`;
+        });
+        if (V.composing) {   // اقتراح "غيّر اليوم" يتبع اليوم المفتوح بدون ما نمسح اللي كتبه
+            const chip = document.querySelectorAll("#aiPlanModal .aip-chips button")[1];
+            if (chip) chip.textContent = chip.dataset.ask = `غيّر اليوم ${arDigits(days[V.day].day)}`;
+        }
+    }
+    function render(day) {
+        modal(viewHtml(), null, `خطتك في ${esc(V.plan.countryName)}`);
+        setDay(day);
+        renderFoot();
+    }
+
+    async function show(plan, opts) {
+        await loadMapNames();
+        V = { plan, day: 0, undo: [], savedJson: "", changed: new Set(), note: "", composing: false, busy: false, saving: false, opts: opts || {} };
+        if (plan.savedId) V.savedJson = planJson(plan);
+        render(0);
+        $(".ai-plan-body").scrollTop = 0;
+    }
+
+    async function savePlan() {
+        const view = V, plan = V.plan;
+        if (view.saving || view.busy || (plan.savedId && !isDirty())) return;
+        view.saving = true;
+        renderFoot();
+        let msg = "", ok = false;
+        try {
+            const body = plan.savedId
+                ? { budget: plan.budget, people: plan.people, plan: plan.data }
+                : { country_id: plan.countryId, country_name: plan.countryName, img: plan.img || "", budget: plan.budget, people: plan.people, duration: plan.data.days.length, plan: plan.data };
+            const res = await fetch(`${API}/api/plans/${plan.savedId || "save"}`, {
+                method: plan.savedId ? "PATCH" : "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            ok = res.ok;
+            if (ok) {
+                msg = plan.savedId ? "انحفظ التعديل" : "انحفظت الخطة في خطتي Ai بملفك الشخصي";
+                plan.savedId = data.id;
+                view.savedJson = planJson(plan);
+                view.note = "";
+                view.undo = [];
+                view.changed.clear();
+            } else msg = data.detail || "ما قدرنا نحفظ الخطة، حاول مرة ثانية";
+        } catch (_) { msg = "تعذر الاتصال بالسيرفر"; }
+        view.saving = false;
+        showToast(msg, ok ? "success" : "error");
+        if (ok && view.opts.onSaved) view.opts.onSaved(plan);
+        if (V === view) {
+            if (ok) document.querySelectorAll("#aiPlanModal .aip-tabs i").forEach((x) => x.remove());
+            renderFoot();
+        }
+    }
+
+    async function askEdit(text) {
+        const view = V, plan = V.plan;
+        const ask = String(text || "").trim();
+        if (view.busy || view.saving) return;
+        if (ask.length < 2) { $(".aip-form input")?.focus(); return; }
+        view.busy = true;
+        view.ctrl = new AbortController();
+        const timer = setTimeout(() => view.ctrl.abort(), 90000);
+        renderFoot();
+        let error = "";
+        try {
+            const page = await readCountry(plan.countryPath);
+            const res = await fetch(API + "/api/plan/edit", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                signal: view.ctrl.signal,
+                body: JSON.stringify({
+                    country_id: plan.countryId, country_name: plan.countryName,
+                    budget: plan.budget || 0, people: plan.people || 1,
+                    plan: { summary: plan.data.summary, days: plan.data.days, tips: plan.data.tips },
+                    instruction: ask, day: planDays()[view.day].day,
+                    page_cities: page.cities, page_recipes: page.recipes, page_events: page.events,
+                }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (V !== view) return;
+            if (!res.ok || !Array.isArray(data.days) || !data.days.length) error = data.detail || "صار خطأ، حاول مرة ثانية";
+            else {
+                view.undo.push({ data: plan.data, budget: plan.budget, people: plan.people, changed: view.changed, note: view.note });
+                plan.data = { summary: data.summary, days: data.days, tips: data.tips };
+                plan.budget = data.budget;
+                plan.people = data.people;
+                plan.duration = data.days.length;
+                view.changed = new Set(data.changed_days || []);
+                view.note = data.note || "تعدلت الخطة";
+            }
+        } catch (_) {
+            if (V !== view) return;
+            error = "تعذر الاتصال بالسيرفر، حاول بعد لحظات";
+        } finally {
+            clearTimeout(timer);
+            view.busy = false;
+        }
+        if (error) {
+            renderFoot();
+            const input = $(".aip-form input");
+            if (input) input.value = ask;   // ما يضيع اللي كتبه
+            showToast(error, "error");
+            return;
+        }
+        view.composing = false;
+        const first = planDays().findIndex((d) => view.changed.has(d.day));
+        render(view.changed.has(planDays()[view.day]?.day) || first < 0 ? view.day : first);
+        if (view.opts.onChange) view.opts.onChange(plan);
+    }
+
+    function undoEdit() {
+        const last = V.undo.pop();
+        if (!last) return;
+        Object.assign(V.plan, { data: last.data, budget: last.budget, people: last.people, duration: last.data.days.length });
+        V.changed = last.changed;
+        V.note = last.note;
+        render(V.day);
+        if (V.opts.onChange) V.opts.onChange(V.plan);
+    }
+
+    function onPlanClick(ev) {
+        const t = ev.target;
+        const tab = t.closest("[data-day]"), step = t.closest("[data-step]"), ask = t.closest("[data-ask]");
+        if (tab) setDay(Number(tab.dataset.day));
+        else if (step) {
+            setDay(V.day + Number(step.dataset.step));
+            const body = $(".ai-plan-body"), rail = $(".aip-tabs");
+            if (rail.offsetTop < body.scrollTop) body.scrollTo({ top: rail.offsetTop, behavior: "smooth" });
+        }
+        else if (ask) askEdit(ask.dataset.ask);
+        else if (t.closest(".aip-edit")) { V.composing = true; renderFoot(); }
+        else if (t.closest(".aip-cancel")) { V.composing = false; renderFoot(); }
+        else if (t.closest(".aip-undo")) undoEdit();
+        else if (t.closest(".ai-plan-save")) savePlan();
+    }
+
+    // نافذة الخطة (والتحميل والأخطاء قبلها) — opts: { onClose() }
+    function modal(bodyHtml, opts, title) {
         let m = document.getElementById("aiPlanModal");
         if (!m) {
             m = document.createElement("div");
@@ -948,31 +1173,49 @@ window.sfAiPlan = (function () {
             m.className = "ai-plan-modal";
             m.setAttribute("role", "dialog");
             m.setAttribute("aria-modal", "true");
-            m.innerHTML = '<div class="ai-plan-box"><button type="button" class="ai-plan-close" aria-label="إغلاق">✕</button><div class="ai-plan-body"></div></div>';
+            m.setAttribute("aria-label", "خطة الرحلة");
+            m.innerHTML = `<div class="ai-plan-box">
+                    <header class="ai-plan-head"><div><span class="aip-eyebrow">TRAVEL PASS</span><h3></h3></div><button type="button" class="ai-plan-close" aria-label="إغلاق">✕</button></header>
+                    <div class="ai-plan-body"></div>
+                    <footer class="ai-plan-foot" hidden></footer>
+                </div>`;
             m.addEventListener("click", (ev) => {
-                const o = m._sfOpts || {};
                 if (ev.target === m || ev.target.closest(".ai-plan-close")) { close(); return; }
                 const open = ev.target.closest("[data-sf-open]");
                 if (open) { openDetail(open.dataset.sfOpen, open.dataset.ref); return; }
-                if (o.onClick) o.onClick(ev);
+                if (V) onPlanClick(ev);
+            });
+            m.addEventListener("submit", (ev) => {
+                ev.preventDefault();
+                if (V) askEdit(m.querySelector(".aip-form input").value);
+            });
+            m.addEventListener("keydown", (ev) => {
+                if (!V || ev.target.getAttribute("role") !== "tab") return;
+                const to = { ArrowLeft: V.day + 1, ArrowRight: V.day - 1, Home: 0, End: planDays().length - 1 }[ev.key];
+                if (to === undefined) return;
+                ev.preventDefault();
+                setDay(to, true);
             });
             document.body.appendChild(m);
         }
-        m._sfOpts = opts || m._sfOpts || {};
+        if (opts) m._sfOpts = opts;
+        if (!title) { V = null; m.querySelector(".ai-plan-foot").hidden = true; }   // تحميل أو خطأ
+        m.querySelector("h3").innerHTML = title || "خطتك بالذكاء الاصطناعي";
         m.querySelector(".ai-plan-body").innerHTML = bodyHtml;
         return m;
     }
-    function close() {
+    function close(force) {
         const m = document.getElementById("aiPlanModal");
-        if (!m) return;
-        const o = m._sfOpts || {};
+        if (!m || document.getElementById("safra-confirm")) return;
+        if (force !== true && isDirty()) {
+            showConfirm("عندك تعديل ما حفظته على الخطة، تطلع بدون ما تحفظه؟", () => close(true));
+            return;
+        }
+        if (V && V.ctrl) V.ctrl.abort();
+        const o = { ...(m._sfOpts || {}), ...((V && V.opts) || {}) };
+        V = null;
         m.remove();
         if (o.onClose) o.onClose();
-    }
-
-    async function show(plan, actionsHtml, opts) {
-        await loadMapNames();
-        modal(html(plan, actionsHtml), opts);
     }
 
     // يفتح خطة محفوظة (ai_plans) بنفس الصفحة — countryPathOf(country_id) يرجع مسار صفحة الدولة
@@ -1015,6 +1258,29 @@ window.sfAiPlan = (function () {
                 .catch((e) => { delete pages[path]; throw e; });
         }
         return pages[path];
+    }
+    // صفحة الدولة: المدن (مع أماكنها) والأكلات والفعاليات ومعرّفاتها — منها بس تنبني الخطة وتتعدل
+    async function readCountry(path) {
+        const empty = { cities: [], recipes: [], events: [] };
+        try {
+            const doc = await loadPage(path);
+            const refFrom = (el, key) => {
+                try { return new URL(el?.getAttribute("href") || "", location.origin).searchParams.get(key) || ""; } catch (_) { return ""; }
+            };
+            const items = (cls, btn, key) => [...doc.querySelectorAll("." + cls)].map((el) => ({
+                ref: refFrom(el.querySelector(btn), key),
+                name: el.querySelector(".name-" + cls)?.textContent.trim() || "",
+            })).filter((x) => x.ref && x.name);
+            const cities = [...doc.querySelectorAll(".cite")].map((el) => {
+                const m = (el.querySelector(".save-btn")?.getAttribute("onclick") || "").match(/saveItem\('city',\s*'([^']+)'/);
+                const d = el.dataset;
+                return {
+                    ref: m ? m[1] : "", name: d.name || el.querySelector(".name")?.textContent.trim() || "", img: d.img || "", desc: d.desc || "",
+                    historic: d.historic || "", restaurants: d.restaurants || "", cafes: d.cafes || "", events: d.events || "",
+                };
+            }).filter((c) => c.name);
+            return { cities, recipes: items("foods", "a.for-more-btn", "recipe"), events: items("event", "a.event-btn", "event") };
+        } catch (_) { return empty; }
     }
     const splitPipe = (raw) => String(raw || "").split("|").map((x) => x.trim()).filter(Boolean);
     // المقادير × الكمية — نفس حساب نافذة الوصفات (recipes.js): رقم + وحدة + تقريبها بالملعقة أو الكوب
@@ -1182,7 +1448,7 @@ window.sfAiPlan = (function () {
         if (det) det.remove(); else close();
     });
 
-    return { esc, html, modal, close, show, openSaved, openDetail, openCity, loadMapNames };
+    return { esc, modal, close, show, openSaved, openDetail, openCity, readCountry };
 })();
 
 function resolveImg(src) {

@@ -325,7 +325,7 @@ async function openAiPlanHere(itemId) {
     const planId = String(itemId).slice(3);
     if (!window.sfAiPlan) { window.location.href = `/plan?ai=${planId}`; return; }
     const plan = await sfAiPlan.openSaved(planId, aiPlanCountryPath);
-    if (plan && document.getElementById("aiPlanModal")) sfAiPlan.show(plan, "");
+    if (plan && document.getElementById("aiPlanModal")) sfAiPlan.show(plan, { onSaved: () => renderFavorites() });   // اسم الخطة ممكن يتغير بعد التعديل
 }
 
 // حذف من المفضلة

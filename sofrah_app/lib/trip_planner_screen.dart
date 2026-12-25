@@ -1710,17 +1710,100 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
   Map<String, dynamic>? _plan;
   String? _error;
   bool _saving = false;
-  bool _saved = false;
-  late String _countryEn = widget.countryEn;
+  bool _saved = false; // محفوظة وما فيها تعديل جديد
 
-  static const _icons = {'historic': '🏛️', 'restaurant': '🍽️', 'cafe': '☕', 'activity': '🎉', 'recipe': '🥘', 'event': '🎟️'};
+  // تتعبّى من الشاشة اللي قبل، أو من الخطة المحفوظة
+  late int? _savedId = widget.savedId;
+  late String _countryId = widget.countryId;
+  late String _countryName = widget.countryName;
+  late String _countryEn = widget.countryEn;
+  late String _sitePath = widget.sitePath;
+  late int _budget = widget.budget;
+  late int _people = widget.people;
+
+  // التبويبات والتعديل
+  int _day = 0;
+  Set<int> _changed = {};
+  String _note = '';
+  bool _composing = false;
+  bool _editing = false;
+  final List<({Map<String, dynamic> plan, int budget, int people, bool saved, Set<int> changed, String note})> _undo = [];
+  final _ask = TextEditingController();
+  final _askFocus = FocusNode();
+  final _tabs = ScrollController();
+
+  static const _icons = {
+    'historic': Icons.account_balance_outlined,
+    'restaurant': Icons.restaurant,
+    'cafe': Icons.local_cafe_outlined,
+    'activity': Icons.explore_outlined,
+    'recipe': Icons.soup_kitchen_outlined,
+    'event': Icons.confirmation_number_outlined,
+  };
   static const _labels = {'historic': 'معلم', 'restaurant': 'مطعم', 'cafe': 'كافيه', 'activity': 'نشاط', 'recipe': 'جرّب أكلة', 'event': 'فعالية'};
+
+  List<Map<String, dynamic>> get _days =>
+      (_plan?['days'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  int _dayNo(int i) => int.tryParse('${_days[i]['day']}') ?? i + 1;
 
   @override
   void initState() {
     super.initState();
     _load();
   }
+
+  @override
+  void dispose() {
+    _ask.dispose();
+    _askFocus.dispose();
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  static String _detail(dynamic data, String fallback) =>
+      (data is Map && data['detail'] is String) ? data['detail'] as String : fallback;
+
+  Future<(int, dynamic)> _send(String method, String path, Map<String, dynamic> body, int seconds) async {
+    final req = http.Request(method, Uri.parse('$_kAiApi$path'))
+      ..headers.addAll(await UserSession.authHeaders(json: true))
+      ..body = jsonEncode(body);
+    final res = await http.Response.fromStream(await req.send().timeout(Duration(seconds: seconds)))
+        .timeout(Duration(seconds: seconds));
+    await UserSession.handleUnauthorized(res.statusCode);
+    return (res.statusCode, jsonDecode(utf8.decode(res.bodyBytes)));
+  }
+
+  // نفس الموقع: الخطة تنبني وتتعدل من مدن وأكلات وفعاليات صفحة الدولة بس
+  Future<Map<String, dynamic>> _pageLists() async {
+    var page = const SiteCountryPage();
+    try {
+      if (_sitePath.isNotEmpty) page = await SiteContent.country(_sitePath);
+    } catch (_) {}
+    return {'page_cities': page.cities, 'page_recipes': page.recipes, 'page_events': page.events};
+  }
+
+  // الخطط المحفوظة والمسودات ما معها مسار الدولة واسمها بالإنجليزي: نجيبها من قائمة الدول
+  Future<void> _fillCountry() async {
+    if (_sitePath.isNotEmpty && _countryEn.isNotEmpty) return;
+    try {
+      final c = (await fetchPlanCountries()).where((c) => c.id == _countryId).firstOrNull;
+      if (c == null) return;
+      _sitePath = c.sitePath;
+      _countryEn = c.nameEn;
+    } catch (_) {}
+  }
+
+  Future<void> _storeDraft() async => AiPlanDraft.store({
+        'email': await UserSession.getUserEmail() ?? '',
+        'countryId': _countryId,
+        'countryName': _countryName,
+        'countryEn': _countryEn,
+        'img': widget.img,
+        'budget': _budget,
+        'people': _people,
+        'duration': _days.length,
+        'plan': _plan,
+      });
 
   Future<void> _load() async {
     setState(() {
@@ -1733,54 +1816,33 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
     }
     if (widget.draft != null) {
       setState(() => _plan = widget.draft);
+      await _fillCountry();
       return;
     }
     try {
-      // نفس الموقع: الخطة تنبني من مدن وأكلات وفعاليات صفحة الدولة بس
-      var page = const SiteCountryPage();
-      try {
-        if (widget.sitePath.isNotEmpty) page = await SiteContent.country(widget.sitePath);
-      } catch (_) {}
-      final res = await http
-          .post(
-            Uri.parse('$_kAiApi/api/plan'),
-            headers: await UserSession.authHeaders(json: true),
-            body: jsonEncode({
-              'country_id': widget.countryId,
-              'country_name': widget.countryName,
-              'budget': widget.budget,
-              'people': widget.people,
-              'duration': widget.duration,
-              'trip_type': widget.tripType,
-              'hotel_stars': widget.hotelStars,
-              'activities': widget.activities,
-              'estimated_cost': widget.estimatedCost,
-              'page_cities': page.cities,
-              'page_recipes': page.recipes,
-              'page_events': page.events,
-            }),
-          )
-          .timeout(const Duration(seconds: 90));
-      await UserSession.handleUnauthorized(res.statusCode);
-      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      final (status, data) = await _send(
+          'POST',
+          '/api/plan',
+          {
+            'country_id': _countryId,
+            'country_name': _countryName,
+            'budget': _budget,
+            'people': _people,
+            'duration': widget.duration,
+            'trip_type': widget.tripType,
+            'hotel_stars': widget.hotelStars,
+            'activities': widget.activities,
+            'estimated_cost': widget.estimatedCost,
+            ...await _pageLists(),
+          },
+          90);
       if (!mounted) return;
-      if (res.statusCode != 200) {
-        setState(() => _error = (data is Map && data['detail'] is String) ? data['detail'] : 'صار خطأ، حاول مرة ثانية');
+      if (status != 200) {
+        setState(() => _error = _detail(data, 'صار خطأ، حاول مرة ثانية'));
         return;
       }
-      final plan = Map<String, dynamic>.from(data as Map);
-      setState(() => _plan = plan);
-      await AiPlanDraft.store({
-        'email': await UserSession.getUserEmail() ?? '',
-        'countryId': widget.countryId,
-        'countryName': widget.countryName,
-        'countryEn': widget.countryEn,
-        'img': widget.img,
-        'budget': widget.budget,
-        'people': widget.people,
-        'duration': widget.duration,
-        'plan': plan,
-      });
+      setState(() => _plan = Map<String, dynamic>.from(data as Map));
+      await _storeDraft();
     } catch (_) {
       if (mounted) setState(() => _error = 'تعذر الاتصال بالسيرفر، حاول بعد لحظات');
     }
@@ -1795,17 +1857,16 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
       final data = jsonDecode(utf8.decode(res.bodyBytes));
       if (!mounted) return;
       if (res.statusCode != 200 || data is! Map || data['plan'] is! Map) {
-        setState(() => _error = (data is Map && data['detail'] is String) ? data['detail'] : 'تعذر فتح الخطة');
+        setState(() => _error = _detail(data, 'تعذر فتح الخطة'));
         return;
       }
-      if (_countryEn.isEmpty) {
-        // اسم الدولة بالإنجليزي عشان روابط الخريطة تطلع نفس الموقع
-        try {
-          final all = await fetchPlanCountries();
-          _countryEn = all.where((c) => c.id == data['country_id']).firstOrNull?.nameEn ?? '';
-        } catch (_) {}
-        if (!mounted) return;
-      }
+      final params = data['params'] is Map ? data['params'] as Map : const {};
+      _countryId = '${data['country_id'] ?? ''}';
+      _countryName = '${data['country_name'] ?? _countryName}';
+      _budget = (params['budget'] as num?)?.toInt() ?? 0;
+      _people = (params['people'] as num?)?.toInt() ?? 0;
+      await _fillCountry();
+      if (!mounted) return;
       setState(() {
         _saved = true;
         _plan = Map<String, dynamic>.from(data['plan'] as Map);
@@ -1817,41 +1878,149 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
 
   Future<void> _save() async {
     final plan = _plan;
-    if (plan == null || _saving || _saved) return;
+    if (plan == null || _saving || _saved || _editing) return;
     setState(() => _saving = true);
-    String msg;
+    final update = _savedId != null;
+    var msg = 'تعذر الاتصال بالسيرفر';
     var ok = false;
     try {
-      final res = await http
-          .post(
-            Uri.parse('$_kAiApi/api/plans/save'),
-            headers: await UserSession.authHeaders(json: true),
-            body: jsonEncode({
-              'country_id': widget.countryId,
-              'country_name': widget.countryName,
+      final (status, data) = await _send(
+          update ? 'PATCH' : 'POST',
+          update ? '/api/plans/$_savedId' : '/api/plans/save',
+          {
+            'budget': _budget,
+            'people': _people,
+            'plan': plan,
+            if (!update) ...{
+              'country_id': _countryId,
+              'country_name': _countryName,
               'img': widget.img,
-              'budget': widget.budget,
-              'people': widget.people,
-              'duration': widget.duration,
-              'plan': plan,
-            }),
-          )
-          .timeout(const Duration(seconds: 30));
-      await UserSession.handleUnauthorized(res.statusCode);
-      final data = jsonDecode(utf8.decode(res.bodyBytes));
-      if (res.statusCode == 200) {
-        _saved = ok = true;
-        msg = 'انحفظت الخطة في خطتي Ai بملفك الشخصي';
-        await AiPlanDraft.clear();
+              'duration': _days.length,
+            },
+          },
+          30);
+      ok = status == 200;
+      if (ok) {
+        _savedId = (data['id'] as num?)?.toInt() ?? _savedId;
+        _saved = true;
+        _undo.clear();
+        _changed = {};
+        _note = '';
+        msg = update ? 'انحفظ التعديل' : 'انحفظت الخطة في خطتي Ai بملفك الشخصي';
+        if (!update) await AiPlanDraft.clear();
       } else {
-        msg = (data is Map && data['detail'] is String) ? data['detail'] : 'ما قدرنا نحفظ الخطة، حاول مرة ثانية';
+        msg = _detail(data, 'ما قدرنا نحفظ الخطة، حاول مرة ثانية');
       }
-    } catch (_) {
-      msg = 'تعذر الاتصال بالسيرفر';
-    }
+    } catch (_) {}
     if (!mounted) return;
     setState(() => _saving = false);
     SfToast.show(context, msg, type: ok ? SfToastType.success : SfToastType.error);
+  }
+
+  // ── عدّل الخطة
+  Future<void> _edit(String text) async {
+    final plan = _plan;
+    final ask = text.trim();
+    if (plan == null || _editing || _saving) return;
+    if (ask.length < 2) {
+      _askFocus.requestFocus();
+      return;
+    }
+    _askFocus.unfocus();
+    setState(() => _editing = true);
+    String? error;
+    try {
+      final (status, data) = await _send(
+          'POST',
+          '/api/plan/edit',
+          {
+            'country_id': _countryId,
+            'country_name': _countryName,
+            'budget': _budget,
+            'people': _people < 1 ? 1 : _people,
+            'plan': {'summary': plan['summary'], 'days': plan['days'], 'tips': plan['tips']},
+            'instruction': ask,
+            'day': _dayNo(_day),
+            ...await _pageLists(),
+          },
+          90);
+      if (!mounted) return;
+      if (status != 200 || data is! Map || (data['days'] as List? ?? const []).isEmpty) {
+        error = _detail(data, 'صار خطأ، حاول مرة ثانية');
+      } else {
+        _undo.add((plan: plan, budget: _budget, people: _people, saved: _saved, changed: _changed, note: _note));
+        _plan = {'summary': data['summary'], 'days': data['days'], 'tips': data['tips']};
+        _budget = (data['budget'] as num?)?.toInt() ?? _budget;
+        _people = (data['people'] as num?)?.toInt() ?? _people;
+        _changed = {for (final d in data['changed_days'] as List? ?? const []) (d as num).toInt()};
+        _note = '${data['note'] ?? ''}'.trim().isEmpty ? 'تعدلت الخطة' : '${data['note']}';
+        _saved = false;
+        _composing = false;
+        _ask.clear();
+        final count = _days.length;
+        if (_day >= count || !_changed.contains(_dayNo(_day))) {
+          final first = [for (var i = 0; i < count; i++) i].where((i) => _changed.contains(_dayNo(i))).firstOrNull;
+          _day = first ?? _day.clamp(0, count - 1);
+        }
+      }
+    } catch (_) {
+      if (!mounted) return;
+      error = 'تعذر الاتصال بالسيرفر، حاول بعد لحظات';
+    }
+    setState(() => _editing = false);
+    if (error != null) {
+      _ask.text = ask; // ما يضيع اللي كتبه
+      SfToast.show(context, error, type: SfToastType.error);
+      return;
+    }
+    _centerTab();
+    if (_savedId == null) await _storeDraft();
+  }
+
+  void _undoEdit() {
+    if (_undo.isEmpty) return;
+    final last = _undo.removeLast();
+    setState(() {
+      _plan = last.plan;
+      _budget = last.budget;
+      _people = last.people;
+      _saved = last.saved;
+      _changed = last.changed;
+      _note = last.note;
+      _day = _day.clamp(0, _days.length - 1);
+    });
+    _centerTab();
+    if (_savedId == null) _storeDraft();
+  }
+
+  void _goDay(int i) {
+    if (i < 0 || i >= _days.length || i == _day) return;
+    setState(() => _day = i);
+    _centerTab();
+  }
+
+  void _centerTab() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_tabs.hasClients) return;
+        final p = _tabs.position;
+        final to = (_day * 66.0 + 18 + 29 - p.viewportDimension / 2).clamp(0.0, p.maxScrollExtent);
+        _tabs.animateTo(to, duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
+      });
+
+  Future<void> _confirmLeave() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (c) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          content: const Text('عندك تعديل ما حفظته على الخطة، تطلع بدون ما تحفظه؟'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('اطلع')),
+          ],
+        ),
+      ),
+    );
+    if (leave == true && mounted) Navigator.pop(context);
   }
 
   static final _emoji = RegExp(r'[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]', unicode: true);
@@ -1875,137 +2044,567 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
         mode: LaunchMode.externalApplication);
   }
 
+  // ── الواجهة
   @override
   Widget build(BuildContext context) {
     final pal = AppPalette.of(context);
     final plan = _plan;
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: pal.bg,
-        appBar: AppBar(
+    return PopScope(
+      canPop: !(_savedId != null && !_saved && plan != null),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
           backgroundColor: pal.bg,
-          foregroundColor: pal.ink,
-          elevation: 0,
-          title: Text('✨ خطتك في ${widget.countryName}', style: AppText.sans(size: 17, weight: FontWeight.w700, color: pal.ink)),
-        ),
-        body: _error != null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(_error!, textAlign: TextAlign.center, style: AppText.body(pal.ink2)),
-                    const SizedBox(height: 16),
-                    OutlinedButton(onPressed: _load, child: const Text('حاول مرة ثانية')),
-                  ]),
-                ),
-              )
-            : plan == null
-                ? const SfMessage('⏳ جاري تجهيز خطتك… قد تأخذ حوالي نصف دقيقة أول مرة', loading: true)
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
-                    children: [
-                      if ((plan['summary'] ?? '').toString().isNotEmpty)
-                        Text(plan['summary'].toString(), style: AppText.sans(size: 15, color: pal.ink2, height: 1.8)),
-                      const SizedBox(height: 14),
-                      SizedBox(
-                        height: 46,
-                        child: ElevatedButton(
-                          onPressed: (_saving || _saved) ? null : _save,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.accent,
-                            foregroundColor: const Color(0xFF1F1238),
-                            disabledBackgroundColor: pal.tint,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          appBar: AppBar(
+            backgroundColor: pal.bg,
+            surfaceTintColor: Colors.transparent,
+            foregroundColor: pal.ink,
+            elevation: 0,
+            title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('TRAVEL PASS', style: AppText.mono(size: 11, color: pal.accentInk)),
+              Text('خطتك في $_countryName', style: AppText.sans(size: 18, weight: FontWeight.w700, color: pal.brand)),
+            ]),
+          ),
+          body: _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(_error!, textAlign: TextAlign.center, style: AppText.body(pal.ink2)),
+                      const SizedBox(height: 16),
+                      OutlinedButton(onPressed: _load, child: const Text('حاول مرة ثانية')),
+                    ]),
+                  ),
+                )
+              : plan == null
+                  ? SfMessage(
+                      widget.savedId != null
+                          ? 'جاري فتح خطتك…'
+                          : 'جاري تجهيز خطتك… قد تأخذ حوالي نصف دقيقة أول مرة',
+                      loading: true)
+                  : Column(children: [
+                      Expanded(
+                        child: IgnorePointer(
+                          ignoring: _editing,
+                          child: AnimatedOpacity(
+                            opacity: _editing ? 0.45 : 1,
+                            duration: const Duration(milliseconds: 250),
+                            child: _content(pal, plan),
                           ),
-                          child: Text(_saved ? 'محفوظة في خطتي Ai' : (_saving ? 'جاري الحفظ…' : 'احفظ الخطة'),
-                              style: AppText.sans(
-                                  size: 14,
-                                  weight: FontWeight.w700,
-                                  color: (_saving || _saved) ? pal.brand : const Color(0xFF1F1238))),
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Text('اضغط على أي مكان يفتح لك موقعه في الخريطة، والأكلات والفعاليات تنفتح لك هنا.', style: AppText.small(pal.ink3)),
-                      for (final d in (plan['days'] as List? ?? const [])) _day(pal, Map<String, dynamic>.from(d as Map)),
-                      if ((plan['tips'] as List? ?? const []).isNotEmpty) ...[
-                        const SizedBox(height: 22),
-                        Text('نصائح', style: AppText.h3(pal.brand)),
-                        const SizedBox(height: 8),
-                        for (final t in plan['tips'] as List)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
-                            child: Text('• $t', style: AppText.body(pal.ink2)),
-                          ),
-                      ],
-                      const SizedBox(height: 18),
-                      Text('الخطة مقترحة بالذكاء الاصطناعي من أماكن سفرة، تأكد من الأسعار والمواعيد قبل الحجز.',
-                          style: AppText.small(pal.ink3)),
-                    ],
-                  ),
+                      _footer(pal),
+                    ]),
+        ),
       ),
     );
   }
 
-  Widget _day(AppPalette pal, Map<String, dynamic> d) {
-    final city = (d['city_name'] ?? '').toString();
-    final cityRef = (d['city_ref'] ?? '').toString();
-    final stops = (d['stops'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  Widget _content(AppPalette pal, Map<String, dynamic> plan) {
+    final days = _days;
+    final tips = plan['tips'] as List? ?? const [];
+    return CustomScrollView(slivers: [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(18, 6, 18, 8),
+        sliver: SliverList.list(children: [
+          _ticket(pal, days),
+          if ('${plan['summary'] ?? ''}'.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Text('${plan['summary']}', style: AppText.sans(size: 15, color: pal.ink2, height: 1.8)),
+            ),
+        ]),
+      ),
+      PinnedHeaderSliver(child: _tabRail(pal, days)),
+      if (days.isNotEmpty)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+          sliver: SliverList.list(children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              transitionBuilder: (child, a) => FadeTransition(opacity: a, child: child),
+              layoutBuilder: (current, _) => current ?? const SizedBox.shrink(),
+              child: KeyedSubtree(key: ValueKey((_day, _undo.length)), child: _dayView(pal, days[_day])),
+            ),
+            if (days.length > 1)
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                _day > 0 ? _step(pal, _day - 1, true) : const SizedBox.shrink(),
+                _day < days.length - 1 ? _step(pal, _day + 1, false) : const SizedBox.shrink(),
+              ]),
+            if (tips.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Divider(color: pal.line),
+              const SizedBox(height: 8),
+              Text('نصائح لرحلتك', style: AppText.sans(size: 16, weight: FontWeight.w700, color: pal.ink)),
+              const SizedBox(height: 6),
+              for (final t in tips)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Container(
+                      margin: const EdgeInsets.only(top: 11),
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('$t', style: AppText.sans(size: 15, color: pal.ink2, height: 1.8))),
+                  ]),
+                ),
+            ],
+            const SizedBox(height: 10),
+            Text('الخطة مقترحة بالذكاء الاصطناعي من أماكن سفرة، تأكد من الأسعار والمواعيد قبل الحجز.',
+                style: AppText.small(pal.ink3)),
+          ]),
+        ),
+    ]);
+  }
+
+  Widget _ticket(AppPalette pal, List<Map<String, dynamic>> days) {
+    final cities = <String>{
+      for (final d in days) _clean('${d['city_name'] ?? ''}').split(RegExp(r'\s+[–-]\s+')).first,
+    }.where((c) => c.isNotEmpty).toList();
+    String count(int n, String one, String two, String few, String many) =>
+        n == 1 ? one : n == 2 ? two : '${_ar(n)} ${n <= 10 ? few : many}';
+    final fields = [
+      ('DAYS', count(days.length, 'يوم واحد', 'يومين', 'أيام', 'يوم')),
+      if (_people > 0) ('PAX', count(_people, 'مسافر واحد', 'مسافرين', 'مسافرين', 'مسافر')),
+      if (_budget > 1) ('BUDGET', '${_fmt(_budget)} ﷼'),
+      ('CITIES', cities.length > 2 ? '${cities.take(2).join('، ')} +${_ar(cities.length - 2)}' : cities.join('، ')),
+    ];
+    Widget cell((String, String) f) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(f.$1, style: AppText.mono(size: 11, color: pal.ink3)),
+              const SizedBox(height: 2),
+              Text(f.$2,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.sans(size: 15, weight: FontWeight.w700, color: pal.ink)),
+            ]),
+          ),
+        );
     return Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: pal.surface,
-        borderRadius: BorderRadius.circular(18),
+        color: pal.surface2,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: pal.line),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(8)),
-            child: Text('اليوم ${_ar(int.tryParse('${d['day']}') ?? 1)}',
-                style: AppText.sans(size: 12, weight: FontWeight.w700, color: const Color(0xFF1F1238))),
-          ),
-          const SizedBox(width: 10),
-          Expanded(child: Text((d['title'] ?? '').toString(), style: AppText.sans(size: 15, weight: FontWeight.w700, color: pal.brand))),
-        ]),
-        if (city.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          InkWell(
-            onTap: cityRef.isEmpty ? null : () => openSiteCard(context, 'city', cityRef),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text('📍 $city',
-                  style: AppText.sans(size: 14, weight: FontWeight.w700, color: cityRef.isEmpty ? pal.ink3 : pal.brand)),
-            ),
+      child: Column(children: [
+        for (var i = 0; i < fields.length; i += 2) ...[
+          if (i > 0) CustomPaint(size: const Size(double.infinity, 1), painter: _DashPainter(pal.line)),
+          IntrinsicHeight(
+            child: Row(children: [
+              cell(fields[i]),
+              if (i + 1 < fields.length) ...[
+                CustomPaint(size: const Size(1, double.infinity), painter: _DashPainter(pal.line, vertical: true)),
+                cell(fields[i + 1]),
+              ],
+            ]),
           ),
         ],
-        const SizedBox(height: 8),
-        // خطط قديمة انحفظت بتقسيم صباحاً/ظهراً/مساءً
-        for (final e in const {'morning': 'صباحاً', 'afternoon': 'ظهراً', 'evening': 'مساءً'}.entries)
-          if ('${d[e.key] ?? ''}'.isNotEmpty) Text('${e.value}: ${d[e.key]}', style: AppText.body(pal.ink2)),
-        if (stops.isEmpty && d['morning'] == null && d['afternoon'] == null && d['evening'] == null)
-          Text('يوم راحة حر في المدينة', style: AppText.body(pal.ink2)),
-        for (final st in stops)
-          InkWell(
-            onTap: () => _openStop(st, city),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(children: [
-                Text(_icons[st['type'] == 'place' ? st['kind'] : st['type']] ?? '📍'),
-                const SizedBox(width: 8),
-                Text(_labels[st['type'] == 'place' ? st['kind'] : st['type']] ?? '',
-                    style: AppText.small(pal.ink3)),
-                const SizedBox(width: 8),
-                Expanded(child: Text(_clean((st['name'] ?? '').toString()), style: AppText.body(pal.ink))),
-                Icon(st['type'] == 'place' ? Icons.location_on_outlined : Icons.chevron_right,
-                    size: 18, color: AppColors.accent),
-              ]),
-            ),
-          ),
       ]),
     );
   }
+
+  Widget _tabRail(AppPalette pal, List<Map<String, dynamic>> days) {
+    return Container(
+      height: 80,
+      decoration: BoxDecoration(color: pal.bg, border: Border(bottom: BorderSide(color: pal.line))),
+      child: ListView.separated(
+        controller: _tabs,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
+        itemCount: days.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final on = i == _day;
+          final color = on ? AppColors.ink : pal.ink2;
+          return Semantics(
+            button: true,
+            selected: on,
+            label: 'اليوم ${_ar(_dayNo(i))}',
+            excludeSemantics: true,
+            onTap: () => _goDay(i),
+            child: Material(
+              color: on ? AppColors.accent : Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: on ? AppColors.accent : pal.line, width: 1.5),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => _goDay(i),
+                child: SizedBox(
+                  width: 58,
+                  child: Stack(alignment: Alignment.center, children: [
+                    Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text('يوم', style: AppText.sans(size: 12, color: color, height: 1.3)),
+                      Text(_ar(_dayNo(i)),
+                          style: AppText.sans(size: 20, weight: FontWeight.w700, color: color, height: 1.25)),
+                    ]),
+                    if (_changed.contains(_dayNo(i)))
+                      PositionedDirectional(
+                        top: 7,
+                        end: 7,
+                        child: Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                              color: on ? AppColors.ink : const Color(0xFF2F9E62), shape: BoxShape.circle),
+                        ),
+                      ),
+                  ]),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _step(AppPalette pal, int to, bool back) => TextButton(
+        onPressed: () => _goDay(to),
+        style: TextButton.styleFrom(foregroundColor: pal.brand, minimumSize: const Size(48, 48)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (back) const Icon(Icons.chevron_left, size: 20),
+          Text('اليوم ${_ar(_dayNo(to))}', style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.brand)),
+          if (!back) const Icon(Icons.chevron_right, size: 20),
+        ]),
+      );
+
+  Widget _dayView(AppPalette pal, Map<String, dynamic> d) {
+    final city = (d['city_name'] ?? '').toString();
+    final cityRef = (d['city_ref'] ?? '').toString();
+    final stops = [
+      for (final e in d['stops'] as List? ?? const []) Map<String, dynamic>.from(e as Map),
+      // خطط قديمة: أكلة وفعالية لحالها
+      for (final k in const ['recipe', 'event'])
+        if (d[k] is Map) {...Map<String, dynamic>.from(d[k] as Map), 'type': k},
+    ];
+    final old = [
+      for (final e in const {'morning': 'صباحاً', 'afternoon': 'ظهراً', 'evening': 'مساءً'}.entries)
+        if ('${d[e.key] ?? ''}'.isNotEmpty) '${e.value}: ${d[e.key]}',
+    ];
+    final title = '${d['title'] ?? ''}'.trim();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(title.isEmpty ? 'اليوم ${_ar(_dayNo(_day))}' : title,
+          style: AppText.sans(size: 19, weight: FontWeight.w700, color: pal.ink)),
+      if (city.isNotEmpty)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: cityRef.isEmpty ? null : () => openSiteCard(context, 'city', cityRef),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.location_on_outlined, size: 17, color: pal.brand),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(_clean(city), style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.brand)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      const SizedBox(height: 6),
+      for (final t in old)
+        Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(t, style: AppText.body(pal.ink2))),
+      if (stops.isEmpty && old.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text('يوم راحة حر في المدينة، بدون برنامج.', style: AppText.body(pal.ink2)),
+        ),
+      for (var i = 0; i < stops.length; i++) _stop(pal, stops[i], city, i == stops.length - 1),
+    ]);
+  }
+
+  Widget _stop(AppPalette pal, Map<String, dynamic> st, String city, bool last) {
+    final place = st['type'] == 'place';
+    final kind = '${place ? st['kind'] : st['type']}';
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => _openStop(st, city),
+      child: IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Column(children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: pal.tint, borderRadius: BorderRadius.circular(13)),
+              child: Icon(_icons[kind] ?? Icons.location_on_outlined, size: 21, color: pal.brand),
+            ),
+            if (!last)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: CustomPaint(size: const Size(2, double.infinity), painter: _DashPainter(pal.line, vertical: true, width: 2)),
+                ),
+              ),
+          ]),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 26),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_labels[kind] ?? '', style: AppText.sans(size: 13, color: pal.accentInk, height: 1.4)),
+                Text(_clean('${st['name'] ?? ''}'),
+                    style: AppText.sans(size: 16, weight: FontWeight.w600, color: pal.ink, height: 1.5)),
+              ]),
+            ),
+          ),
+          const SizedBox(width: 10),
+          SizedBox(
+            height: 44,
+            child: Icon(place ? Icons.location_on_outlined : Icons.chevron_right, size: 19, color: pal.ink3),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _footer(AppPalette pal) {
+    return Container(
+      decoration: BoxDecoration(color: pal.surface, border: Border(top: BorderSide(color: pal.line))),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (_note.isNotEmpty && !_editing)
+              Container(
+                margin: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 4, 4),
+                constraints: const BoxConstraints(minHeight: 48),
+                decoration: BoxDecoration(
+                    color: const Color(0xFF2F9E62).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+                child: Row(children: [
+                  Expanded(child: Text(_note, style: AppText.sans(size: 14, color: pal.ink, height: 1.6))),
+                  if (_undo.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: _undoEdit,
+                      icon: Icon(Icons.undo, size: 18, color: pal.brand, textDirection: TextDirection.ltr),
+                      label: Text('تراجع', style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.brand)),
+                    ),
+                ]),
+              ),
+            if (_editing)
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: _PlanBusy(pal: pal))
+            else if (_composing)
+              ..._composer(pal)
+            else
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: _actions(pal)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _actions(AppPalette pal) {
+    final idle = _saving || _saved;
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+    return Row(children: [
+      Expanded(
+        child: ElevatedButton(
+          onPressed: idle ? null : _save,
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(0, 50),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            backgroundColor: AppColors.accent,
+            disabledBackgroundColor: pal.tint,
+            elevation: 0,
+            shape: shape,
+          ),
+          child: Text(
+              _saving ? 'جاري الحفظ…' : _saved ? 'محفوظة في خطتي Ai' : _savedId != null ? 'احفظ التعديل' : 'احفظ الخطة',
+              textAlign: TextAlign.center,
+              style: AppText.sans(size: 15, weight: FontWeight.w700, color: idle ? pal.brand : AppColors.ink)),
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: OutlinedButton.icon(
+          onPressed: () {
+            setState(() => _composing = true);
+            _askFocus.requestFocus();
+          },
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 50),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            side: BorderSide(color: pal.line, width: 1.5),
+            shape: shape,
+          ),
+          icon: Icon(Icons.edit_outlined, size: 19, color: pal.brand),
+          label: Text('عدّل الخطة', style: AppText.sans(size: 15, weight: FontWeight.w700, color: pal.brand)),
+        ),
+      ),
+    ]);
+  }
+
+  List<Widget> _composer(AppPalette pal) {
+    final chips = [
+      'خلها أرخص',
+      'غيّر اليوم ${_ar(_dayNo(_day))}',
+      'زوّد كافيهات ومطاعم',
+      _days.length > 1 ? 'قلل الأيام' : 'زوّد يوم',
+    ];
+    return [
+      SizedBox(
+        height: 42,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          itemCount: chips.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (_, i) => OutlinedButton(
+            onPressed: () => _edit(chips[i]),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: pal.surface2,
+              side: BorderSide(color: pal.line),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: Text(chips[i], style: AppText.sans(size: 14, weight: FontWeight.w600, color: pal.ink)),
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Container(
+        margin: const EdgeInsets.symmetric(horizontal: 18),
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: pal.surface2,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.accent, width: 1.5),
+        ),
+        child: Row(children: [
+          Expanded(
+            child: TextField(
+              controller: _ask,
+              focusNode: _askFocus,
+              maxLength: 200,
+              textInputAction: TextInputAction.send,
+              onSubmitted: _edit,
+              style: AppText.sans(size: 16, color: pal.ink),
+              decoration: InputDecoration(
+                counterText: '',
+                isDense: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                hintText: 'مثل: خل اليوم الثاني أهدى',
+                hintStyle: AppText.sans(size: 15, color: pal.ink3),
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => _edit(_ask.text),
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              backgroundColor: AppColors.accent,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+            ),
+            child: Text('عدّل', style: AppText.sans(size: 15, weight: FontWeight.w700, color: AppColors.ink)),
+          ),
+          IconButton(
+            tooltip: 'إلغاء التعديل',
+            onPressed: () {
+              _askFocus.unfocus();
+              setState(() => _composing = false);
+            },
+            icon: Icon(Icons.close, size: 20, color: pal.ink3),
+          ),
+        ]),
+      ),
+    ];
+  }
+}
+
+/// "نعدّل خطتك…": طيارة تمشي على خط متقطع لين يوصل الرد
+class _PlanBusy extends StatefulWidget {
+  final AppPalette pal;
+
+  const _PlanBusy({required this.pal});
+
+  @override
+  State<_PlanBusy> createState() => _PlanBusyState();
+}
+
+class _PlanBusyState extends State<_PlanBusy> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1900))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.of(context).disableAnimations;
+    return Semantics(
+      liveRegion: true,
+      child: SizedBox(
+        height: 50,
+        child: Row(children: [
+          Text('نعدّل خطتك…', style: AppText.sans(size: 15, weight: FontWeight.w700, color: widget.pal.brand)),
+          const SizedBox(width: 16),
+          Expanded(
+            child: ClipRect(
+              child: LayoutBuilder(
+                builder: (_, box) => Stack(alignment: Alignment.center, fit: StackFit.expand, children: [
+                  CustomPaint(size: Size(box.maxWidth, 2), painter: _DashPainter(widget.pal.line, width: 2)),
+                  AnimatedBuilder(
+                    animation: _c,
+                    builder: (_, child) => Positioned(
+                      top: 14,
+                      right: still ? box.maxWidth / 2 : (box.maxWidth + 24) * Curves.easeInOut.transform(_c.value) - 24,
+                      child: child!,
+                    ),
+                    child: const RotatedBox(quarterTurns: 3, child: Icon(Icons.flight, size: 22, color: AppColors.accent)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _DashPainter extends CustomPainter {
+  final Color color;
+  final bool vertical;
+  final double width;
+
+  const _DashPainter(this.color, {this.vertical = false, this.width = 1});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = width;
+    final len = vertical ? size.height : size.width;
+    for (double x = 0; x < len; x += 9) {
+      final end = (x + 5).clamp(0.0, len);
+      vertical
+          ? canvas.drawLine(Offset(size.width / 2, x), Offset(size.width / 2, end), paint)
+          : canvas.drawLine(Offset(x, size.height / 2), Offset(end, size.height / 2), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashPainter old) => old.color != color;
 }

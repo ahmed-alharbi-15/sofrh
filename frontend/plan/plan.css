@@ -161,10 +161,6 @@ html[data-theme="dark"] .rcf-chip.active{background:#F28500;border-color:#F28500
 .bp-ai-plan:hover{background:#FF9A1F}
 .bp-ai-plan:disabled{opacity:.6;cursor:wait}
 
-.ai-plan-actions{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 12px}
-.ai-plan-save{min-height:44px;padding:8px 18px;border-radius:12px;border:1.5px solid #F28500;background:#F28500;color:#1F1238;font-weight:700;font-size:14px;cursor:pointer}
-.ai-plan-save:hover{background:#FF9A1F}
-.ai-plan-save:disabled{background:transparent;color:var(--brand);cursor:default}
 .ai-plan-banner{max-width:1280px;margin:0 auto 12px;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 18px;border-radius:16px;border:1px solid #F28500;background:var(--surface);color:var(--ink)}
 .ai-plan-banner-btns{display:flex;gap:8px}
 .ai-plan-banner button{min-height:40px;padding:6px 14px;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer}
