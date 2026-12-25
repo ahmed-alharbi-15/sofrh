@@ -133,11 +133,6 @@
   <p class="sf-faint" style="font-size:13px;text-align:center;margin:14px 0 0">كل المحتوى حلال، وكل الأسعار بالريال السعودي.</p>
 </div></section>
 
-<section id="sfToday" hidden><div class="sf-wrap">
-  <div class="sf-sec-head"><div><span class="sf-eyebrow" id="sfTodayDate"></span><h2 class="sf-h2" style="margin-top:8px">سفرة اليوم</h2></div></div>
-  <div class="sf-today"></div>
-</div></section>
-
 <section style="padding:72px 0 32px"><div class="sf-wrap sf-intro">
   <span class="sf-eyebrow">وش تسوي سفرة</span>
   <h2>انت اختر الوجهة،<br><span style="color:var(--ink3)">وسفرة تجهّز لك الدولة والأكل والفعاليات والخطة.</span></h2>
@@ -146,7 +141,7 @@
 <section class="sf-sec"><div class="sf-wrap"><div class="sf-ai" id="sfAi">
   <div class="sf-ai-bg" aria-hidden="true"><img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_1400,c_limit/Istanbul.jpg" alt="" loading="lazy" class="on"><img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_1400,c_limit/Cappadocia.jpg" alt="" loading="lazy"><img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_1400,c_limit/Antalya.jpg" alt="" loading="lazy"></div>
   <div class="sf-ai-txt">
-    <span class="sf-eyebrow">خطتي بالذكاء الاصطناعي</span>
+    <span class="sf-ai-badge"><b dir="ltr"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 3c.9 4.7 2.3 6.1 7 7-4.7.9-6.1 2.3-7 7-.9-4.7-2.3-6.1-7-7 4.7-.9 6.1-2.3 7-7zM18.5 14c.5 2.3 1.200 3 3.5 3.5-2.3.5-3 1.200-3.5 3.5-.5-2.3-1.200-3-3.5-3.5 2.3-.5 3-1.200 3.5-3.5z"/></svg>Ai</b><span>خطتي بالذكاء الاصطناعي</span></span>
     <h2>اختر الدولة،<br><span>وكل يوم يجيك مرتب</span></h2>
     <p>وين تروح، وش تاكل، ووش تجرب، من محتوى سفرة نفسه. وإذا ما عجبك يوم، اكتب له وش تبي ويعدله.</p>
     <a class="sf-start-plan" href="/plan"><span>رتّب رحلتي</span><span class="fly" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg></span></a>
@@ -171,7 +166,7 @@
     <div class="sf-acc"><div><button type="button" aria-expanded="true" aria-controls="acc1-0"><span class="n">1.1</span>6 قارات<span class="pl" aria-hidden="true">−</span></button><p class="body" id="acc1-0">آسيا، أوروبا، أفريقيا، أمريكا الشمالية، أمريكا الجنوبية، أوقيانوسيا.</p></div><div><button type="button" aria-expanded="false" aria-controls="acc1-1"><span class="n">1.2</span>مدن كل دولة<span class="pl" aria-hidden="true">+</span></button><p class="body" id="acc1-1" hidden>وصف لكل مدينة، مع معالمها التاريخية وصورها.</p></div><div><button type="button" aria-expanded="false" aria-controls="acc1-2"><span class="n">1.3</span>مطاعم ومقاهي<span class="pl" aria-hidden="true">+</span></button><p class="body" id="acc1-2" hidden>3 مطاعم و3 مقاهي على الأقل لكل مدينة، وكلها حلال.</p></div><div><button type="button" aria-expanded="false" aria-controls="acc1-3"><span class="n">1.4</span>احفظ وجهاتك<span class="pl" aria-hidden="true">+</span></button><p class="body" id="acc1-3" hidden>احفظ الدول والمدن في ملفك وارجع لها وقت ما تبي.</p></div></div>
     <a class="sf-more" href="/countries" style="align-self:flex-start">تصفح الدول</a>
   </div>
-  <div class="sf-mosaic">
+  <div class="sf-mosaic" id="sfMosaic">
   <a href="/countries/asia/turkey" class="sf-dest"><img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_900,c_limit/Istanbul.jpg" alt="إسطنبول" loading="lazy" data-key="home_countries"><div class="cp"><span class="sf-eyebrow" style="color:#FFD29A">تركيا</span><b style="font-size:28px">إسطنبول</b><small>آيا صوفيا · البوسفور · البازار الكبير</small></div></a>
   <a href="/countries/asia/japan" class="sf-dest"><img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_900,c_limit/japan-logo.jpg" alt="اليابان" loading="lazy"><div class="cp"><b>اليابان</b></div></a>
   <a href="/countries/asia/maldives" class="sf-dest"><img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_900,c_limit/Maldives.jpg" alt="المالديف" loading="lazy"><div class="cp"><b>المالديف</b></div></a>
@@ -186,13 +181,13 @@
     <div class="sf-acc"><div><button type="button" aria-expanded="true" aria-controls="acc2-0"><span class="n">2.1</span>رئيسية · حلويات · سناكات<span class="pl" aria-hidden="true">−</span></button><p class="body" id="acc2-0">739 طبق رئيسي، 188 حلى، و223 سناك.</p></div><div><button type="button" aria-expanded="false" aria-controls="acc2-1"><span class="n">2.2</span>مقادير دقيقة<span class="pl" aria-hidden="true">+</span></button><p class="body" id="acc2-1" hidden>كل وصفة بمقادير شخص واحد، وتقدر تضاعفها بسهولة.</p></div><div><button type="button" aria-expanded="false" aria-controls="acc2-2"><span class="n">2.3</span>شيف سفرة<span class="pl" aria-hidden="true">+</span></button><p class="body" id="acc2-2" hidden>اكتب مكوناتك أو سؤالك، والشيف يقترح عليك.</p></div></div>
     <a class="sf-more" href="/recipes" style="align-self:flex-start">كل الوصفات</a>
   </div>
-  <div class="sf-shot"><img class="bg" src="/img/Yemeni%20Mandi.jpeg" alt="صحن مندي" loading="lazy" data-key="home_recipes">
+  <div class="sf-shot" id="sfRecipeShow"><img class="bg" src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_1200,c_limit/كبسة.jpg" alt="صحن كبسة" loading="lazy" data-key="home_recipes">
   <div class="sf-float" style="left:28px;bottom:28px;width:300px;padding:22px">
-    <div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:20px;color:var(--brand)">الكبسة</b><span class="sf-eyebrow">1 PAX</span></div>
-    <div style="margin-top:8px"><div class="sf-row"><span>أرز</span><span>100 غ</span></div><div class="sf-row"><span>دجاج</span><span>125 غ</span></div><div class="sf-row"><span>بصل</span><span>1 حبة صغيرة</span></div><div class="sf-row"><span>طماطم</span><span>1 حبة صغيرة</span></div><div class="sf-row"><span>ثوم</span><span>2 فص</span></div><div class="sf-row"><span>زيت</span><span>15 مل</span></div></div>
-    <a class="sf-more" href="/recipes?recipe=kabsa" style="display:inline-block;margin-top:14px;font-size:14px">الوصفة كاملة</a>
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><b data-s="name" style="font-size:20px;color:var(--brand)">الكبسة</b><span class="sf-eyebrow">1 PAX</span></div>
+    <div data-s="rows" style="margin-top:8px"><div class="sf-row"><span>أرز</span><span>100 غ</span></div><div class="sf-row"><span>دجاج</span><span>125 غ</span></div><div class="sf-row"><span>بصل</span><span>1 حبة صغيرة</span></div><div class="sf-row"><span>طماطم</span><span>1 حبة صغيرة</span></div><div class="sf-row"><span>ثوم</span><span>2 فص</span></div><div class="sf-row"><span>زيت</span><span>15 مل</span></div></div>
+    <a class="sf-more" href="/recipes?recipe=kabsa" data-sf-type="recipe" data-sf-ref="kabsa" style="display:inline-block;margin-top:14px;font-size:14px">الوصفة كاملة</a>
   </div>
-  <div class="sf-float top" style="right:28px;top:28px;padding:12px 16px;display:flex;align-items:center;gap:10px;border-radius:14px"><span style="width:32px;height:32px;border-radius:10px;background:#F28500;display:flex;align-items:center;justify-content:center;color:#1F1238;font-weight:700">ش</span><span style="font-size:14px">«عندي دجاج ورز، وش أطبخ؟»</span></div>
+  <div class="sf-float top" style="right:28px;top:28px;padding:12px 16px;display:flex;align-items:center;gap:10px;border-radius:14px"><span style="width:32px;height:32px;border-radius:10px;background:#F28500;display:flex;align-items:center;justify-content:center;color:#1F1238;font-weight:700">ش</span><span data-s="ask" style="font-size:14px">«عندي دجاج ورز، وش أطبخ؟»</span></div>
 </div>
 </div></section>
 
@@ -209,13 +204,13 @@
     <div class="sf-acc"><div><button type="button" aria-expanded="true" aria-controls="acc3-0"><span class="n">3.1</span>6 تصنيفات<span class="pl" aria-hidden="true">−</span></button><p class="body" id="acc3-0">مطاعم ومقاهي، شواطئ وبحار، سفاري وجبال، فعاليات ومنتجعات، متاحف ومعالم، مهرجانات ثقافية.</p></div><div><button type="button" aria-expanded="false" aria-controls="acc3-1"><span class="n">3.2</span>تكلفة بالريال<span class="pl" aria-hidden="true">+</span></button><p class="body" id="acc3-1" hidden>سعر الفندق لليلة، رسوم الفعالية، والتكلفة التقديرية كاملة.</p></div><div><button type="button" aria-expanded="false" aria-controls="acc3-2"><span class="n">3.3</span>مرشد سفرة<span class="pl" aria-hidden="true">+</span></button><p class="body" id="acc3-2" hidden>اسأل عن المواعيد والتذاكر وأفضل وقت للزيارة.</p></div></div>
     <a class="sf-more" href="/events" style="align-self:flex-start">كل الفعاليات</a>
   </div>
-  <div class="sf-shot"><img class="bg" src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_1200,c_limit/v1795266992/Al-Soudah_Season.jpg" alt="موسم السودة" loading="lazy" data-key="home_events">
+  <div class="sf-shot" id="sfEventShow"><img class="bg" src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_1200,c_limit/v1795266992/Al-Soudah_Season.jpg" alt="موسم السودة" loading="lazy" data-key="home_events">
   <div class="sf-float" style="right:28px;bottom:28px;width:330px;padding:22px">
-    <span class="sf-eyebrow">يونيو – سبتمبر</span>
-    <div style="font-size:20px;font-weight:600;color:var(--brand);margin:4px 0 10px">موسم السودة</div>
-    <div class="sf-row" style="font-size:13px;border-bottom-style:dashed"><span>التلفريك</span><span>65 ريال</span></div><div class="sf-row" style="font-size:13px;border-bottom-style:dashed"><span>جبل السودة</span><span>مجاني</span></div><div class="sf-row" style="font-size:13px;border-bottom-style:dashed"><span>سوق عسير الشعبي</span><span>مجاني</span></div><div class="sf-row" style="font-size:13px;border-bottom-style:dashed"><span>مهرجان العسل</span><span>مجاني – 25 ريال</span></div>
-    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:14px"><span style="font-size:13px;color:var(--ink3)">التكلفة التقديرية</span><span style="font-size:18px;color:#F28500;font-weight:700">2000 – 5500 ريال</span></div>
-    <a class="sf-more" href="/events?event=sodh" style="display:inline-block;margin-top:12px;font-size:14px">التفاصيل</a>
+    <span class="sf-eyebrow" data-s="date">يونيو – سبتمبر</span>
+    <div data-s="name" style="font-size:20px;font-weight:600;color:var(--brand);margin:4px 0 10px">موسم السودة</div>
+    <div data-s="rows"><div class="sf-row" style="font-size:13px;border-bottom-style:dashed"><span>التلفريك</span><span>65 ريال</span></div><div class="sf-row" style="font-size:13px;border-bottom-style:dashed"><span>جبل السودة</span><span>مجاني</span></div><div class="sf-row" style="font-size:13px;border-bottom-style:dashed"><span>سوق عسير الشعبي</span><span>مجاني</span></div><div class="sf-row" style="font-size:13px;border-bottom-style:dashed"><span>مهرجان العسل</span><span>مجاني – 25 ريال</span></div></div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:14px"><span style="font-size:13px;color:var(--ink3)">التكلفة التقديرية</span><span data-s="total" style="font-size:18px;color:#F28500;font-weight:700">2000 – 5500 ريال</span></div>
+    <a class="sf-more" href="/events?event=sodh" data-sf-type="event" data-sf-ref="sodh" style="display:inline-block;margin-top:12px;font-size:14px">التفاصيل</a>
   </div>
 </div>
 </div></section>

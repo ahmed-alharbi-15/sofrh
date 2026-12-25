@@ -108,7 +108,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 
-// ===== بحث الرئيسية + سفرة اليوم: الدول «قريباً» ما تطلع أبداً =====
+// ===== أدوات مشتركة للرئيسية: الدول «قريباً» ما تطلع بالبحث ولا بالصور المتغيرة =====
 const sfHome = (function () {
     // نسخة احتياطية من الدول المقفلة، تُستخدم بس لو السيرفر ما رد. المصدر الأساسي /countries/status (لوحة التحكم)
     const LOCKED = "taiwan belize puertorico cookislands frenchpolynesia oman nepal cambodia laos armenia kazakhstan iran pakistan bangladesh bhutan myanmar brunei mongolia uzbekistan kyrgyzstan tajikistan turkmenistan timorleste afghanistan iraq syria palestine czechrepublic hungary poland croatia finland ireland ukraine serbia luxembourg monaco andorra liechtenstein malta cyprus slovenia slovakia romania bulgaria montenegro bosnia belarus latvia lithuania estonia kosovo sanmarino vaticancity costarica panama cuba dominican guatemala honduras nicaragua trinidad barbados haiti antiguabarbuda dominica grenada stkittsnevis stlucia stvincentgrenadines bolivia paraguay guyana lebanon jordan greece suriname venezuela nauru micronesia marshallislands palau tonga samoa tuvalu chile kiribati northkorea malawi gambia mauritania democraticrepubliccongo somalia mali saotomeprincipe mozambique zimbabwe zambia cameroon namibia ethiopia ivorycoast benin togo angola guinea chad eritrea niger southsudan sudan burundi equatorialguinea eswatini guineabissau lesotho sierraleone".split(" ");
@@ -279,150 +279,163 @@ document.addEventListener("DOMContentLoaded", () => {
     }, true);
 });
 
-// ===== سفرة اليوم: طبخة ووجهة وفعالية تتغير كل يوم =====
-document.addEventListener("DOMContentLoaded", () => {
-    // [المعرّف، الاسم، الدولة، معرّف الدولة، الصورة]
-    const RECIPES = [
-        ["kabsa", "الكبسة", "السعودية", "saudi", "كبسة.jpg"],
-        ["sushi", "سوشي", "اليابان", "japan", "soshe.jpg"],
-        ["nasi-goreng", "ناسي جورينج", "إندونيسيا", "indonesia", "Nasi_Goreng.jpg"],
-        ["tajine", "الطاجين", "المغرب", "moroco", "الطاجين.jpg"],
-        ["neapolitan-pizza", "بيتزا نابوليتانا", "إيطاليا", "italy", "Neapolitan-Pizza.webp"],
-        ["butter-chicken", "زبدة الدجاج", "الهند", "india", "Butter_Chicken.jpg"],
-        ["iskender-kebab", "إسكندر كباب", "تركيا", "turkey", "اسكندر-كباب.jpg"],
-        ["bibimbap", "بيبيمباب", "كوريا الجنوبية", "korea", "Bibimbap.jpg"],
-        ["kushari", "الكشري", "مصر", "egypt", "الكشري.jpg"],
-        ["paella", "باييا", "إسبانيا", "spain", "v1794008243/Paella.jpg"],
-        ["pad-thai", "باد تاي", "تايلاند", "thailand", "Pad_Thai.jpg"],
-        ["tacos", "تاكو", "المكسيك", "mexico", "Tacos.jpg"],
-        ["carbonara", "كاربونارا", "إيطاليا", "italy", "Carbonara.jpg"],
-        ["nasi-lemak", "ناسي لماك", "ماليزيا", "malaysia", "Nasi_Lemak.jpg"],
-        ["majboos", "مجبوس", "الكويت", "kuwait", "مجبوس.jpg"],
-        ["ramen", "رامن", "اليابان", "japan", "رامن.jpg"],
-        ["couscous", "الكسكس", "المغرب", "moroco", "الكسكس.webp"],
-        ["lasagna", "لازانيا", "إيطاليا", "italy", "Lasagna.jpg"],
-        ["jollof-rice-nigeria", "جولوف رايس", "نيجيريا", "nigeria", "v1795895719/Jollof_Rice.jpg"],
-        ["manti", "مانتي", "تركيا", "turkey", "مانتي.jpg"],
-        ["ceviche", "سيفيتشي", "بيرو", "peru", "Ceviche.jpg"],
-        ["laksa", "لاكسا", "ماليزيا", "malaysia", "Laksa.jpg"],
-        ["jareesh", "الجريش", "السعودية", "saudi", "جريش.jpg"],
-        ["pho-chicken", "فو دجاج", "فيتنام", "vietnam", "Pho_Chicken.jpg"],
-        ["wiener-schnitzel", "شنيتزل فيينا", "النمسا", "austria", "v1795131397/Wiener_Schnitzel.jpg"],
-        ["risotto", "ريزوتو", "إيطاليا", "italy", "Risotto.jpg"],
-        ["bulgogi", "بولغوغي", "كوريا الجنوبية", "korea", "Bulgogi.jpg"],
-        ["uk-fish-and-chips", "فيش آند شيبس", "المملكة المتحدة", "uk", "v1794958322/Fish_and_Chips.jpg"],
-        ["lomo-saltado", "لومو سالتادو", "بيرو", "peru", "Lomo_Saltado.webp"]
-    ];
-    // نفس الترتيب + شهور الموسم (فاضي = طول السنة)
-    const EVENTS = [
-        ["alala", "زيارة العلا", "السعودية", "saudi", "v1795266645/Visit_AlUla.jpg", "10-4"],
-        ["Riyadhsesen", "موسم الرياض", "السعودية", "saudi", "v1793788113/Riyadh_Season.png", "10-3"],
-        ["sodh", "موسم السودة", "السعودية", "saudi", "v1795266992/Al-Soudah_Season.jpg", "6-9"],
-        ["hanami", "مهرجان أزهار الكرز", "اليابان", "japan", "Hanami.jpg", "3-4"],
-        ["MountFuji", "جبل فوجي", "اليابان", "japan", "فوجي.jpg", "7-9"],
-        ["GizaPyramids", "زيارة الأهرامات", "مصر", "egypt", "زيارة_الأهرامات.jpg", ""],
-        ["SiwaOasis", "واحة سيوة", "مصر", "egypt", "Siwa_Oasis.jpg", "10-4"],
-        ["CamelTrek", "رحلة بالجمال في الصحراء", "المغرب", "moroco", "رحلة_الجمال_في_الصحراء.jpg", "10-4"],
-        ["Chefchaouen", "الشفشاون الزرقاء", "المغرب", "moroco", "شفشاون_الزرقاء.webp", "3-6"],
-        ["VeniceGondola", "جندول فينيسيا", "إيطاليا", "italy", "gandola.jpg", ""],
-        ["AmalfiCoast", "ساحل أمالفي", "إيطاليا", "italy", "amalve.jpg", "6-8"],
-        ["GlacierExpress", "قطار غلاسير إكسبريس", "سويسرا", "switzerland", "v1788074077/Glacier_Express.jpg", ""],
-        ["NorthernLights", "الشفق القطبي", "آيسلندا", "iceland", "v1788074284/Northern_Lights_Aurora_Borealis.webp", "9-3"],
-        ["BlueLagoon", "البحيرة الزرقاء", "آيسلندا", "iceland", "v1793992653/Blue__Lagoon.jpg", ""],
-        ["machuPicchu", "زيارة ماتشو بيتشو", "بيرو", "peru", "Machu_Picchu.jpg", ""],
-        ["TajMahal", "زيارة تاج محل", "الهند", "india", "v1788074387/Taj_Mahal.jpg", ""],
-        ["FloatingMarkets", "الأسواق العائمة", "تايلاند", "thailand", "v1788074050/Floating_Markets.jpg", ""],
-        ["LangkawiCableCar", "تلفريك لنكاوي", "ماليزيا", "malaysia", "v1788074167/Langkawi_Cable_Car.jpg", ""],
-        ["HaLongBay", "خليج هالونغ", "فيتنام", "vietnam", "v1788074094/Ha_Long_Bay.jpg", "10-4"],
-        ["GoldenBridge", "الجسر الذهبي", "فيتنام", "vietnam", "v1788074077/Golden_Bridge_Vietnam.jpg", ""],
-        ["SouqWaqif", "سوق واقف", "قطر", "qatar", "souq-waqif.jpg", ""],
-        ["CappadociaBalloons", "مناطيد كابادوكيا", "تركيا", "turkey", "Cappadocia.jpg", "4-11"],
-        ["HagiaSophia", "آيا صوفيا", "تركيا", "turkey", "hagia-sophia.jpg", ""],
-        ["SonevaJani", "سونيفا جاني", "المالديف", "maldives", "soneva-jani.jpg", ""],
-        ["MaasaiMara", "محمية ماساي مارا", "كينيا", "kenya", "maasai-mara.jpg", "7-10"],
-        ["HallstattLakeVillage", "قرية هالشتات على البحيرة", "النمسا", "austria", "v1795133963/Hallstatt_Lake_Village.jpg", "4-10"],
-        ["ParisSeineCruise", "جولة نهر السين", "فرنسا", "france", "v1794786757/Paris_Seine_Cruise.jpg", ""],
-        ["AlhambraPalaceTour", "قصر الحمراء", "إسبانيا", "spain", "v1794010253/Alhambra_Palace_Tour.jpg", ""],
-        ["AlgarveCavesBoat", "رحلة قوارب كهوف الألغارف", "البرتغال", "portugal", "v1794079596/Algarve_Caves_Boat_Trip.jpg", "4-10"],
-        ["GeorgiaKazbegi", "جبل كازبيك", "جورجيا", "georgia", "v1795044418/Mount_Kazbegi.jpg", "6-9"],
-        ["GeorgiaVarjia", "مدينة فارجيا الصخرية", "جورجيا", "georgia", "v1795044172/Vardzia_Cave_City.jpg", ""],
-        ["AUSOperaHouse", "دار أوبرا سيدني", "أستراليا", "australia", "Sydney-Opera-House.jpg", ""],
-        ["NZMilfordSound", "ميلفورد ساوند", "نيوزيلندا", "newzealand", "Milford-Sound.jpg", ""],
-        ["NorwayFjordCruise", "جولة بحرية في الفيوردات", "النرويج", "norway", "v1795087145/Fjord_Cruise.jpg", "5-9"]
-    ];
-    // [المسار، الاسم، الوصف، الصورة]
-    const COUNTRIES = [
-        ["asia/turkey", "تركيا", "جسر بين الشرق والغرب وتاريخ عثماني لا يُنسى", "Turkey.jpg"],
-        ["asia/japan", "اليابان", "تنوع مذهل بين طبيعة هادئة ومدن تنبض بالحياة", "japan-logo.jpg"],
-        ["asia/georgia", "جورجيا", "كنائس القوقاز والخينكالي وجبال كازبيك الثلجية", "v1795041018/georgia.webp"],
-        ["asia/malaysia", "ماليزيا", "تنوع ثقافي بين الغابات والمدن الحديثة", "Malaysia.jpg"],
-        ["africa/moroco", "المغرب", "مدينة قديمة تروي التاريخ وطبيعة تكشف أجمل المغامرات", "moroco-logo.jpg"],
-        ["europe/italy", "إيطاليا", "ثقافة وموسيقى وطعام يغير مفهوم الرحلات", "v1788072054/italy_logo.webp"],
-        ["asia/maldives", "المالديف", "جنة على الأرض ومياه كريستالية", "Maldives.jpg"],
-        ["africa/egypt", "مصر", "أهرامات ونيل وتاريخ يجمع الحضارات", "egypt-logo.jpeg"],
-        ["europe/switzerland", "سويسرا", "طبيعة ساحرة تجمع بين الجبال والبحيرات", "v1788074385/Switzerland_logo.jpg"],
-        ["asia/thailand", "تايلاند", "شواطئ فيروزية ومعابد ذهبية وأكل لا يُنسى", "Thailand.jpg"],
-        ["europe/spain", "إسبانيا", "عمارة أندلسية ساحرة وشواطئ متوسطية وإيقاع فلامنكو نابض", "v1794006911/spain.jpg"],
-        ["europe/iceland", "آيسلندا", "أرض النار والجليد والشفق القطبي", "icelanda.jpg"],
-        ["asia/uae", "الإمارات", "ناطحات سحاب ورفاهية لا حدود لها", "UAE.jpg"],
-        ["asia/indonesia", "إندونيسيا", "غابات مطيرة وبراكين نشطة وشعوب بتراث فريد", "Indonesia_logo.png"],
-        ["europe/austria", "النمسا", "موسيقى كلاسيكية وقصور إمبراطورية وسط جبال الألب", "v1795129995/austria.jpg"],
-        ["asia/vietnam", "فيتنام", "طبيعة خضراء وأكل شهير وتاريخ عريق", "Vietnam.jpg"],
-        ["south-america/brazil", "البرازيل", "غابات الأمازون وأضخم أسرار الطبيعة على الكوكب", "Brazil.png"],
-        ["asia/saudi", "السعودية", "رحلة تجمع بين التراث والحداثة في قلب الجزيرة العربية", "Riyadh_Skyline.jpg"],
-        ["europe/norway", "النرويج", "فيوردات ساحرة تحت أضواء الشفق القطبي", "v1795085323/norway.jpg"],
-        ["africa/tunisia", "تونس", "تاريخ عريق وشواطئ ساحرة وصحراء لا تُنسى", "tunisia-logo.jpg"],
-        ["europe/portugal", "البرتغال", "أزرق الأزوليجو وأصوات الفادو على ضفاف الأطلسي", "v1794075734/portugal.jpg"],
-        ["south-america/peru", "بيرو", "بلد الأساطير", "Peru.png"],
-        ["asia/srilanka", "سريلانكا", "جزيرة بين الغابات الاستوائية والشواطئ والمعابد", "v1792854609/srilanka.avif"],
-        ["asia/india", "الهند", "بلد الألوان والتنوع وحضارات قديمة", "India.jpg"],
-        ["asia/singapore", "سنغافورة", "مدينة المستقبل تجمع ثقافات العالم في مكان واحد", "Singapore.jpg"],
-        ["africa/southafrica", "جنوب أفريقيا", "طبيعة ساحرة وثقافات متعددة في كل زاوية", "v1788074377/south-_africa.jpg"],
-        ["europe/france", "فرنسا", "أناقة باريسية وقصور ملكية وسواحل ريفييرا الفاتنة", "v1794778648/france.jpg"],
-        ["oceania/australia", "أستراليا", "قارة وحدها بين أوبرا هاوس وصخرة أولورو والحاجز المرجاني العظيم", "Sydny.png"],
-        ["oceania/newzealand", "نيوزيلندا", "بلاد الهوبيت والفيوردات الأسطورية وثقافة الماوري الأصيلة", "New-Zealand.png"],
-        ["asia/qatar", "قطر", "الحداثة والتراث في مكان واحد", "Qatar.jpg"],
-        ["north-america/mexico", "المكسيك", "رحلة مليانة تفاصيل ما بين المحيط والمدن والجبال", "mexico_logo.jpg"]
-    ];
-    const sec = document.getElementById("sfToday");
-    if (!sec) return;
-    const { esc, pic } = sfHome;
-    const now = new Date();
-    const riyadh = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(now);   // 2026-12-25
-    const day = Math.floor(Date.parse(riyadh + "T00:00:00Z") / 864e5);
-    const month = Number(riyadh.slice(5, 7));
-    const inSeason = (s) => { if (!s) return true; const [a, b] = s.split("-").map(Number); return a <= b ? month >= a && month <= b : month >= a || month <= b; };
-    // نبدأ من رقم اليوم ونأخذ أول واحد متاح
-    const pick = (list, ok) => { const l = list.filter(ok); return l.length ? l[day % l.length] : null; };
-    let shown = "";
-    function draw() {
-        const c = pick(COUNTRIES, (x) => sfHome.isOpen(x[0].split("/")[1]));
-        const other = (x) => sfHome.isOpen(x[3]) && !(c && c[0].endsWith("/" + x[3]));   // ما نكرر نفس الدولة
-        const r = pick(RECIPES, other);
-        const e = pick(EVENTS, (x) => other(x) && inSeason(x[5]) && !(r && x[3] === r[3]));
-        if (!c || !r || !e) { sec.hidden = true; return; }
-        const key = [c[0], r[0], e[0]].join();
-        if (key === shown) return;
-        shown = key;
-        const inner = (img, size, k, name, sub) => `<img src="${esc(pic(img, size))}" alt="" loading="lazy"><span class="cp"><span class="k">${k}</span><b>${esc(name)}</b><small>${esc(sub)}</small></span>`;
-        sec.querySelector(".sf-today").innerHTML =
-            `<button type="button" class="sf-dest" data-sf-type="recipe" data-sf-ref="${esc(r[0])}">${inner(r[4], "w_1100,c_limit", "وش نطبخ اليوم؟", r[1], "من " + r[2])}</button>`
-            + `<a class="sf-dest" href="/countries/${esc(c[0])}">${inner(c[3], "w_800,c_limit", "وين نسافر؟", c[1], c[2])}</a>`
-            + `<button type="button" class="sf-dest" data-sf-type="event" data-sf-ref="${esc(e[0])}">${inner(e[4], "w_800,c_limit", "وش نجرب؟", e[1], e[2])}</button>`;
-        sec.hidden = false;
-    }
-    document.getElementById("sfTodayDate").textContent =
-        new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { timeZone: "Asia/Riyadh", weekday: "long", day: "numeric", month: "long" }).format(now);
-    draw();
-    sfHome.refresh().then(draw);
-});
-
 // أي زر بالرئيسية عليه وصفة أو فعالية أو مدينة: الكرت يفتح بمكانه
 document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-sf-ref],[data-sf-city]");
     if (!b) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;   // فتح بتبويب جديد يبقى عادي
+    e.preventDefault();
     if (b.dataset.sfRef) sfHome.open(b.dataset.sfType, b.dataset.sfRef);
     else if (window.sfAiPlan) sfAiPlan.openCity(b.dataset.sfCity, b.dataset.sfPath);
+});
+
+// ===== الصور والكروت المتغيرة: الدول والوصفات والفعاليات =====
+document.addEventListener("DOMContentLoaded", () => {
+    const EVERY = 15000;   // كم يبقى كل واحد (ملي ثانية)
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const { esc, pic, isOpen } = sfHome;
+
+    // الصورة الأصلية تبقى تحت (عشان صورة الأدمن من «صور الموقع» ما تضيع)، والجديدة تطلع فوقها بالتدريج
+    function photo(base, src, size) {
+        const old = [...base.parentNode.querySelectorAll(".sf-layer")];
+        const drop = () => old.forEach((o) => { o.classList.remove("on"); setTimeout(() => o.remove(), 950); });
+        if (!src) { drop(); return Promise.resolve(); }
+        const im = new Image();
+        im.alt = "";
+        im.className = (base.className + " sf-layer").trim();
+        im.src = pic(src, size);
+        return im.decode().then(() => {
+            const last = old.length ? old[old.length - 1] : base;
+            last.after(im);
+            void im.offsetWidth;
+            im.classList.add("on");
+            setTimeout(() => old.forEach((o) => o.remove()), 950);
+        });
+    }
+    // يعد بس لما القسم ظاهر والماوس مو فوقه
+    function every(el, ms, first, next) {
+        if (calm) return () => {};
+        let seen = false, over = false, keys = false, left = first;
+        new IntersectionObserver(([e]) => { seen = e.isIntersecting; }, { threshold: .3 }).observe(el);
+        el.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") over = true; });
+        el.addEventListener("pointerleave", () => { over = false; });
+        el.addEventListener("focusin", () => { keys = !!el.querySelector(":focus-visible"); });
+        el.addEventListener("focusout", () => { keys = false; });
+        setInterval(() => {
+            if (!seen || over || keys || document.hidden) return;
+            left -= 250;
+            if (left <= 0) { left = ms; next(); }
+        }, 250);
+        return () => { left = ms; };
+    }
+
+    // [المعرّف، الاسم، الدولة، الصورة، سؤال الشيف، المقادير لشخص واحد]
+    const RECIPES = [
+        ["kabsa", "الكبسة", "saudi", "كبسة.jpg", "عندي دجاج ورز، وش أطبخ؟", [["أرز", "100 غ"], ["دجاج", "125 غ"], ["بصل", "1 حبة صغيرة"], ["طماطم", "1 حبة صغيرة"], ["ثوم", "2 فص"], ["زيت", "15 مل"]]],
+        ["iskender-kebab", "إسكندر كباب", "turkey", "اسكندر-كباب.jpg", "عندي لحم وزبادي، وش أسوي؟", [["لحم مفروم أو شرائح", "300 غ"], ["خبز بيتا أو خبز رقيق", "3 أرغفة"], ["زبدة", "50 غ"], ["زبادي", "200 غ"], ["طماطم", "2 حبة"], ["زيت", "20 مل"]]],
+        ["ramen", "رامن", "japan", "رامن.jpg", "أبي شوربة يابانية دافية", [["نودلز رامن", "100 غ"], ["مرق دجاج", "300 مل"], ["دجاج", "100 غ"], ["بيض", "1 حبة"], ["بصل أخضر", "20 غ"], ["ذرة", "30 غ"]]],
+        ["tajine", "الطاجين", "moroco", "الطاجين.jpg", "عندي دجاج وخضار، وش أطبخ؟", [["دجاج", "125 غ"], ["بصل", "1 حبة صغيرة"], ["طماطم", "1 حبة صغيرة"], ["جزر", "50 غ"], ["بطاطس", "50 غ"], ["زيتون", "20 غ"]]],
+        ["nasi-goreng", "ناسي جورينج", "indonesia", "Nasi_Goreng.jpg", "عندي رز بايت، وش أسوي فيه؟", [["أرز مطبوخ بارد", "200 غ"], ["دجاج", "100 غ"], ["بيض", "2 حبة"], ["بصل", "1 حبة"], ["ثوم", "2 فص"], ["جزر", "40 غ"]]],
+        ["butter-chicken", "زبدة الدجاج", "india", "Butter_Chicken.jpg", "أبي دجاج بصوص كريمي", [["دجاج", "150 غ"], ["طماطم", "3 حبة"], ["بصل", "1 حبة"], ["زبدة", "40 غ"], ["كريمة", "80 مل"], ["ثوم", "3 فص"]]],
+        ["kushari", "الكشري", "egypt", "الكشري.jpg", "أبي طبخة بدون لحم", [["أرز", "100 غ"], ["عدس", "50 غ"], ["مكرونة صغيرة", "50 غ"], ["حمص مسلوق", "30 غ"], ["بصل", "1 حبة صغيرة"], ["زيت", "15 مل"]]],
+        ["tacos", "تاكو", "mexico", "Tacos.jpg", "أبي شي بالدجاج والتورتيلا", [["تورتيلا ذرة", "2 قطعة"], ["دجاج", "125 غ"], ["بصل", "1 حبة صغيرة"], ["كزبرة خضراء", "10 غ"], ["ليمون", "1 حبة"], ["زيت", "10 مل"]]]
+    ];
+    // [المعرّف، الاسم، الدولة، الصورة، الموسم، التكلفة، الأنشطة]
+    const EVENTS = [
+        ["sodh", "موسم السودة", "saudi", "v1795266992/Al-Soudah_Season.jpg", "يونيو – سبتمبر", "2000 – 5500 ريال", [["التلفريك", "65 ريال"], ["جبل السودة", "مجاني"], ["سوق عسير الشعبي", "مجاني"], ["مهرجان العسل", "مجاني – 25 ريال"]]],
+        ["CappadociaBalloons", "مناطيد كابادوكيا", "turkey", "Cappadocia.jpg", "أبريل – نوفمبر", "1000 – 5000 ريال", [["رحلة منطاد عند الفجر", "600 – 1000 ريال"], ["جولة الأودية الصخرية", "80 – 160 ريال"], ["المدن الجوفية الأثرية", "40 – 80 ريال"], ["ركوب الخيل في الأودية", "120 – 240 ريال"]]],
+        ["GizaPyramids", "زيارة الأهرامات", "egypt", "زيارة_الأهرامات.jpg", "طوال العام", "350 – 2000 ريال", [["دخول منطقة الأهرامات", "40 ريال"], ["أبو الهول", "ضمن التذكرة"], ["ركوب الجمال", "40 – 80 ريال"], ["المتحف المصري الكبير", "60 ريال"]]],
+        ["HaLongBay", "خليج هالونغ", "vietnam", "v1788074094/Ha_Long_Bay.jpg", "أكتوبر – أبريل", "700 – 4000 ريال", [["رحلة قارب بين الجزر", "300 – 800 ريال"], ["كاياك في الكهوف", "40 – 80 ريال"], ["السباحة في الخليج", "مجاني"], ["صيد السمك الليلي", "40 – 80 ريال"]]],
+        ["NorthernLights", "الشفق القطبي", "iceland", "v1788074284/Northern_Lights_Aurora_Borealis.webp", "سبتمبر – مارس", "3000 – 18000 ريال", [["جولة مشاهدة الشفق القطبي", "200 – 400 ريال"], ["المشي على الحمم البركانية", "120 – 240 ريال"], ["ينابيع البلو لاغون الحارة", "200 – 400 ريال"], ["الأنهار الجليدية", "240 – 480 ريال"]]],
+        ["VeniceGondola", "جندول فينيسيا", "italy", "gandola.jpg", "طوال العام", "1500 – 10000 ريال", [["ركوب الجندول في القنوات", "320 – 480 ريال"], ["ساحة سان ماركو", "مجاني"], ["جسر ريالتو التاريخي", "مجاني"], ["متحف دوجيس بالاس", "80 ريال"]]],
+        ["GlacierExpress", "قطار غلاسير إكسبريس", "switzerland", "v1788074077/Glacier_Express.jpg", "طوال العام", "2200 – 14000 ريال", [["تذكرة قطار غلاسير إكسبريس", "525 – 900 ريال"], ["إطلالات جبل ماترهورن", "مجاني"], ["تزلج في زيرمات", "320 – 750 ريال"], ["تلفريك كلاين ماترهورن", "280 – 400 ريال"]]],
+        ["alala", "زيارة العلا", "saudi", "v1795266645/Visit_AlUla.jpg", "أكتوبر – أبريل", "2200 – 8500 ريال", [["مدائن صالح", "95 ريال"], ["جبال الحجر", "مجاني – 45 ريال"], ["جولات صحراوية", "120 – 350 ريال"], ["رحلات ليلية", "95 – 200 ريال"]]]
+    ];
+    // لكل مربع بـ«اكتشف العالم» وجهاته بعد الأولى: [الرابط، الاسم، الصورة، (الدولة، المعالم)]
+    const PLACES = [
+        [["/countries/europe/italy", "روما", "roma-logo.jpg", "إيطاليا", "الكولوسيوم · نافورة تريفي · المنتدى الروماني"], ["/countries/europe/uk", "لندن", "v1794957519/London.jpg", "المملكة المتحدة", "المتحف البريطاني · برج لندن · جسر البرج"], ["/countries/africa/egypt", "الأقصر", "الأقصر.jpg", "مصر", "معبد الكرنك · وادي الملوك · معبد حتشبسوت"]],
+        [["/countries/europe/switzerland", "سويسرا", "v1788074385/Switzerland_logo.jpg"], ["/countries/asia/india", "الهند", "India.jpg"], ["/countries/north-america/mexico", "المكسيك", "mexico_logo.jpg"]],
+        [["/countries/asia/thailand", "تايلاند", "Thailand.jpg"], ["/countries/europe/norway", "النرويج", "v1795085323/norway.jpg"], ["/countries/south-america/brazil", "البرازيل", "Brazil.png"]],
+        [["/countries/europe/spain", "إسبانيا", "v1794006911/spain.jpg"], ["/countries/europe/austria", "النمسا", "v1795129995/austria.jpg"], ["/countries/asia/vietnam", "فيتنام", "Vietnam.jpg"]]
+    ];
+
+    // كرت الوصفة وكرت الفعالية
+    function show(id, type, all, side, fields) {
+        const box = document.getElementById(id);
+        if (!box) return;
+        const base = box.querySelector("img.bg"), link = box.querySelector("[data-sf-ref]");
+        const dots = document.createElement("div");
+        dots.className = "sf-dots";
+        dots.style[side] = "12px";
+        dots.innerHTML = all.map((x, i) => `<button type="button" aria-label="${esc(x[1])}" aria-pressed="${i === 0}"></button>`).join("");
+        box.appendChild(dots);
+        let cur = 0, run = 0;
+        async function go(i) {
+            if (i === cur) return;
+            const x = all[i], id = ++run;
+            try { await photo(base, i ? x[3] : "", "w_1200,c_limit"); } catch (_) { return; }   // الصورة ما حملت؟ نبقى على الحالية
+            if (id !== run) return;
+            cur = i;
+            [...dots.children].forEach((d, k) => d.setAttribute("aria-pressed", k === i));
+            box.classList.add("sf-swap");
+            setTimeout(() => {
+                const f = fields(x);
+                box.querySelectorAll("[data-s]").forEach((el) => {
+                    if (el.dataset.s === "rows") [...el.children].forEach((r, k) => { r.children[0].textContent = f.rows[k][0]; r.children[1].textContent = f.rows[k][1]; });
+                    else el.textContent = f[el.dataset.s];
+                });
+                link.dataset.sfRef = x[0];
+                link.href = (type === "recipe" ? "/recipes?recipe=" : "/events?event=") + encodeURIComponent(x[0]);
+                box.classList.remove("sf-swap");
+            }, 300);
+        }
+        const next = () => { let i = cur; do i = (i + 1) % all.length; while (i && !isOpen(all[i][2])); go(i); };
+        const again = every(box, EVERY, EVERY, next);
+        [...dots.children].forEach((d, i) => d.addEventListener("click", () => { again(); go(i); }));
+        const lock = () => [...dots.children].forEach((d, i) => { d.hidden = i > 0 && !isOpen(all[i][2]); });
+        lock();
+        return lock;
+    }
+    const locks = [
+        show("sfRecipeShow", "recipe", RECIPES, "right", (x) => ({ name: x[1], ask: "«" + x[4] + "»", rows: x[5] })),
+        show("sfEventShow", "event", EVENTS, "left", (x) => ({ name: x[1], date: x[4], total: x[5], rows: x[6] })),
+    ];
+
+    // مربعات الدول: يتغير واحد كل مرة، وكل صورة تبقى 15 ثانية
+    const mosaic = document.getElementById("sfMosaic");
+    if (mosaic) {
+        const tiles = [...mosaic.querySelectorAll(".sf-dest")].map((el, k) => {
+            const cp = el.querySelector(".cp");
+            cp.dataset.s = "cp";
+            return { el, cp, base: el.querySelector("img"), first: { href: el.getAttribute("href"), html: cp.innerHTML }, list: PLACES[k] || [], at: 0 };
+        });
+        let t = 0;
+        const next = async () => {
+            const o = tiles[t = (t + 1) % tiles.length];
+            let i = o.at;
+            do i = (i + 1) % (o.list.length + 1); while (i && !isOpen(o.list[i - 1][0].split("/").pop()));
+            if (i === o.at) return;
+            const p = o.list[i - 1];
+            try { await photo(o.base, i ? p[2] : "", "w_900,c_limit"); } catch (_) { return; }
+            o.at = i;
+            o.el.classList.add("sf-swap");
+            setTimeout(() => {
+                o.el.setAttribute("href", i ? p[0] : o.first.href);
+                o.cp.innerHTML = !i ? o.first.html : p[3]
+                    ? `<span class="sf-eyebrow" style="color:#FFD29A">${esc(p[3])}</span><b style="font-size:28px">${esc(p[1])}</b><small>${esc(p[4])}</small>`
+                    : `<b>${esc(p[1])}</b>`;
+                o.el.classList.remove("sf-swap");
+            }, 300);
+        };
+        every(mosaic, EVERY / tiles.length, 5000, next);
+    }
+    // نحدّث الدول المقفلة من لوحة التحكم أول ما يوصل المستخدم للأقسام هذي
+    const ask = new IntersectionObserver((es) => {
+        if (!es.some((e) => e.isIntersecting)) return;
+        ask.disconnect();
+        sfHome.refresh().then(() => locks.forEach((l) => l && l()));
+    }, { rootMargin: "300px" });
+    [mosaic, document.getElementById("sfRecipeShow"), document.getElementById("sfEventShow")].forEach((el) => el && ask.observe(el));
 });
 
 // ===== خطة الذكاء: الأيام تتبدل، وبعدها يوريك كيف التعديل =====
