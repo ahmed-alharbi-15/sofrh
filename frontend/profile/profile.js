@@ -114,7 +114,12 @@ document.querySelectorAll(".profile-nav a, .profile-mobile-nav a").forEach(link 
 });
 
 function getCountryLink(id) {
-    const fileId = ({ 'sri-lanka': 'srilanka', 'south-africa': 'southafrica' })[id] || id;
+    const fileId = ({
+        'sri-lanka': 'srilanka', 'south-africa': 'southafrica',
+        // مدن معرّفها ما يبدأ باسم ملف دولتها
+        philippine: 'philippines', tyrkey: 'turkey', 'ari-atoll': 'maldives', puno: 'peru', ica: 'peru',
+        antigua: 'antiguabarbuda', stkitts: 'stkittsnevis', stvincent: 'stvincentgrenadines',
+    })[id] || id;
     const africa = ['ivorycoast','capeverde','burkinafaso','centralafricanrepublic','democraticrepubliccongo','eswatini','guineabissau','southsudan','equatorialguinea','saotomeprincipe','sierraleone','southafrica'];
     const continent = countryContinent[id] || countryContinent[fileId] || (africa.includes(fileId) ? 'africa' : 'asia');
     return `/countries/${continent}/${fileId}`;
@@ -320,7 +325,7 @@ async function openAiPlanHere(itemId) {
     const planId = String(itemId).slice(3);
     if (!window.sfAiPlan) { window.location.href = `/plan?ai=${planId}`; return; }
     const plan = await sfAiPlan.openSaved(planId, aiPlanCountryPath);
-    if (plan && document.getElementById("aiPlanModal")) sfAiPlan.show(plan, "");
+    if (plan && document.getElementById("aiPlanModal")) sfAiPlan.show(plan, { onSaved: () => renderFavorites() });   // اسم الخطة ممكن يتغير بعد التعديل
 }
 
 // حذف من المفضلة

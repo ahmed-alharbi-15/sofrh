@@ -683,8 +683,8 @@ class _PlanTeaser extends StatelessWidget {
             child: const _BoardingPass(),
           ),
         ),
-        const SizedBox(height: 8),
-        _TextLink(label: 'ابدأ خطتك', onTap: onTap),
+        const SizedBox(height: 16),
+        SfTakeoffButton(label: 'ابدأ خطتك', onTap: onTap),
       ],
     );
   }

@@ -68,16 +68,12 @@ class _CountryDetailsScreenState extends State<CountryDetailsScreen> {
     final loggedIn = await UserSession.isLoggedIn();
     if (!context.mounted) return;
     if (!loggedIn) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('سجّل دخولك أول عشان تحفظ')),
-      );
+      SfToast.show(context, 'سجّل دخولك أول عشان تحفظ', type: SfToastType.error);
       return;
     }
     // ② تحقق من وجود slug
     if (country.slug.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر حفظ هذي الدولة')),
-      );
+      SfToast.show(context, 'تعذر حفظ هذي الدولة', type: SfToastType.error);
       return;
     }
     final email = await UserSession.getUserEmail() ?? '';
@@ -89,7 +85,7 @@ class _CountryDetailsScreenState extends State<CountryDetailsScreen> {
       email: email,
     );
     if (err != null && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      SfToast.show(context, err, type: SfToastType.error);
     }
   }
 
@@ -109,18 +105,16 @@ class _CountryDetailsScreenState extends State<CountryDetailsScreen> {
               title: country.name,
               subtitle: country.description,
               // زر الرجوع صار في الشريط العلوي الثابت
-              leading: Row(
-                children: [
-                  const Spacer(),
-                  AnimatedBuilder(
-                    animation: FavoritesStore.instance,
-                    builder: (ctx, _) => SfSaveButton(
-                      saved: FavoritesStore.instance
-                          .isFavorite('country', country.slug),
-                      onTap: () => _toggleFavorite(ctx),
-                    ),
+              underNav: !SfHeroBar.isStandalone(context),
+              leading: SfHeroBar(
+                trailing: AnimatedBuilder(
+                  animation: FavoritesStore.instance,
+                  builder: (ctx, _) => SfSaveButton(
+                    saved: FavoritesStore.instance
+                        .isFavorite('country', country.slug),
+                    onTap: () => _toggleFavorite(ctx),
                   ),
-                ],
+                ),
               ),
             ),
             CitiesSection(countrySlug: country.slug, countryName: country.name),

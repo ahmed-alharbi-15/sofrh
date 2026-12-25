@@ -721,3 +721,29 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     } catch (_) {}
 })();
+
+// --- أكلات وفعاليات صفحة الدولة: كرتها ينفتح هنا بمكانه (نفس كرت الخطة والملف الشخصي) بدون ما ننتقل لصفحتها ---
+(function openCardsInPlace() {
+    const hit = (target) => {
+        const card = target.closest?.('.foods, .event');
+        const link = card?.querySelector('a.for-more-btn, a.event-btn');
+        if (!link) return null;
+        const q = new URL(link.href, location.origin).searchParams;
+        const type = q.get('recipe') ? 'recipe' : q.get('event') ? 'event' : '';
+        return type ? { type, ref: q.get(type) } : null;
+    };
+    document.addEventListener('click', (e) => {
+        // فتح في تبويب جديد (Ctrl / الزر الأوسط) يبقى زي ما هو
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || !window.sfAiPlan) return;
+        const found = hit(e.target);
+        if (!found) return;
+        e.preventDefault();
+        e.stopPropagation();
+        sfAiPlan.openDetail(found.type, found.ref);
+    }, true);
+    // نجهّز البيانات أول ما يقرّب من الكرت عشان يفتح أسرع
+    document.addEventListener('pointerover', (e) => {
+        const found = window.sfAiPlan && hit(e.target);
+        if (found) sfAiPlan.warmUp(found.type);
+    }, { passive: true });
+})();

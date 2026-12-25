@@ -7,19 +7,27 @@ import 'account_avatar.dart';
 import 'favorites_service.dart';
 import 'favorites_store.dart';
 import 'settings_screen.dart';
-import 'trip_planner_screen.dart' show AiPlanScreen;
+import 'countries_screen.dart' show cachedCountries;
+import 'country_details_screen.dart';
+import 'trip_planner_screen.dart' show AiPlanScreen, openSiteCard;
 
 class _FavTab {
   final String label;
   final String type;
   final IconData icon;
   final String emptyText;
+  final bool ai; // خطط الذكاء الاصطناعي (ai-<رقم>) لها تبويبها الخاص
 
-  const _FavTab(this.label, this.type, this.icon, this.emptyText);
+  const _FavTab(this.label, this.type, this.icon, this.emptyText, {this.ai = false});
+
+  static final aiId = RegExp(r'^ai-(\d+)$');
+
+  bool shows(FavoriteItem item) => type != 'plan' || aiId.hasMatch(item.id) == ai;
 }
 
 const List<_FavTab> _favTabs = [
   _FavTab('خططي', 'plan', Icons.map_outlined, 'ما عندك خطط محفوظة'),
+  _FavTab('خطتي Ai', 'plan', Icons.auto_awesome_outlined, 'ما حفظت خطة من الذكاء الاصطناعي بعد، جرّبها من صفحة خطتي', ai: true),
   _FavTab('الدول', 'country', Icons.public, 'ما عندك دول محفوظة'),
   _FavTab('المدن', 'city', Icons.location_city, 'ما عندك مدن محفوظة'),
   _FavTab('الفعاليات', 'event', Icons.event, 'ما عندك فعاليات محفوظة'),
@@ -66,11 +74,8 @@ class _ProfileScreenState extends State<ProfileScreen>
     }
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
-  }
+  void _showMessage(String message, {SfToastType type = SfToastType.error}) =>
+      SfToast.show(context, message, type: type);
 
   Future<void> _loadUser() async {
     final name = await UserSession.getUserName() ?? '';
@@ -162,6 +167,45 @@ class _ProfileScreenState extends State<ProfileScreen>
     }
   }
 
+  /// كل محفوظ ينفتح فوق الملف الشخصي، والرجوع يرجّعك لنفس المكان
+  Future<void> _openItem(_FavTab tab, FavoriteItem item) async {
+    final aiMatch = tab.ai ? _FavTab.aiId.firstMatch(item.id) : null;
+    if (aiMatch != null) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AiPlanScreen(
+            countryId: '',
+            countryName: item.name.replaceFirst('✨', '').split(' – ').first.trim(),
+            savedId: int.parse(aiMatch.group(1)!),
+          ),
+        ),
+      );
+    } else if (tab.type == 'country' || tab.type == 'plan') {
+      // معرّف الخطة العادية = الدولة + تاريخ الحفظ
+      final id = item.id.replaceFirst(RegExp(r'-\d{4}-\d{2}-\d{2}$'), '');
+      final slug = id == 'morocco' ? 'moroco' : id;
+      try {
+        final country = (await cachedCountries()).where((c) => c.slug == slug || c.slug == id).firstOrNull;
+        if (!mounted) return;
+        if (country == null || !country.isActive) {
+          _showMessage('هذا المحتوى غير متاح حالياً', type: SfToastType.info);
+          return;
+        }
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => CountryDetailsScreen(country: country)),
+        );
+      } catch (_) {
+        if (mounted) _showMessage('تعذر فتح الدولة، تأكد من الاتصال');
+        return;
+      }
+    } else {
+      await openSiteCard(context, tab.type, item.id);
+    }
+    if (mounted) _loadFavorites(showSpinner: false); // ممكن شال الحفظ من داخل الكرت
+  }
+
   Widget _favoriteCard(
     _FavTab tab,
     FavoriteItem item,
@@ -175,23 +219,11 @@ class _ProfileScreenState extends State<ProfileScreen>
       child: Icon(tab.icon, color: AppColors.primary),
     );
 
-    // خطة ذكاء اصطناعي (ai-<رقم>) تنفتح كاملة
-    final aiMatch = RegExp(r'^ai-(\d+)$').firstMatch(item.id);
     return Directionality(
       textDirection: TextDirection.rtl,
       child: GestureDetector(
-       onTap: aiMatch == null
-           ? null
-           : () => Navigator.push(
-                 context,
-                 MaterialPageRoute(
-                   builder: (_) => AiPlanScreen(
-                     countryId: '',
-                     countryName: item.name.replaceFirst('✨', '').split(' – ').first.trim(),
-                     savedId: int.parse(aiMatch.group(1)!),
-                   ),
-                 ),
-               ),
+       behavior: HitTestBehavior.opaque,
+       onTap: () => _openItem(tab, item),
        child: Container(
         decoration: BoxDecoration(
           color: cardColor,
@@ -225,7 +257,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(
-                  item.name,
+                  item.name.replaceFirst('✨', '').trim(),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -236,7 +268,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
               ),
             ),
-            if (aiMatch != null)
+            if (tab.ai)
               const Icon(Icons.auto_awesome, color: AppColors.accent, size: 20),
             IconButton(
               tooltip: 'إزالة من المفضلة',
@@ -251,7 +283,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   Widget _buildFavoritesTab(_FavTab tab, Color cardColor, Color textColor) {
-    final items = _favorites[tab.type] ?? [];
+    final items = (_favorites[tab.type] ?? []).where(tab.shows).toList();
 
     if (_loadingFavorites && _favorites.isEmpty) {
       return const Center(child: CircularProgressIndicator());
@@ -395,7 +427,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               labelStyle: AppText.sans(size: 14, weight: FontWeight.w600),
               unselectedLabelStyle: AppText.sans(size: 14, weight: FontWeight.w500),
               tabs: _favTabs.map((t) {
-                final count = _favorites[t.type]?.length ?? 0;
+                final count = (_favorites[t.type] ?? []).where(t.shows).length;
                 return Tab(text: count > 0 ? '${t.label} ($count)' : t.label);
               }).toList(),
             ),

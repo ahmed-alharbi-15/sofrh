@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'app_colors.dart';
 import 'city.dart';
+import 'favorites_store.dart' show FavoriteBookmark;
 
 class CitiesSection extends StatefulWidget {
   final String countrySlug;
@@ -229,6 +230,11 @@ class CityDetailsScreen extends StatelessWidget {
           children: [
             SfPageHero(
               image: city.imageUrl,
+              underNav: !SfHeroBar.isStandalone(context),
+              leading: SfHeroBar(
+                trailing: FavoriteBookmark(
+                    type: 'city', id: Future.value(city.slug), name: city.name, img: city.imageUrl),
+              ),
               eyebrow: city.englishName.isEmpty ? 'مدينة' : city.englishName,
               title: city.arabicName,
             ),

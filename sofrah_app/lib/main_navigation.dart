@@ -306,14 +306,12 @@ class _MainNavigationState extends State<MainNavigation>
   }
 
   Future<void> _logout() async {
-    final messenger = ScaffoldMessenger.of(context);
+    final overlay = Overlay.of(context, rootOverlay: true);
     await UserSession.clearUser();
     FavoritesStore.instance.clear();
     if (!mounted) return;
     setState(() => _account = null);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('تم تسجيل الخروج')),
-    );
+    SfToast.showOn(overlay, 'تم تسجيل الخروج', type: SfToastType.success);
   }
 
   Future<void> _openAccount() async {
@@ -432,7 +430,7 @@ class _MainNavigationState extends State<MainNavigation>
   Future<void> _deleteAccount() async {
     final account = _account;
     if (account == null || account.email.isEmpty) return;
-    final messenger = ScaffoldMessenger.of(context);
+    final overlay = Overlay.of(context, rootOverlay: true);
 
     final passwordCtrl = TextEditingController();
     final password = await showDialog<String>(
@@ -478,9 +476,7 @@ class _MainNavigationState extends State<MainNavigation>
     );
     if (password == null || !mounted) return;
     if (password.isEmpty) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('اكتب كلمة المرور عشان نتأكد إنه أنت')),
-      );
+      SfToast.showOn(overlay, 'اكتب كلمة المرور عشان نتأكد إنه أنت', type: SfToastType.error);
       return;
     }
 
@@ -498,13 +494,11 @@ class _MainNavigationState extends State<MainNavigation>
           final detail = jsonDecode(utf8.decode(res.bodyBytes))['detail'];
           if (detail is String && detail.isNotEmpty) msg = detail;
         } catch (_) {}
-        messenger.showSnackBar(SnackBar(content: Text(msg)));
+        SfToast.showOn(overlay, msg, type: SfToastType.error);
         return;
       }
     } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('تعذر الاتصال بالسيرفر، حاول بعدين')),
-      );
+      SfToast.showOn(overlay, 'تعذر الاتصال بالسيرفر، حاول بعدين', type: SfToastType.error);
       return;
     }
 
@@ -512,7 +506,7 @@ class _MainNavigationState extends State<MainNavigation>
     FavoritesStore.instance.clear();
     if (!mounted) return;
     setState(() => _account = null);
-    messenger.showSnackBar(const SnackBar(content: Text('تم حذف حسابك')));
+    SfToast.showOn(overlay, 'تم حذف حسابك', type: SfToastType.success);
   }
 
   Widget _glassButton({

@@ -4,6 +4,8 @@ import 'package:http/http.dart' as http;
 import 'app_colors.dart';
 import 'image_url.dart';
 import 'countries_screen.dart' show hiddenCountryNames;
+import 'favorites_service.dart' show SiteContent;
+import 'favorites_store.dart' show FavoriteBookmark;
 import 'recipes_screen.dart' show splitPipeGroups;
 
 String normalizeArabic(String text) {
@@ -23,9 +25,11 @@ class EventItem {
   final String dateInfo;
   final String imageUrl;
   final String country;
+  final String ref; // معرّف الفعالية في الموقع (لو معروف)
 
   const EventItem({
     this.id = 0,
+    this.ref = '',
     required this.title,
     required this.category,
     required this.description,
@@ -252,6 +256,7 @@ class EventDetails {
   final String airport;
   final String activities;
   final String hotelPrice;
+  final String eventFee;
   final String totalCost;
 
   const EventDetails({
@@ -260,6 +265,7 @@ class EventDetails {
     this.airport = '',
     this.activities = '',
     this.hotelPrice = '',
+    this.eventFee = '',
     this.totalCost = '',
   });
 }
@@ -282,8 +288,32 @@ Future<EventDetails> fetchEventDetails(int id) async {
 
 class EventDetailsScreen extends StatefulWidget {
   final EventItem event;
+  final EventDetails? details; // جاهزة لو فتحناها من بطاقة الموقع
 
-  const EventDetailsScreen({super.key, required this.event});
+  const EventDetailsScreen({super.key, required this.event, this.details});
+
+  static final _symbols = RegExp(r'[\u{1F000}-\u{1FAFF}\u{FE0F}]', unicode: true);
+
+  /// من بطاقة صفحة الفعاليات في الموقع
+  EventDetailsScreen.fromSite(String ref, Map<String, String> d, {super.key})
+      : event = EventItem(
+          ref: ref,
+          title: d['title'] ?? '',
+          category: d['region'] ?? '',
+          description: d['desc'] ?? '',
+          dateInfo: d['date'] ?? '',
+          imageUrl: resolveImageUrl(d['img'] ?? ''),
+          country: (d['country'] ?? '').replaceAll(_symbols, '').trim(),
+        ),
+        details = EventDetails(
+          duration: d['duration'] ?? '',
+          weather: d['weather'] ?? '',
+          airport: d['airport'] ?? '',
+          activities: d['activities'] ?? '',
+          hotelPrice: d['hotel-price'] ?? '',
+          eventFee: d['event-fee'] ?? '',
+          totalCost: d['total'] ?? '',
+        );
 
   @override
   State<EventDetailsScreen> createState() => _EventDetailsScreenState();
@@ -291,13 +321,18 @@ class EventDetailsScreen extends StatefulWidget {
 
 class _EventDetailsScreenState extends State<EventDetailsScreen> {
   late final Future<EventDetails> _future;
+  late final Future<String?> _ref;
 
   @override
   void initState() {
     super.initState();
-    _future = widget.event.id == 0
-        ? Future<EventDetails>.error('no id')
-        : fetchEventDetails(widget.event.id);
+    final e = widget.event;
+    _ref = e.ref.isNotEmpty ? Future.value(e.ref) : SiteContent.refFor('event', e.title, e.country);
+    _future = widget.details != null
+        ? Future.value(widget.details)
+        : e.id == 0
+            ? Future<EventDetails>.error('no id')
+            : fetchEventDetails(e.id);
   }
 
   Widget _infoTile(IconData icon, String label, String value, AppPalette pal) {
@@ -338,6 +373,10 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
           children: [
             SfPageHero(
               image: e.imageUrl,
+              underNav: !SfHeroBar.isStandalone(context),
+              leading: SfHeroBar(
+                trailing: FavoriteBookmark(type: 'event', id: _ref, name: e.title, img: e.imageUrl),
+              ),
               eyebrow: e.dateInfo.isEmpty ? 'فعالية' : e.dateInfo,
               title: e.title,
               subtitle: e.country,
@@ -364,6 +403,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                         if (d.weather.isNotEmpty) _infoTile(Icons.wb_sunny_outlined, 'الطقس', d.weather, pal),
                         if (d.airport.isNotEmpty) _infoTile(Icons.flight_land, 'أقرب مطار', d.airport, pal),
                         if (d.hotelPrice.isNotEmpty && isStayEvent(e.title)) _infoTile(Icons.hotel_outlined, 'الفندق', d.hotelPrice, pal),
+                        if (d.eventFee.isNotEmpty) _infoTile(Icons.confirmation_number_outlined, 'رسوم الفعالية', d.eventFee, pal),
                         if (d.totalCost.isNotEmpty) _infoTile(Icons.payments_outlined, 'التكلفة التقديرية', d.totalCost, pal),
                       ];
                       final acts = splitPipeGroups(d.activities, 2);

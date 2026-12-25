@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -674,6 +675,358 @@ class SfPrimaryButton extends StatelessWidget {
     return SizedBox(
       height: 48,
       child: ElevatedButton(onPressed: onPressed, child: Text(label)),
+    );
+  }
+}
+
+// ───────── إشعار سفرة: شريط تعبره طيارة وتكشف الكلام وراها (مثل الموقع) ─────────
+
+enum SfToastType { success, info, error }
+
+class SfToast {
+  static OverlayEntry? _entry;
+
+  static final _symbols = RegExp(
+      r'[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]',
+      unicode: true);
+
+  static void show(BuildContext context, String message, {SfToastType type = SfToastType.info}) =>
+      showOn(Overlay.of(context, rootOverlay: true), message, type: type);
+
+  /// لو الشاشة بتنقفل قبل الإشعار: خذ الـ Overlay قبلها ونادِ هذي
+  static void showOn(OverlayState overlay, String message, {SfToastType type = SfToastType.info}) {
+    hide();
+    final text = message.replaceAll(_symbols, '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => _SfToastBar(
+        text: text,
+        type: type,
+        onDone: () {
+          if (_entry == entry) hide();
+        },
+      ),
+    );
+    _entry = entry;
+    overlay.insert(entry);
+  }
+
+  static void hide() {
+    _entry?.remove();
+    _entry = null;
+  }
+}
+
+class _SfToastBar extends StatefulWidget {
+  final String text;
+  final SfToastType type;
+  final VoidCallback onDone;
+
+  const _SfToastBar({required this.text, required this.type, required this.onDone});
+
+  @override
+  State<_SfToastBar> createState() => _SfToastBarState();
+}
+
+class _SfToastBarState extends State<_SfToastBar> with SingleTickerProviderStateMixin {
+  late final int _life = widget.type == SfToastType.error ? 4200 : 3200;
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: Duration(milliseconds: _life + 300));
+
+  @override
+  void initState() {
+    super.initState();
+    _c.forward().whenComplete(() {
+      if (mounted) widget.onDone();
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  double _part(double fromMs, double toMs, [Curve curve = Curves.linear]) {
+    final ms = _c.value * (_life + 300);
+    return curve.transform(((ms - fromMs) / (toMs - fromMs)).clamp(0.0, 1.0));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = AppPalette.of(context);
+    final still = MediaQuery.of(context).disableAnimations;
+    final accent = switch (widget.type) {
+      SfToastType.success => const Color(0xFF2F9E62),
+      SfToastType.error => AppColors.danger,
+      SfToastType.info => AppColors.accent,
+    };
+    return Positioned(
+      top: MediaQuery.of(context).padding.top + 12,
+      left: 16,
+      right: 16,
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Semantics(
+          liveRegion: true,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              // ما يمنع الضغط على الأزرار اللي تحته
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: _c,
+                  builder: (context, child) {
+                    final enter = still ? 1.0 : _part(0, 380, Curves.easeOutCubic);
+                    final leave = _part(_life.toDouble(), _life + 300.0, Curves.easeIn);
+                    final fly = still ? 1.0 : _part(320, 1270, Curves.easeInOut);
+                    final fuel = _part(1300, _life.toDouble());
+                    return Opacity(
+                      opacity: (enter * (1 - leave)).clamp(0.0, 1.0),
+                      child: Transform.translate(
+                        offset: Offset(0, -14 * (1 - enter) - 10 * leave),
+                        child: ClipRect(
+                          clipper: _CenterReveal(enter),
+                          child: _bar(pal, accent, fly, fuel, still),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bar(AppPalette pal, Color accent, double fly, double fuel, bool still) {
+    return Material(
+      color: pal.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: pal.line),
+      ),
+      child: LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth;
+        return Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 14, 22, 17),
+              child: SizedBox(
+                width: double.infinity,
+                child: ClipRect(
+                  clipper: _RightReveal(fly),
+                  child: Text(
+                    widget.text,
+                    style: AppText.sans(size: 15, weight: FontWeight.w700, color: pal.ink, height: 1.6),
+                  ),
+                ),
+              ),
+            ),
+            if (!still && fly < 1)
+              Positioned(
+                right: 12 + (w - 46) * fly,
+                top: 0,
+                bottom: 3,
+                child: Opacity(
+                  opacity: fly < 0.08 ? fly / 0.08 : (fly > 0.92 ? (1 - fly) / 0.08 : 1),
+                  child: Transform.translate(
+                    offset: Offset(0, -4 * math.sin(fly * math.pi)),
+                    child: Transform.rotate(
+                      angle: -math.pi / 2,
+                      child: Icon(Icons.flight, size: 22, color: accent),
+                    ),
+                  ),
+                ),
+              ),
+            // الخط: ترسمه الطيارة من اليمين، وبعدها ينقص كعدّاد
+            Positioned(
+              bottom: 0,
+              right: fuel > 0 ? null : 0,
+              left: fuel > 0 ? 0 : null,
+              width: w * (fuel > 0 ? 1 - fuel : fly),
+              height: 3,
+              child: ColoredBox(color: accent),
+            ),
+          ],
+        );
+      }),
+    );
+  }
+}
+
+class _CenterReveal extends CustomClipper<Rect> {
+  final double t;
+  const _CenterReveal(this.t);
+
+  @override
+  Rect getClip(Size s) => Rect.fromCenter(center: s.center(Offset.zero), width: s.width * t, height: s.height);
+
+  @override
+  bool shouldReclip(_CenterReveal old) => old.t != t;
+}
+
+class _RightReveal extends CustomClipper<Rect> {
+  final double t;
+  const _RightReveal(this.t);
+
+  @override
+  Rect getClip(Size s) => Rect.fromLTRB(s.width * (1 - t), 0, s.width, s.height);
+
+  @override
+  bool shouldReclip(_RightReveal old) => old.t != t;
+}
+
+// ───────── علامة الحفظ: فاضية بحد برتقالي، وتتعبّى لما تنحفظ ─────────
+
+class SfBookmark extends StatelessWidget {
+  final bool saved;
+  final VoidCallback? onTap;
+
+  const SfBookmark({super.key, required this.saved, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = AppPalette.of(context);
+    return Semantics(
+      button: true,
+      toggled: saved,
+      label: saved ? 'محفوظ، اضغط عشان تشيله' : 'احفظ',
+      child: Material(
+        color: pal.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppColors.accent, width: 1.5),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              switchInCurve: Curves.easeOutBack,
+              transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+              child: Icon(
+                saved ? Icons.bookmark : Icons.bookmark_border,
+                key: ValueKey(saved),
+                size: 24,
+                color: AppColors.accent,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// سطر فوق صورة الصفحة: زر رجوع (لو الصفحة برا التبويبات، لأن شريط التطبيق مو موجود) + زر على الطرف
+class SfHeroBar extends StatelessWidget {
+  final Widget? trailing;
+
+  const SfHeroBar({super.key, this.trailing});
+
+  /// الصفحة مفتوحة فوق التطبيق كامل (من الملف الشخصي أو خطة الذكاء الاصطناعي)
+  static bool isStandalone(BuildContext context) =>
+      Navigator.of(context) == Navigator.of(context, rootNavigator: true);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(children: [
+      if (isStandalone(context)) const SfBackButton(),
+      const Spacer(),
+      ?trailing,
+    ]);
+  }
+}
+
+/// زر "ابدأ خطتك": لما تضغطه الطيارة تقلع وبعدها تنفتح خطتي
+class SfTakeoffButton extends StatefulWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const SfTakeoffButton({super.key, required this.label, required this.onTap});
+
+  @override
+  State<SfTakeoffButton> createState() => _SfTakeoffButtonState();
+}
+
+class _SfTakeoffButtonState extends State<SfTakeoffButton> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
+  bool _down = false;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _go() async {
+    if (_c.isAnimating) return;
+    if (!MediaQuery.of(context).disableAnimations) await _c.forward(from: 0);
+    if (!mounted) return;
+    widget.onTap();
+    _c.value = 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedScale(
+      scale: _down ? 0.97 : 1,
+      duration: const Duration(milliseconds: 120),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.accent.withValues(alpha: 0.45),
+              blurRadius: 26,
+              spreadRadius: -8,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        child: Material(
+          color: _down ? AppColors.accentHover : AppColors.accent,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: _go,
+            onHighlightChanged: (v) => setState(() => _down = v),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(22, 8, 8, 8),
+              child: Row(children: [
+                Expanded(
+                  child: Text(widget.label, style: AppText.sans(size: 18, weight: FontWeight.w700, color: AppColors.ink)),
+                ),
+                Container(
+                  width: 64,
+                  height: 42,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(11)),
+                  child: AnimatedBuilder(
+                    animation: _c,
+                    builder: (_, child) => Transform.translate(
+                      offset: Offset(-60 * Curves.easeIn.transform(_c.value), 0),
+                      child: child,
+                    ),
+                    child: Transform.rotate(
+                      angle: -math.pi / 2,
+                      child: const Icon(Icons.flight, size: 22, color: AppColors.accent),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
