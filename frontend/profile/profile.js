@@ -25,10 +25,10 @@ const countryContinent = {
     southafrica: 'africa', namibia: 'africa', botswana: 'africa', lesotho: 'africa', swaziland: 'africa', angola: 'africa', mauritius: 'africa', comoros: 'africa',
     usa: 'north-america', canada: 'north-america', mexico: 'north-america', cuba: 'north-america', jamaica: 'north-america', haiti: 'north-america',
     dominican_republic: 'north-america', puerto_rico: 'north-america', costa_rica: 'north-america', costarica: 'north-america', panama: 'north-america', guatemala: 'north-america',
-    honduras: 'north-america', el_salvador: 'north-america', elsalvador: 'north-america', nicaragua: 'north-america', belize: 'north-america', trinidad: 'north-america', bahamas: 'north-america', barbados: 'north-america', antiguabarbuda: 'north-america', dominica: 'north-america', dominican: 'north-america', grenada: 'north-america', stkittsnevis: 'north-america', stlucia: 'north-america', stvincentgrenadines: 'north-america',
+    honduras: 'north-america', el_salvador: 'north-america', elsalvador: 'north-america', nicaragua: 'north-america', belize: 'north-america', trinidad: 'north-america', bahamas: 'north-america', barbados: 'north-america', antiguabarbuda: 'north-america', dominica: 'north-america', dominican: 'north-america', grenada: 'north-america', stkittsnevis: 'north-america', stlucia: 'north-america', stvincentgrenadines: 'north-america', puertorico: 'north-america',
     brazil: 'south-america', argentina: 'south-america', colombia: 'south-america', peru: 'south-america', chile: 'south-america', venezuela: 'south-america',
     ecuador: 'south-america', bolivia: 'south-america', uruguay: 'south-america', paraguay: 'south-america', guyana: 'south-america', suriname: 'south-america',
-    australia: 'oceania', newzealand: 'oceania', fiji: 'oceania', papuanewguinea: 'oceania', solomonislands: 'oceania', vanuatu: 'oceania', samoa: 'oceania', tonga: 'oceania', kiribati: 'oceania', tuvalu: 'oceania', nauru: 'oceania', palau: 'oceania', micronesia: 'oceania', marshallislands: 'oceania',
+    australia: 'oceania', newzealand: 'oceania', fiji: 'oceania', papuanewguinea: 'oceania', solomonislands: 'oceania', vanuatu: 'oceania', samoa: 'oceania', tonga: 'oceania', kiribati: 'oceania', tuvalu: 'oceania', nauru: 'oceania', palau: 'oceania', micronesia: 'oceania', marshallislands: 'oceania', frenchpolynesia: 'oceania', cookislands: 'oceania',
     'sri-lanka': 'asia',
 };
 

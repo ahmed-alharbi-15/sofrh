@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+<script>
+(() => {
+  const theme = localStorage.getItem("theme");
+  document.documentElement.setAttribute("data-theme", theme === "light" ? "light" : "dark");
+})();
+</script>
+    <meta charset="UTF-8">
+  <link rel="icon" type="image/png" sizes="48x48" href="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_48,h_48,c_fill,f_png/v1795367026/logo_search.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_192,h_192,c_fill,f_png/v1795367026/logo_search.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_180,h_180,c_fill,f_png/v1795367026/logo_search.png">
+<script>
+    (function(){
+        var u=JSON.parse(localStorage.getItem('safraUser')||'null');
+        var av=localStorage.getItem('safraAvatar')||'';
+        document.documentElement.className+=u?' user-logged-in':' user-logged-out';
+        if(u){
+            var t=setInterval(function(){
+                var n=document.getElementById('userName');
+                var a=document.getElementById('userAvatar');
+                if(n){
+                    n.textContent=u.name||'';
+                    if(a&&(u.avatar||av)) a.src=u.avatar||av;
+                    clearInterval(t);
+                }
+            },1);
+        }
+    })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>السفر إلى جزر كوك – المدن والأكلات والفعاليات | سفرة</title>
+  <meta name="description" content="دليلك للسفر إلى جزر كوك: 15 جزيرة هادئة في قلب المحيط الهادئ، من جبال راروتونغا إلى لاغون أيتوتاكي. أجمل مدن جزر كوك ومطاعمها وكافيهاتها وأكلاتها الشعبية وفعالياتها، مع تكلفة تقريبية بالريال.">
+  <link rel="canonical" href="https://www.sofraah.com/countries/oceania/cookislands">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="/navbar.css">
+    <link rel="stylesheet" href="/countries/countries.css">
+    <meta property="og:image" content="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_1200,h_1200,c_fill,f_png/v1795367026/logo_search.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="1200">
+    <meta property="og:title" content="السفر إلى جزر كوك – المدن والأكلات والفعاليات | سفرة">
+    <meta property="og:description" content="دليلك للسفر إلى جزر كوك: 15 جزيرة هادئة في قلب المحيط الهادئ، من جبال راروتونغا إلى لاغون أيتوتاكي. أجمل مدن جزر كوك ومطاعمها وكافيهاتها وأكلاتها الشعبية وفعالياتها، مع تكلفة تقريبية بالريال.">
+    <meta property="og:url" content="https://www.sofraah.com/countries/oceania/cookislands">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="ar_SA">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:image" content="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_1200,h_1200,c_fill,f_png/v1795367026/logo_search.png">
+    <meta name="twitter:title" content="السفر إلى جزر كوك – المدن والأكلات والفعاليات | سفرة">
+    <meta name="twitter:description" content="دليلك للسفر إلى جزر كوك: 15 جزيرة هادئة في قلب المحيط الهادئ، من جبال راروتونغا إلى لاغون أيتوتاكي. أجمل مدن جزر كوك ومطاعمها وكافيهاتها وأكلاتها الشعبية وفعالياتها، مع تكلفة تقريبية بالريال.">
+    <script src="/auth/auth.js" defer></script>
+</head>
+<body>
+
+        <header class="sf-nav" id="sfNav">
+  <div class="sf-nav-in">
+    <a class="sf-logo" href="/" aria-label="سفرة — الرئيسية"><img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_600/logo-img.PNG" alt="سفرة"></a>
+    <nav class="sf-links" aria-label="التنقل الرئيسي"><a href="/">الرئيسية</a><a href="/countries" class="active" aria-current="page">الدول</a><a href="/events">الفعاليات</a><a href="/recipes">الوصفات</a><a href="/plan">خطتي</a><a href="/about">عن سفرة</a></nav>
+    <div class="sf-actions">
+      <span class="sf-theme-slot" id="sfThemeSlot"></span>
+      <div class="auth-buttons" id="authButtons">
+        <a href="/login" class="login">تسجيل دخول</a>
+        <a href="/signup" class="signup">ابدأ سفرتك</a>
+      </div>
+      <div class="user-menu" id="userMenu" tabindex="0">
+        <img id="userAvatar" src="" alt="">
+        <span class="user-name" id="userName"></span>
+        <div class="user-dropdown">
+          <a href="/profile">الملف الشخصي</a>
+          <a href="/admin" class="admin-link" id="adminLink" style="display:none">لوحة التحكم</a>
+          <a href="#" id="logoutBtn">تسجيل خروج</a>
+        </div>
+      </div>
+      <button type="button" class="hamburger" id="menu-btn" aria-label="القائمة"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<div class="side-menu" id="side-menu" role="dialog" aria-label="القائمة">
+  <div class="sf-drawer-top">
+    <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_600/logo-img.PNG" alt="سفرة">
+    <button type="button" class="close-btn" id="close-btn" aria-label="إغلاق القائمة"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <ul><li><a href="/"><span>الرئيسية</span><span aria-hidden="true">←</span></a></li><li><a href="/countries" class="active"><span>الدول</span><span aria-hidden="true">←</span></a></li><li><a href="/events"><span>الفعاليات</span><span aria-hidden="true">←</span></a></li><li><a href="/recipes"><span>الوصفات</span><span aria-hidden="true">←</span></a></li><li><a href="/plan"><span>خطتي</span><span aria-hidden="true">←</span></a></li><li><a href="/about"><span>عن سفرة</span><span aria-hidden="true">←</span></a></li></ul>
+  <div class="sf-drawer-auth">
+    <a href="/login" class="sf-d-login">تسجيل دخول</a>
+    <a href="/signup" class="sf-d-signup">ابدأ سفرتك</a>
+  </div>
+</div>
+
+    
+
+<section class="sf-hero " data-anim="planes">
+  <div class="sf-hero-grad" aria-hidden="true"></div>
+  <div class="sf-hero-tint" aria-hidden="true"></div>
+  <div class="sf-hero-fade" aria-hidden="true"></div>
+  <div class="sf-wrap sf-hero-c"><span class="sf-hero-eyebrow"><a href="/countries">الدول</a> / أوقيانوسيا</span><h1 class="sf-hero-title">جزر كوك</h1><p class="sf-hero-sub">15 جزيرة هادئة في قلب المحيط الهادئ، من جبال راروتونغا إلى لاغون أيتوتاكي</p><div class="sf-hero-btns"><a class="sf-btn sf-btn-o" href="/plan">خطط رحلتك</a><a class="sf-btn sf-btn-g" href="#sfCities">المدن والأكلات</a></div></div>
+</section>
+<main class="sf-country">
+
+<div class="main-cites" id="sfCities">
+  <h1>المدن</h1>
+</div>
+<section class="cities-grid">
+
+    <div class="cite" data-name="أفاروا – Avarua"
+        data-img="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png"
+        data-desc="عاصمة جزر كوك في شمال راروتونغا، بلدة صغيرة بين الجبل والبحر، فيها الكنيسة المرجانية البيضاء وقصر تابوتابواتيا القديم وسوق بونانغا نوي."
+        data-historic="سوق بونانغا نوي|كنيسة أفاروا المرجانية|قصر تي أو تابوتابواتيا|متحف جزر كوك|ميناء أفاتيو|حطام سفينة مايتاي"
+        data-restaurants="مطعم Trader Jacks|مطعم Tamarind House|مطعم Bamboo Jacks"
+        data-cafes="كافيه Café Salsa|كافيه Café Jireh|كافيه Super Brown"
+        data-events="سوق السبت|زيارة المتحف|الكنيسة المرجانية|جولة الباص حول الجزيرة|صيد أعماق البحر|عروض الرقص"
+        onclick="openCityModal(this)">
+        <button type="button" class="save-btn" aria-label="حفظ في المفضلة" onclick="event.stopPropagation(); saveItem('city', 'cookislands_avarua', 'أفاروا', 'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="أفاروا" class="cite-img">
+        <span class="name">أفاروا – Avarua</span>
+        <p class="info">العاصمة الصغيرة بين الجبل والبحر</p>
+        <button class="cite-btn" onclick="event.stopPropagation(); openCityModal(this.closest('.cite'))">تفاصيل</button>
+    </div>
+    <div class="cite" data-name="موري – Muri"
+        data-img="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png"
+        data-desc="أشهر قرى راروتونغا السياحية، أمامها لاغون ضحل فيه أربع جزر صغيرة تصلها بالكاياك أو مشياً وقت الجزر، ومساءً يفتح سوق موري الليلي."
+        data-historic="لاغون موري|جزيرة كوروميري|جزيرة تاأوكا|سوق موري الليلي|ميناء أفانا|شاطئ موري"
+        data-restaurants="مطعم The Mooring Fish Café|مطعم Nautilus|أكشاك سوق موري الليلي"
+        data-cafes="كافيه LBV|كافيه Deli-licious|كافيه The Mooring"
+        data-events="السنوركل في اللاغون|التجديف إلى الجزر|سوق موري الليلي|جولة القارب الزجاجي|السباحة مع السلاحف|الغداء البحري"
+        onclick="openCityModal(this)">
+        <button type="button" class="save-btn" aria-label="حفظ في المفضلة" onclick="event.stopPropagation(); saveItem('city', 'cookislands_muri', 'موري', 'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="موري" class="cite-img">
+        <span class="name">موري – Muri</span>
+        <p class="info">اللاغون والجزر الصغيرة</p>
+        <button class="cite-btn" onclick="event.stopPropagation(); openCityModal(this.closest('.cite'))">تفاصيل</button>
+    </div>
+    <div class="cite" data-name="أرورانغي – Arorangi"
+        data-img="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png"
+        data-desc="قرية على الساحل الغربي الهادئ، أحسن مكان للغروب في راروتونغا، وعندها محمية أروا البحرية المليئة بالأسماك وجبل راماورو للمشي."
+        data-historic="محمية أروا البحرية|جبل راماورو|كنيسة أرورانغي|قرية تي فارا نوي القريبة|شاطئ أروا|بلاك روك"
+        data-restaurants="مطعم Alberto's|مطعم Kikau Hut|مطعم Vaiana's Bistro"
+        data-cafes="كافيه Vaiana's|مقهى فندق The Rarotongan|كافيه Black Rock"
+        data-events="السنوركل في أروا|صعود راماورو|الغروب على الشاطئ|القفز من بلاك روك|مشاهدة الحيتان|ركوب الدراجات"
+        onclick="openCityModal(this)">
+        <button type="button" class="save-btn" aria-label="حفظ في المفضلة" onclick="event.stopPropagation(); saveItem('city', 'cookislands_arorangi', 'أرورانغي', 'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="أرورانغي" class="cite-img">
+        <span class="name">أرورانغي – Arorangi</span>
+        <p class="info">غروب الساحل الغربي</p>
+        <button class="cite-btn" onclick="event.stopPropagation(); openCityModal(this.closest('.cite'))">تفاصيل</button>
+    </div>
+    <div class="cite" data-name="تيتيكافيكا – Titikaveka"
+        data-img="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png"
+        data-desc="قرية جنوب راروتونغا بأصفى مياه في الجزيرة، فيها محمية تيكيوكي للسنوركل وحدائق ماير نوي النباتية، وبيوتها وسط أشجار جوز الهند."
+        data-historic="محمية تيكيوكي البحرية|حدائق ماير نوي|كنيسة تيتيكافيكا|شاطئ فروتس أوف راروتونغا|شلال ويغمور|شاطئ تيتيكافيكا"
+        data-restaurants="مطعم Vaima|مطعم Charlie's|مطعم Saltwater Café"
+        data-cafes="كافيه Maire Nui Gardens|كافيه Fruits of Rarotonga|كافيه Saltwater"
+        data-events="السنوركل في تيكيوكي|حدائق ماير نوي|شلال ويغمور|المشي على الشاطئ|تصوير الطبيعة|تذوق المربى المحلي"
+        onclick="openCityModal(this)">
+        <button type="button" class="save-btn" aria-label="حفظ في المفضلة" onclick="event.stopPropagation(); saveItem('city', 'cookislands_titikaveka', 'تيتيكافيكا', 'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="تيتيكافيكا" class="cite-img">
+        <span class="name">تيتيكافيكا – Titikaveka</span>
+        <p class="info">أصفى مياه في راروتونغا</p>
+        <button class="cite-btn" onclick="event.stopPropagation(); openCityModal(this.closest('.cite'))">تفاصيل</button>
+    </div>
+    <div class="cite" data-name="أروتانغا – Arutanga"
+        data-img="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png"
+        data-desc="بلدة جزيرة أيتوتاكي الرئيسية ومرفؤها، فيها أقدم كنيسة في جزر كوك، ومنها تنطلق رحلات اللاغون إلى جزيرة القدم الواحدة."
+        data-historic="لاغون أيتوتاكي|جزيرة القدم الواحدة|كنيسة أروتانغا|جبل مونغا بو|شاطئ أوتو|جزيرة هونيمون"
+        data-restaurants="مطعم Rapae Bay|مطعم Avatea Cafe|مطعم Aunty Odeez"
+        data-cafes="كافيه Koru Cafe|كافيه Mouarii Cafe|كافيه Avatea"
+        data-events="رحلة اللاغون|ختم الجواز في جزيرة القدم الواحدة|صعود مونغا بو|الكايت سيرف|السنوركل مع المحار العملاق|جولة بالسكوتر"
+        onclick="openCityModal(this)">
+        <button type="button" class="save-btn" aria-label="حفظ في المفضلة" onclick="event.stopPropagation(); saveItem('city', 'cookislands_arutanga', 'أروتانغا', 'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="أروتانغا" class="cite-img">
+        <span class="name">أروتانغا – Arutanga</span>
+        <p class="info">بوابة لاغون أيتوتاكي</p>
+        <button class="cite-btn" onclick="event.stopPropagation(); openCityModal(this.closest('.cite'))">تفاصيل</button>
+    </div>
+    <div class="cite" data-name="أتيو – Atiu"
+        data-img="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png"
+        data-desc="جزيرة مرجانية مرتفعة قليلة الزوار، مشهورة بقهوتها المحلية وبكهف أناتاكيتاكي الذي يعيش فيه طائر الكوبيكا ويجد طريقه في الظلام بالصدى."
+        data-historic="كهف أناتاكيتاكي|شاطئ أونيروا|بحيرة تي روتو|مزارع قهوة أتيو|كنيسة أتيو|موقع أورافارو"
+        data-restaurants="مطعم Kura's Kitchen في Atiu Villas|مطعم Super Brown Atiu|وجبات بيوت الضيافة"
+        data-cafes="قهوة Atiu Island Coffee|كافيه Atiu Villas|تذوق القهوة في المزرعة"
+        data-events="كهف طائر الكوبيكا|جولة مزارع القهوة|مشاهدة الطيور|شواطئ منعزلة|ورشة قماش التيفايفاي|جولة تاريخ الجزيرة"
+        onclick="openCityModal(this)">
+        <button type="button" class="save-btn" aria-label="حفظ في المفضلة" onclick="event.stopPropagation(); saveItem('city', 'cookislands_atiu', 'أتيو', 'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="أتيو" class="cite-img">
+        <span class="name">أتيو – Atiu</span>
+        <p class="info">جزيرة الطيور والقهوة</p>
+        <button class="cite-btn" onclick="event.stopPropagation(); openCityModal(this.closest('.cite'))">تفاصيل</button>
+    </div>
+
+</section>
+
+<div class="main-foods">
+  <h1>المالكولات</h1>
+</div>
+<section class="foods-grid">
+
+    <div class="foods" style="cursor:pointer" onclick="window.location.href='/recipes?recipe=cookislands-ika-mata'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="إيكا ماتا" class="foods-img">
+      <span class="name-foods">إيكا ماتا – Ika Mata</span>
+      <div class="food-info">سمك متبل بالليمون مع كريمة جوز الهند، طبق جزر كوك الأول.</div>
+      <a href="/recipes?recipe=cookislands-ika-mata" class="for-more-btn" onclick="event.stopPropagation()">الوصفة</a>
+    </div>
+    <div class="foods" style="cursor:pointer" onclick="window.location.href='/recipes?recipe=cookislands-rukau'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="روكاو" class="foods-img">
+      <span class="name-foods">روكاو – Rukau</span>
+      <div class="food-info">أوراق تارو مطهوة ببطء في كريمة جوز الهند.</div>
+      <a href="/recipes?recipe=cookislands-rukau" class="for-more-btn" onclick="event.stopPropagation()">الوصفة</a>
+    </div>
+    <div class="foods" style="cursor:pointer" onclick="window.location.href='/recipes?recipe=cookislands-banana-poke'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="بوكي الموز" class="foods-img">
+      <span class="name-foods">بوكي الموز – Banana Poke</span>
+      <div class="food-info">حلوى الموز الناضج بجوز الهند، تقدم في الولائم.</div>
+      <a href="/recipes?recipe=cookislands-banana-poke" class="for-more-btn" onclick="event.stopPropagation()">الوصفة</a>
+    </div>
+    <div class="foods" style="cursor:pointer" onclick="window.location.href='/recipes?recipe=cookislands-mainese'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="ماينيز" class="foods-img">
+      <span class="name-foods">ماينيز – Mainese</span>
+      <div class="food-info">سلطة بطاطس وردية بالشمندر، ما تغيب عن أي وليمة.</div>
+      <a href="/recipes?recipe=cookislands-mainese" class="for-more-btn" onclick="event.stopPropagation()">الوصفة</a>
+    </div>
+    <div class="foods" style="cursor:pointer" onclick="window.location.href='/recipes?recipe=cookislands-umukai'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="أوموكاي الدجاج" class="foods-img">
+      <span class="name-foods">أوموكاي الدجاج – Chicken Umukai</span>
+      <div class="food-info">دجاج وجذور نباتية بطعم الفرن الأرضي، نسخة لفرن البيت.</div>
+      <a href="/recipes?recipe=cookislands-umukai" class="for-more-btn" onclick="event.stopPropagation()">الوصفة</a>
+    </div>
+    <div class="foods" style="cursor:pointer" onclick="window.location.href='/recipes?recipe=cookislands-cook-donuts'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="دونات فيريفيري" class="foods-img">
+      <span class="name-foods">دونات فيريفيري – Cook Islands Firifiri Donuts</span>
+      <div class="food-info">دونات بحليب جوز الهند مع قهوة الصباح.</div>
+      <a href="/recipes?recipe=cookislands-cook-donuts" class="for-more-btn" onclick="event.stopPropagation()">الوصفة</a>
+    </div>
+
+</section>
+
+<div class="events-main">
+  <h1>الفعاليات</h1>
+</div>
+<section class="events-grid">
+
+    <div class="event" style="cursor:pointer" onclick="window.location.href='/events?event=CKAitutakiLagoon'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="رحلة لاغون أيتوتاكي" class="event-img">
+      <span class="name-event">رحلة لاغون أيتوتاكي – Aitutaki Lagoon Cruise</span>
+      <div class="event-info">جزيرة القدم الواحدة وماء فيروزي.</div>
+      <a href="/events?event=CKAitutakiLagoon" class="event-btn" onclick="event.stopPropagation()">اكتشف</a>
+    </div>
+    <div class="event" style="cursor:pointer" onclick="window.location.href='/events?event=CKTeVaraNui'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="ليلة قرية تي فارا نوي" class="event-img">
+      <span class="name-event">ليلة قرية تي فارا نوي – Te Vara Nui Night Show</span>
+      <div class="event-info">رقص ونار على مسرح فوق الماء.</div>
+      <a href="/events?event=CKTeVaraNui" class="event-btn" onclick="event.stopPropagation()">اكتشف</a>
+    </div>
+    <div class="event" style="cursor:pointer" onclick="window.location.href='/events?event=CKMuriLagoon'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="جولة لاغون موري" class="event-img">
+      <span class="name-event">جولة لاغون موري – Muri Lagoon Cruise</span>
+      <div class="event-info">قارب زجاجي وغداء على جزيرة.</div>
+      <a href="/events?event=CKMuriLagoon" class="event-btn" onclick="event.stopPropagation()">اكتشف</a>
+    </div>
+    <div class="event" style="cursor:pointer" onclick="window.location.href='/events?event=CKCrossIsland'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="مسار عبور راروتونغا" class="event-img">
+      <span class="name-event">مسار عبور راروتونغا – Cross-Island Trek</span>
+      <div class="event-info">من شمال الجزيرة إلى جنوبها مشياً.</div>
+      <a href="/events?event=CKCrossIsland" class="event-btn" onclick="event.stopPropagation()">اكتشف</a>
+    </div>
+    <div class="event" style="cursor:pointer" onclick="window.location.href='/events?event=CKPunangaNui'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="سوق بونانغا نوي" class="event-img">
+      <span class="name-event">سوق بونانغا نوي – Punanga Nui Market</span>
+      <div class="event-info">سبت الجزيرة: فواكه ولآلئ وموسيقى.</div>
+      <a href="/events?event=CKPunangaNui" class="event-btn" onclick="event.stopPropagation()">اكتشف</a>
+    </div>
+    <div class="event" style="cursor:pointer" onclick="window.location.href='/events?event=CKTeMaevaNui'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="مهرجان تي مايفا نوي" class="event-img">
+      <span class="name-event">مهرجان تي مايفا نوي – Te Maeva Nui</span>
+      <div class="event-info">الجزر كلها تتنافس بالرقص.</div>
+      <a href="/events?event=CKTeMaevaNui" class="event-btn" onclick="event.stopPropagation()">اكتشف</a>
+    </div>
+
+</section>
+</main>
+<div id="cityModal" class="modal" onclick="closeCityModal(event)">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeCityModal(event)">×</button>
+      <div class="modal-top">
+        <img id="modalCityImg" src="" alt="" />
+        <div class="modal-top-info">
+          <h2 id="modalCityName"></h2>
+          <span class="modal-top-badge">✦ تفاصيل المدينة</span>
+        </div>
+      </div>
+      <div class="modal-body">
+        <p id="modalCityDesc" class="event-desc"></p>
+        <h4>🏛️ أفضل الأماكن التاريخية</h4>
+        <div id="modalCityHistoric" class="ingredients-tags"></div>
+        <h4>🍽️ أفضل المطاعم</h4>
+        <div id="modalCityRestaurants" class="ingredients-tags"></div>
+        <h4>☕ أفضل المقاهي</h4>
+        <div id="modalCityCafes" class="ingredients-tags"></div>
+        <h4>🎉 فعاليات المدينة</h4>
+        <div id="modalCityEvents" class="ingredients-tags"></div>
+      </div>
+    </div>
+  </div>
+ <footer class="sf-foot">
+  <div class="sf-foot-in">
+    <div class="sf-foot-top">
+      <div class="sf-foot-brand"><img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_600/logo-img.PNG" alt="سفرة"><p>وجهتك للسفر والطعام حول العالم.</p></div>
+      <nav class="sf-foot-cols" aria-label="روابط التذييل">
+        <div><span>استكشف</span><a href="/countries">الدول</a><a href="/recipes">الوصفات</a><a href="/events">الفعاليات</a><a href="/plan">خطتي</a></div>
+        <div><span>سفرة</span><a href="/about">عن سفرة</a><a href="/profile">الملف الشخصي</a><a href="https://x.com/sofrah_sa" target="_blank" rel="noopener">X — @sofrah_sa</a></div>
+        <div><span>تواصل</span><a class="mono" href="mailto:Sofrh.info@gmail.com">Sofrh.info@gmail.com</a><a class="mono" href="mailto:Sofrh.support@gmail.com">Sofrh.support@gmail.com</a></div><div><span>شركاؤنا</span><a class="sf-partner" href="https://useburj.com/ar" data-burj-link target="_blank" rel="noopener sponsored"><img src="/img/burj-logo.png" alt="" width="28" height="26">Burj — eSIM</a></div>
+      </nav>
+    </div>
+    <div class="sf-foot-bottom"><span>© 2026 سفرة — جميع الحقوق محفوظة</span><span>صُنع بواسطة <a class="sf-shafra" href="https://shafra-taupe.vercel.app" target="_blank" rel="noopener">شفرة<img src="https://shafra-taupe.vercel.app/assets/shafra-icon.png" alt="" width="18" height="18"></a></span></div>
+  </div>
+</footer>
+<script src="/countries/countries.js"></script>
+
+<button onclick="history.back()" class="back-btn">← رجوع</button>
+<button id="scrollTopBtn" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+<script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>
