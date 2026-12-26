@@ -106,6 +106,11 @@ html[data-theme="dark"] .user-msg{background:#5530B8}
   .chef-messages{padding:18px 14px}
   .chef-input-area{margin:0 10px 10px}
 }
+/* لما يكون كرت مفتوح: الزر يصير صورة بس، والكرت له مسافة تحت عشان ما يتغطى الكلام */
+@media (max-width:900px){
+  body:has(.modal[style*="display: block"]) .chef-floating-btn:not(:focus-visible) .lbl{max-width:0;padding-left:0;opacity:0}
+  body:has(.chef-widget-container) .modal .modal-content{padding-bottom:96px}
+}
 @media (prefers-reduced-motion:reduce){
   .chef-widget-container *,.chef-chat-box{animation:none!important;transition:none!important}
 }

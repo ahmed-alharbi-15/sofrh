@@ -480,7 +480,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       _snack('سجّل دخولك أول عشان نسوي لك خطة بالذكاء الاصطناعي', type: SfToastType.error);
       return;
     }
-    if (!mounted) return;
+    if (!mounted || !await AiConsent.ensure(context) || !mounted) return;
     // فوق التطبيق كامل: شاشة الخطة لها شريطها وزر رجوعها
     await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
@@ -1532,6 +1532,60 @@ class _BurjLineState extends State<_BurjLine> {
 }
 
 
+// ===== موافقة المستخدم قبل ما نرسل أي شي لخدمة الذكاء الاصطناعي (تنسأل مرة وحدة) =====
+class AiConsent {
+  static const _key = 'ai_consent_v1';
+
+  static Future<bool> ensure(BuildContext context) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_key) == true) return true;
+    if (!context.mounted) return false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('قبل ما نستخدم الذكاء الاصطناعي'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'عشان نجهز خطتك، نرسل اختياراتك (الدولة والميزانية والمدة وعدد المسافرين والأنشطة) '
+                  'واللي تكتبه في التعديل إلى خدمة Google Gemini.\n\n'
+                  'ما نرسل لها اسمك ولا إيميلك ولا رقم جوالك. لا تكتب معلومات خاصة في التعديل.',
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => launchUrl(
+                    Uri.parse('https://www.sofraah.com/privacy'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  child: const Text('سياسة الخصوصية'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('مو الحين'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('موافق'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return false;
+    await prefs.setBool(_key, true);
+    return true;
+  }
+}
+
 // ===== ✨ شاشة خطة الذكاء الاصطناعي =====
 const _kAiApi = 'https://sofrh-1.onrender.com';
 
@@ -1927,6 +1981,7 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
       return;
     }
     _askFocus.unfocus();
+    if (!await AiConsent.ensure(context) || !mounted) return;
     setState(() => _editing = true);
     String? error;
     try {

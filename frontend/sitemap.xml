@@ -781,6 +781,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://www.sofraah.com/countries/north-america/belize</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://www.sofraah.com/countries/north-america/canada</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -851,6 +856,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://www.sofraah.com/countries/north-america/puertorico</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://www.sofraah.com/countries/north-america/stkittsnevis</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -881,7 +891,17 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://www.sofraah.com/countries/oceania/cookislands</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://www.sofraah.com/countries/oceania/fiji</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.sofraah.com/countries/oceania/frenchpolynesia</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

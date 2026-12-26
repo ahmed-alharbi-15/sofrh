@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+<script>
+(() => {
+  const theme = localStorage.getItem("theme");
+  document.documentElement.setAttribute("data-theme", theme === "light" ? "light" : "dark");
+})();
+</script>
+    <meta charset="UTF-8">
+  <link rel="icon" type="image/png" sizes="48x48" href="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_48,h_48,c_fill,f_png/v1795367026/logo_search.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_192,h_192,c_fill,f_png/v1795367026/logo_search.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_180,h_180,c_fill,f_png/v1795367026/logo_search.png">
+<script>
+    (function(){
+        var u=JSON.parse(localStorage.getItem('safraUser')||'null');
+        var av=localStorage.getItem('safraAvatar')||'';
+        document.documentElement.className+=u?' user-logged-in':' user-logged-out';
+        if(u){
+            var t=setInterval(function(){
+                var n=document.getElementById('userName');
+                var a=document.getElementById('userAvatar');
+                if(n){
+                    n.textContent=u.name||'';
+                    if(a&&(u.avatar||av)) a.src=u.avatar||av;
+                    clearInterval(t);
+                }
+            },1);
+        }
+    })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>السفر إلى بورتوريكو – المدن والأكلات والفعاليات | سفرة</title>
+  <meta name="description" content="دليلك للسفر إلى بورتوريكو: قلاع سان خوان الملونة وغابة إل يونكي المطيرة وخلجان تضيء ليلاً. أجمل مدن بورتوريكو ومطاعمها وكافيهاتها وأكلاتها الشعبية وفعالياتها، مع تكلفة تقريبية بالريال.">
+  <link rel="canonical" href="https://www.sofraah.com/countries/north-america/puertorico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="/navbar.css">
+    <link rel="stylesheet" href="/countries/countries.css">
+    <meta property="og:image" content="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_1200,h_1200,c_fill,f_png/v1795367026/logo_search.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="1200">
+    <meta property="og:title" content="السفر إلى بورتوريكو – المدن والأكلات والفعاليات | سفرة">
+    <meta property="og:description" content="دليلك للسفر إلى بورتوريكو: قلاع سان خوان الملونة وغابة إل يونكي المطيرة وخلجان تضيء ليلاً. أجمل مدن بورتوريكو ومطاعمها وكافيهاتها وأكلاتها الشعبية وفعالياتها، مع تكلفة تقريبية بالريال.">
+    <meta property="og:url" content="https://www.sofraah.com/countries/north-america/puertorico">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="ar_SA">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:image" content="https://res.cloudinary.com/dqe6mmkzz/image/upload/w_1200,h_1200,c_fill,f_png/v1795367026/logo_search.png">
+    <meta name="twitter:title" content="السفر إلى بورتوريكو – المدن والأكلات والفعاليات | سفرة">
+    <meta name="twitter:description" content="دليلك للسفر إلى بورتوريكو: قلاع سان خوان الملونة وغابة إل يونكي المطيرة وخلجان تضيء ليلاً. أجمل مدن بورتوريكو ومطاعمها وكافيهاتها وأكلاتها الشعبية وفعالياتها، مع تكلفة تقريبية بالريال.">
+    <script src="/auth/auth.js" defer></script>
+</head>
+<body>
+
+        <header class="sf-nav" id="sfNav">
+  <div class="sf-nav-in">
+    <a class="sf-logo" href="/" aria-label="سفرة — الرئيسية"><img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_600/logo-img.PNG" alt="سفرة"></a>
+    <nav class="sf-links" aria-label="التنقل الرئيسي"><a href="/">الرئيسية</a><a href="/countries" class="active" aria-current="page">الدول</a><a href="/events">الفعاليات</a><a href="/recipes">الوصفات</a><a href="/plan">خطتي</a><a href="/about">عن سفرة</a></nav>
+    <div class="sf-actions">
+      <span class="sf-theme-slot" id="sfThemeSlot"></span>
+      <div class="auth-buttons" id="authButtons">
+        <a href="/login" class="login">تسجيل دخول</a>
+        <a href="/signup" class="signup">ابدأ سفرتك</a>
+      </div>
+      <div class="user-menu" id="userMenu" tabindex="0">
+        <img id="userAvatar" src="" alt="">
+        <span class="user-name" id="userName"></span>
+        <div class="user-dropdown">
+          <a href="/profile">الملف الشخصي</a>
+          <a href="/admin" class="admin-link" id="adminLink" style="display:none">لوحة التحكم</a>
+          <a href="#" id="logoutBtn">تسجيل خروج</a>
+        </div>
+      </div>
+      <button type="button" class="hamburger" id="menu-btn" aria-label="القائمة"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<div class="side-menu" id="side-menu" role="dialog" aria-label="القائمة">
+  <div class="sf-drawer-top">
+    <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_600/logo-img.PNG" alt="سفرة">
+    <button type="button" class="close-btn" id="close-btn" aria-label="إغلاق القائمة"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <ul><li><a href="/"><span>الرئيسية</span><span aria-hidden="true">←</span></a></li><li><a href="/countries" class="active"><span>الدول</span><span aria-hidden="true">←</span></a></li><li><a href="/events"><span>الفعاليات</span><span aria-hidden="true">←</span></a></li><li><a href="/recipes"><span>الوصفات</span><span aria-hidden="true">←</span></a></li><li><a href="/plan"><span>خطتي</span><span aria-hidden="true">←</span></a></li><li><a href="/about"><span>عن سفرة</span><span aria-hidden="true">←</span></a></li></ul>
+  <div class="sf-drawer-auth">
+    <a href="/login" class="sf-d-login">تسجيل دخول</a>
+    <a href="/signup" class="sf-d-signup">ابدأ سفرتك</a>
+  </div>
+</div>
+
+    
+
+<section class="sf-hero " data-anim="planes">
+  <div class="sf-hero-grad" aria-hidden="true"></div>
+  <div class="sf-hero-tint" aria-hidden="true"></div>
+  <div class="sf-hero-fade" aria-hidden="true"></div>
+  <div class="sf-wrap sf-hero-c"><span class="sf-hero-eyebrow"><a href="/countries">الدول</a> / أمريكا الشمالية</span><h1 class="sf-hero-title">بورتوريكو</h1><p class="sf-hero-sub">قلاع سان خوان الملونة وغابة إل يونكي المطيرة وخلجان تضيء ليلاً</p><div class="sf-hero-btns"><a class="sf-btn sf-btn-o" href="/plan">خطط رحلتك</a><a class="sf-btn sf-btn-g" href="#sfCities">المدن والأكلات</a></div></div>
+</section>
+<main class="sf-country">
+
+<div class="main-cites" id="sfCities">
+  <h1>المدن</h1>
+</div>
+<section class="cities-grid">
+
+    <div class="cite" data-name="سان خوان – San Juan"
+        data-img="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png"
+        data-desc="عاصمة بورتوريكو ومن أقدم المدن الأوروبية في الأمريكتين، حيّها القديم محاط بأسوار، شوارعه مرصوفة بحجر أزرق وبيوته ملونة، وتحرسه قلعتان على المحيط."
+        data-historic="قلعة إل مورو|قلعة سان كريستوبال|قصر لا فورتاليزا|باسيو دي لا برينسيسا|شارع فورتاليزا|كاتدرائية سان خوان"
+        data-restaurants="مطعم El Jibarito|مطعم Raíces|مطعم Café Manolín|مطعم Deaverdura"
+        data-cafes="كافيه Café Cuatro Sombras|كافيه Caficultura|كافيه Hacienda San Pedro|كافيه Gustos Coffee"
+        data-events="جولة القلاع|المشي في سان خوان القديمة|شاطئ كوندادو|تطيير الطائرات الورقية عند إل مورو|متحف الفن|غروب باسيو دي لا برينسيسا"
+        onclick="openCityModal(this)">
+        <button type="button" class="save-btn" aria-label="حفظ في المفضلة" onclick="event.stopPropagation(); saveItem('city', 'puertorico_san_juan', 'سان خوان', 'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="سان خوان" class="cite-img">
+        <span class="name">سان خوان – San Juan</span>
+        <p class="info">العاصمة والحي القديم الملون</p>
+        <button class="cite-btn" onclick="event.stopPropagation(); openCityModal(this.closest('.cite'))">تفاصيل</button>
+    </div>
+    <div class="cite" data-name="بونسي – Ponce"
+        data-img="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png"
+        data-desc="ثاني المدن ثقافياً وتُلقب «لؤلؤة الجنوب»، ساحتها المركزية فيها محطة الإطفاء الشهيرة بخطوطها الحمراء والسوداء، وحولها عمارة من القرن التاسع عشر."
+        data-historic="محطة إطفاء باركي دي بومباس|ساحة لاس ديليسياس|كاتدرائية غوادالوبي|قصر سيراليس|مسرح لا بيرلا|مركز تيبيس الأثري"
+        data-restaurants="مطعم Lola|مطعم El Negocio de Panchi|مطعم Chef's Creations"
+        data-cafes="كافيه Café Café|مثلجات King's Cream|كافيه Café Mayor"
+        data-events="زيارة باركي دي بومباس|المشي في الوسط التاريخي|قصر سيراليس|مركز تيبيس الأثري|كورنيش لا غوانتشا|كرنفال الأقنعة"
+        onclick="openCityModal(this)">
+        <button type="button" class="save-btn" aria-label="حفظ في المفضلة" onclick="event.stopPropagation(); saveItem('city', 'puertorico_ponce', 'بونسي', 'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="بونسي" class="cite-img">
+        <span class="name">بونسي – Ponce</span>
+        <p class="info">لؤلؤة الجنوب</p>
+        <button class="cite-btn" onclick="event.stopPropagation(); openCityModal(this.closest('.cite'))">تفاصيل</button>
+    </div>
+    <div class="cite" data-name="رينكون – Rincón"
+        data-img="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png"
+        data-desc="بلدة الغروب وركوب الأمواج على الساحل الغربي، يجيها راكبو الأمواج من العالم في الشتاء، وتشوف من شواطئها الحيتان الحدباء بين يناير ومارس."
+        data-historic="منارة بونتا هيغيرا|شاطئ ماريا|شاطئ ستيبس|شاطئ دوميس|ساحة رينكون|شاطئ ساندي"
+        data-restaurants="مطعم La Copa Llena|مطعم Shipwreck|مطعم Estela"
+        data-cafes="كافيه Cafe 2 Go|كافيه Calypso Cafe|كافيه The English Rose"
+        data-events="ركوب الأمواج|مشاهدة الحيتان من المنارة|السنوركل في ستيبس|سوق الخميس الفني|الغروب على الشاطئ|اليوغا على البحر"
+        onclick="openCityModal(this)">
+        <button type="button" class="save-btn" aria-label="حفظ في المفضلة" onclick="event.stopPropagation(); saveItem('city', 'puertorico_rincon', 'رينكون', 'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="رينكون" class="cite-img">
+        <span class="name">رينكون – Rincón</span>
+        <p class="info">عاصمة الأمواج والغروب</p>
+        <button class="cite-btn" onclick="event.stopPropagation(); openCityModal(this.closest('.cite'))">تفاصيل</button>
+    </div>
+    <div class="cite" data-name="فاخاردو – Fajardo"
+        data-img="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png"
+        data-desc="مدينة الموانئ على الساحل الشرقي، فيها لاغونا غراندي إحدى الخلجان المضيئة، وقريبة من غابة إل يونكي وشاطئ لوكيو ومن ميناء سيبا لعبّارات الجزر."
+        data-historic="لاغونا غراندي المضيئة|محمية كابيساس دي سان خوان|منارة فاخاردو|شاطئ سيفن سيز|جزيرة إيكاكوس|شاطئ لوكيو"
+        data-restaurants="مطعم Pasión por el Fogón|مطعم La Estación|مطعم Kasavista"
+        data-cafes="مثلجات Cremaldi|أكشاك شاطئ لوكيو|مقاهي ساحة لوكيو"
+        data-events="التجديف في الخليج المضيء|رحلة جزيرة إيكاكوس|غابة إل يونكي|منارة كابيساس|شاطئ سيفن سيز|أكشاك لوكيو"
+        onclick="openCityModal(this)">
+        <button type="button" class="save-btn" aria-label="حفظ في المفضلة" onclick="event.stopPropagation(); saveItem('city', 'puertorico_fajardo', 'فاخاردو', 'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="فاخاردو" class="cite-img">
+        <span class="name">فاخاردو – Fajardo</span>
+        <p class="info">بوابة الخليج المضيء والجزر</p>
+        <button class="cite-btn" onclick="event.stopPropagation(); openCityModal(this.closest('.cite'))">تفاصيل</button>
+    </div>
+    <div class="cite" data-name="كوليبرا – Culebra"
+        data-img="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png"
+        data-desc="جزيرة صغيرة هادئة شرق بورتوريكو، فيها شاطئ فلامينكو الذي يتكرر في قوائم أجمل شواطئ العالم، ومياهها الصافية مناسبة للسنوركل مع السلاحف."
+        data-historic="شاطئ فلامينكو|شاطئ تامارندو|شاطئ زوني|محمية كوليبرا الوطنية|بلدة ديوي|جزيرة كوليبريتا"
+        data-restaurants="مطعم Zaco's Tacos|مطعم Dinghy Dock|مطعم Susie's"
+        data-cafes="كافيه Blac Flamingo Coffee|مخبز Pan Deli|كافيه Vibra Verde"
+        data-events="السباحة في فلامينكو|السنوركل مع السلاحف|رحلة كوليبريتا|تأجير عربة غولف|شاطئ زوني|التخييم على الشاطئ"
+        onclick="openCityModal(this)">
+        <button type="button" class="save-btn" aria-label="حفظ في المفضلة" onclick="event.stopPropagation(); saveItem('city', 'puertorico_culebra', 'كوليبرا', 'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="كوليبرا" class="cite-img">
+        <span class="name">كوليبرا – Culebra</span>
+        <p class="info">جزيرة شاطئ فلامينكو</p>
+        <button class="cite-btn" onclick="event.stopPropagation(); openCityModal(this.closest('.cite'))">تفاصيل</button>
+    </div>
+    <div class="cite" data-name="فييكيس – Vieques"
+        data-img="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png"
+        data-desc="جزيرة الخيول البرية وخليج موسكيتو، المسجل في غينيس كأكثر الخلجان الحيوية إضاءة في العالم، وشواطئها داخل محمية طبيعية وطنية."
+        data-historic="خليج موسكيتو المضيء|حصن كوندي دي ميراسول|شاطئ لا تشيفا|شاطئ بلايا نيغرا|شجرة السيبا العملاقة|بلدة إسبيرانزا"
+        data-restaurants="مطعم Bilí|مطعم El Quenepo|مطعم Tin Box"
+        data-cafes="كافيه Rising Roost|مخبز Viequense|مقاهي ممشى إسبيرانزا"
+        data-events="التجديف في خليج موسكيتو|مشاهدة الخيول البرية|شاطئ لا تشيفا|شجرة السيبا|حصن كوندي|شاطئ الرمل الأسود"
+        onclick="openCityModal(this)">
+        <button type="button" class="save-btn" aria-label="حفظ في المفضلة" onclick="event.stopPropagation(); saveItem('city', 'puertorico_vieques', 'فييكيس', 'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="فييكيس" class="cite-img">
+        <span class="name">فييكيس – Vieques</span>
+        <p class="info">جزيرة الخيول والخليج المضيء</p>
+        <button class="cite-btn" onclick="event.stopPropagation(); openCityModal(this.closest('.cite'))">تفاصيل</button>
+    </div>
+
+</section>
+
+<div class="main-foods">
+  <h1>المالكولات</h1>
+</div>
+<section class="foods-grid">
+
+    <div class="foods" style="cursor:pointer" onclick="window.location.href='/recipes?recipe=puertorico-mofongo'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="موفونغو" class="foods-img">
+      <span class="name-foods">موفونغو – Mofongo</span>
+      <div class="food-info">موز أخضر مهروس بالثوم مع روبيان، نسخة حلال بزيت الزيتون.</div>
+      <a href="/recipes?recipe=puertorico-mofongo" class="for-more-btn" onclick="event.stopPropagation()">الوصفة</a>
+    </div>
+    <div class="foods" style="cursor:pointer" onclick="window.location.href='/recipes?recipe=puertorico-arroz-con-gandules'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="أرز بالغاندوليس" class="foods-img">
+      <span class="name-foods">أرز بالغاندوليس – Arroz con Gandules</span>
+      <div class="food-info">الأرز البورتوريكي الاحتفالي بالبازلاء الهندية.</div>
+      <a href="/recipes?recipe=puertorico-arroz-con-gandules" class="for-more-btn" onclick="event.stopPropagation()">الوصفة</a>
+    </div>
+    <div class="foods" style="cursor:pointer" onclick="window.location.href='/recipes?recipe=puertorico-alcapurrias'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="ألكابوريا باللحم" class="foods-img">
+      <span class="name-foods">ألكابوريا باللحم – Alcapurrias</span>
+      <div class="food-info">فطائر مقلية من التارو والموز الأخضر محشوة باللحم.</div>
+      <a href="/recipes?recipe=puertorico-alcapurrias" class="for-more-btn" onclick="event.stopPropagation()">الوصفة</a>
+    </div>
+    <div class="foods" style="cursor:pointer" onclick="window.location.href='/recipes?recipe=puertorico-tostones'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="توستونيس" class="foods-img">
+      <span class="name-foods">توستونيس – Tostones</span>
+      <div class="food-info">موز أخضر مقلي مرتين مع صلصة الثوم.</div>
+      <a href="/recipes?recipe=puertorico-tostones" class="for-more-btn" onclick="event.stopPropagation()">الوصفة</a>
+    </div>
+    <div class="foods" style="cursor:pointer" onclick="window.location.href='/recipes?recipe=puertorico-tembleque'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="تيمبليكي" class="foods-img">
+      <span class="name-foods">تيمبليكي – Tembleque</span>
+      <div class="food-info">مهلبية جوز الهند البورتوريكية بالقرفة.</div>
+      <a href="/recipes?recipe=puertorico-tembleque" class="for-more-btn" onclick="event.stopPropagation()">الوصفة</a>
+    </div>
+    <div class="foods" style="cursor:pointer" onclick="window.location.href='/recipes?recipe=puertorico-asopao-de-pollo'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="أسوباو الدجاج" class="foods-img">
+      <span class="name-foods">أسوباو الدجاج – Asopao de Pollo</span>
+      <div class="food-info">شوربة أرز ودجاج كثيفة، أكلة البيت المريحة.</div>
+      <a href="/recipes?recipe=puertorico-asopao-de-pollo" class="for-more-btn" onclick="event.stopPropagation()">الوصفة</a>
+    </div>
+
+</section>
+
+<div class="events-main">
+  <h1>الفعاليات</h1>
+</div>
+<section class="events-grid">
+
+    <div class="event" style="cursor:pointer" onclick="window.location.href='/events?event=PRSanJuanForts'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="قلاع سان خوان القديمة" class="event-img">
+      <span class="name-event">قلاع سان خوان القديمة – San Juan Historic Forts</span>
+      <div class="event-info">تذكرة وحدة لقلعتين على الأطلسي.</div>
+      <a href="/events?event=PRSanJuanForts" class="event-btn" onclick="event.stopPropagation()">اكتشف</a>
+    </div>
+    <div class="event" style="cursor:pointer" onclick="window.location.href='/events?event=PRElYunque'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="غابة إل يونكي" class="event-img">
+      <span class="name-event">غابة إل يونكي – El Yunque National Forest</span>
+      <div class="event-info">غابة مطيرة وشلالات قرب العاصمة.</div>
+      <a href="/events?event=PRElYunque" class="event-btn" onclick="event.stopPropagation()">اكتشف</a>
+    </div>
+    <div class="event" style="cursor:pointer" onclick="window.location.href='/events?event=PRBioBay'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="الخليج المضيء" class="event-img">
+      <span class="name-event">الخليج المضيء – Bioluminescent Bay</span>
+      <div class="event-info">ماء يضيء أزرق مع كل مجداف.</div>
+      <a href="/events?event=PRBioBay" class="event-btn" onclick="event.stopPropagation()">اكتشف</a>
+    </div>
+    <div class="event" style="cursor:pointer" onclick="window.location.href='/events?event=PRFlamencoBeach'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="شاطئ فلامينكو" class="event-img">
+      <span class="name-event">شاطئ فلامينكو – Flamenco Beach</span>
+      <div class="event-info">هلال أبيض وماء فيروزي في كوليبرا.</div>
+      <a href="/events?event=PRFlamencoBeach" class="event-btn" onclick="event.stopPropagation()">اكتشف</a>
+    </div>
+    <div class="event" style="cursor:pointer" onclick="window.location.href='/events?event=PRPonceCenter'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="وسط بونسي التاريخي" class="event-img">
+      <span class="name-event">وسط بونسي التاريخي – Ponce Historic Center</span>
+      <div class="event-info">لؤلؤة الجنوب مشياً على الأقدام.</div>
+      <a href="/events?event=PRPonceCenter" class="event-btn" onclick="event.stopPropagation()">اكتشف</a>
+    </div>
+    <div class="event" style="cursor:pointer" onclick="window.location.href='/events?event=PRCaboRojo'">
+      <img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png" alt="منارة كابو روخو" class="event-img">
+      <span class="name-event">منارة كابو روخو – Cabo Rojo Lighthouse</span>
+      <div class="event-info">منحدرات ومنارة وملح وردي.</div>
+      <a href="/events?event=PRCaboRojo" class="event-btn" onclick="event.stopPropagation()">اكتشف</a>
+    </div>
+
+</section>
+</main>
+<div id="cityModal" class="modal" onclick="closeCityModal(event)">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeCityModal(event)">×</button>
+      <div class="modal-top">
+        <img id="modalCityImg" src="" alt="" />
+        <div class="modal-top-info">
+          <h2 id="modalCityName"></h2>
+          <span class="modal-top-badge">✦ تفاصيل المدينة</span>
+        </div>
+      </div>
+      <div class="modal-body">
+        <p id="modalCityDesc" class="event-desc"></p>
+        <h4>🏛️ أفضل الأماكن التاريخية</h4>
+        <div id="modalCityHistoric" class="ingredients-tags"></div>
+        <h4>🍽️ أفضل المطاعم</h4>
+        <div id="modalCityRestaurants" class="ingredients-tags"></div>
+        <h4>☕ أفضل المقاهي</h4>
+        <div id="modalCityCafes" class="ingredients-tags"></div>
+        <h4>🎉 فعاليات المدينة</h4>
+        <div id="modalCityEvents" class="ingredients-tags"></div>
+      </div>
+    </div>
+  </div>
+ <footer class="sf-foot">
+  <div class="sf-foot-in">
+    <div class="sf-foot-top">
+      <div class="sf-foot-brand"><img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_600/logo-img.PNG" alt="سفرة"><p>وجهتك للسفر والطعام حول العالم.</p></div>
+      <nav class="sf-foot-cols" aria-label="روابط التذييل">
+        <div><span>استكشف</span><a href="/countries">الدول</a><a href="/recipes">الوصفات</a><a href="/events">الفعاليات</a><a href="/plan">خطتي</a></div>
+        <div><span>سفرة</span><a href="/about">عن سفرة</a><a href="/profile">الملف الشخصي</a><a href="https://x.com/sofrah_sa" target="_blank" rel="noopener">X — @sofrah_sa</a></div>
+        <div><span>تواصل</span><a class="mono" href="mailto:Sofrh.info@gmail.com">Sofrh.info@gmail.com</a><a class="mono" href="mailto:Sofrh.support@gmail.com">Sofrh.support@gmail.com</a></div><div><span>شركاؤنا</span><a class="sf-partner" href="https://useburj.com/ar" data-burj-link target="_blank" rel="noopener sponsored"><img src="/img/burj-logo.png" alt="" width="28" height="26">Burj — eSIM</a></div>
+      </nav>
+    </div>
+    <div class="sf-foot-bottom"><span>© 2026 سفرة — جميع الحقوق محفوظة</span><span>صُنع بواسطة <a class="sf-shafra" href="https://shafra-taupe.vercel.app" target="_blank" rel="noopener">شفرة<img src="https://shafra-taupe.vercel.app/assets/shafra-icon.png" alt="" width="18" height="18"></a></span></div>
+  </div>
+</footer>
+<script src="/countries/countries.js"></script>
+
+<button onclick="history.back()" class="back-btn">← رجوع</button>
+<button id="scrollTopBtn" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+<script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>

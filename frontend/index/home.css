@@ -156,6 +156,19 @@ html.user-logged-in .sf-cta-signup{display:none}
   46%{transform:translateX(52px) rotate(-90deg)}
   100%{transform:translateX(0) rotate(-90deg)}
 }
+@media (max-width:420px){
+  .sf-burj-code{flex-wrap:wrap;padding:12px}
+  .sf-burj-code-txt{flex:1 0 100%}
+  .sf-burj-copy{flex:1}
+}
+@media (max-width:340px){
+  .sf-ai-tabs{gap:6px}
+  .sf-ai-tabs b{font-size:12px}
+  .sf-ai-day .go{display:none}
+  .sf-ai-tabs button{padding-inline:2px}
+  .sf-dest .cp{right:12px;left:12px;bottom:14px}
+  .sf-dest .cp b{font-size:17px}
+}
 @media (max-width:600px){.sf-start-plan{align-self:stretch;justify-content:space-between}}
 @media (prefers-reduced-motion:reduce){
   .sf-start-plan,.sf-start-plan .fly{transition:none}

@@ -50,3 +50,4 @@
   .sf-kpi b{font-size:26px}
   .sf-faq summary{padding:16px 18px}
 }
+@media (max-width:340px){.sf-kpi b{font-size:18px}}
