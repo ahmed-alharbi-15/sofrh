@@ -3489,6 +3489,20 @@ class _AgentSheetState extends State<AgentSheet> {
             : _scroll.animateTo(to, duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
       });
 
+  // بلاغ عن رد مسيء أو غلط: يفتح إيميل الدعم والرد مكتوب فيه، ولو ما فيه تطبيق بريد ننسخ الإيميل
+  Future<void> _report(String reply) async {
+    const email = 'sofrh.support@gmail.com';
+    final subject = Uri.encodeComponent('بلاغ عن رد ${agent.name}');
+    final body = Uri.encodeComponent('وش المشكلة في الرد؟\n\n\n--- الرد ---\n$reply');
+    var opened = false;
+    try {
+      opened = await launchUrl(Uri.parse('mailto:$email?subject=$subject&body=$body'));
+    } catch (_) {}
+    if (opened || !mounted) return;
+    await Clipboard.setData(const ClipboardData(text: email));
+    if (mounted) SfToast.show(context, 'نسخنا إيميل الدعم: $email، أرسل لنا البلاغ عليه');
+  }
+
   Future<void> _send(String text) async {
     if (text.trim().isEmpty || talk.busy || _guest) return;
     if (!await AiConsent.ensure(context, chat: true) || !mounted) return;
@@ -3692,6 +3706,16 @@ class _AgentSheetState extends State<AgentSheet> {
             ),
           ),
         ],
+        if (!m.mine && !failed)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: () => _report(m.text),
+              style: TextButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 8)),
+              icon: Icon(Icons.flag_outlined, size: 17, color: pal.ink3),
+              label: Text('بلّغ عن الرد', style: AppText.sans(size: 13, color: pal.ink3)),
+            ),
+          ),
         for (final p in m.picks) Padding(padding: const EdgeInsets.only(top: 8), child: _pick(pal, p)),
         if (last && m.picks.isNotEmpty) ...[
           const SizedBox(height: 10),
