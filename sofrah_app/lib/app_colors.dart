@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AppColors {
   static const Color bg = Color(0xFFFAF5EB);
@@ -1033,4 +1034,59 @@ class _SfTakeoffButtonState extends State<SfTakeoffButton> with SingleTickerProv
       ),
     );
   }
+}
+
+// ───────── العملة: ريال ↔ دولار (مثل زر الموقع) ─────────
+// الأسعار مكتوبة نص بالريال، فنحوّل الأرقام اللي جنبها كلمة ريال. الدولار مربوط: 1 دولار = 3.75 ريال
+
+class SfCurrency extends InheritedNotifier<ValueNotifier<bool>> {
+  static final ValueNotifier<bool> usd = ValueNotifier(false);
+  static const _key = 'currency';
+
+  SfCurrency({super.key, required super.child}) : super(notifier: usd);
+
+  static Future<void> restore() async {
+    try {
+      usd.value = (await SharedPreferences.getInstance()).getString(_key) == 'USD';
+    } catch (_) {}
+  }
+
+  static Future<void> toggle() async {
+    usd.value = !usd.value;
+    try {
+      await (await SharedPreferences.getInstance()).setString(_key, usd.value ? 'USD' : 'SAR');
+    } catch (_) {}
+  }
+
+  static const _num = r'[0-9\u0660-\u0669][0-9\u0660-\u0669,\u066C.]*\+?';
+  static final _numRe = RegExp(_num);
+  static final _priceRe = RegExp(
+      '($_num(?:\\s*(?:[\u2013\u2014-]|إلى|الى|لـ)\\s*$_num)*)\\s*'
+      '(?:ريال(?:ات|اً|ًا)?(?:\\s*سعودي[اةًً]*)?|\uFDFC|\u20C1|ر\\.س|SAR)');
+
+  static String _toUsd(String t) {
+    final digits = t
+        .split('')
+        .map((c) => c.codeUnitAt(0) >= 0x0660 && c.codeUnitAt(0) <= 0x0669 ? '${c.codeUnitAt(0) - 0x0660}' : c)
+        .join()
+        .replaceAll(RegExp(r'[,\u066C+]'), '');
+    final n = double.tryParse(digits);
+    if (n == null) return t;
+    final v = n / 3.75;
+    final s = v < 10
+        ? v.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '')
+        : v.round().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+    return t.endsWith('+') ? '$s+' : s;
+  }
+
+  static String convert(String text) => text.replaceAllMapped(
+        _priceRe,
+        (m) => '${m[1]!.replaceAllMapped(_numRe, (n) => _toUsd(n[0]!))} \$',
+      );
+}
+
+/// السعر بالعملة اللي اختارها المستخدم. أي واجهة تناديها تتحدث لحالها لما يبدّل العملة.
+String sfMoney(BuildContext context, String text) {
+  final on = context.dependOnInheritedWidgetOfExactType<SfCurrency>()?.notifier?.value ?? false;
+  return on ? SfCurrency.convert(text) : text;
 }

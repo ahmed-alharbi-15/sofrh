@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -5,6 +6,9 @@ class UserSession {
   // توكن الدخول (JWT): السيرفر ياخذ هوية المستخدم منه بس، فيُرسل مع كل طلب خاص
   static const _secure = FlutterSecureStorage();
   static const _tokenKey = 'auth_token';
+
+  /// ينزاد لما يتم الدخول من مكان غير الشريط العلوي (مثل المساعد)، عشان الشريط يحدّث الحساب
+  static final ValueNotifier<int> changes = ValueNotifier(0);
 
   static Future<void> saveToken(String? token) async {
     if (token == null || token.isEmpty) return;

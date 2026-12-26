@@ -14,3 +14,9 @@ String resolveImageUrl(String raw) {
   final path = raw.startsWith('/') ? raw : '/$raw';
   return Uri.encodeFull('https://sofrh.vercel.app$path');
 }
+
+/// نسخة مصغّرة من صورة كلاودنري (مثل sfThumb في الموقع). أي رابط ثاني يرجع زي ما هو.
+String sfThumb(String url, int width) => url.replaceFirstMapped(
+      RegExp(r'^(https://res\.cloudinary\.com/[^/]+/image/upload/)(?:[a-z]+_[^/]*/)*'),
+      (m) => '${m[1]}f_webp,q_auto,c_limit,w_$width/',
+    );

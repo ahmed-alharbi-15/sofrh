@@ -5,7 +5,9 @@ import 'app_colors.dart';
 import 'main_navigation.dart';
 import 'splash_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SfCurrency.restore();
   runApp(const MyApp());
 }
 
@@ -98,6 +100,7 @@ class _MyAppState extends State<MyApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'سفرة',
+      builder: (context, child) => SfCurrency(child: child ?? const SizedBox.shrink()),
       debugShowCheckedModeBanner: false,
       theme: _buildTheme(Brightness.light),
       darkTheme: _buildTheme(Brightness.dark),

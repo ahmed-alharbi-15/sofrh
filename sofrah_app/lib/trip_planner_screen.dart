@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,6 +27,7 @@ import 'events_screen.dart' show EventDetailsScreen;
 import 'favorites_service.dart' show SiteContent, SiteCountryPage;
 import 'favorites_store.dart';
 import 'image_url.dart';
+import 'login_screen.dart';
 import 'recipes_screen.dart' show RecipeDetailsScreen;
 import 'user_session.dart';
 
@@ -735,8 +740,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           _q(pal, 'كم ميزانية سفرتك؟', 'ميزانية الرحلة كاملة لكل المسافرين، بدون تذاكر الطيران'),
           Center(
             child: Text.rich(TextSpan(children: [
-              TextSpan(text: _fmt(_budget), style: AppText.mono(size: 34, weight: FontWeight.w700, color: pal.brand)),
-              TextSpan(text: '  ⃁', style: AppText.sans(size: 18, weight: FontWeight.w600, color: pal.ink3)),
+              TextSpan(
+                  text: sfMoney(context, '${_fmt(_budget)} ⃁').split(' ').first,
+                  style: AppText.mono(size: 34, weight: FontWeight.w700, color: pal.brand)),
+              TextSpan(text: '  ${sfMoney(context, '${_fmt(_budget)} ⃁').split(' ').last}', style: AppText.sans(size: 18, weight: FontWeight.w600, color: pal.ink3)),
             ])),
           ),
           SliderTheme(
@@ -795,7 +802,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                   const SizedBox(width: 12),
                   Text(h[2] as String, style: AppText.sans(size: 15, weight: FontWeight.w700, color: pal.ink)),
                   const Spacer(),
-                  Text(h[3] as String, style: AppText.small(pal.ink3)),
+                  Text(sfMoney(context, h[3] as String), style: AppText.small(pal.ink3)),
                 ]),
               ),
             ),
@@ -963,7 +970,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   /// كعب التذكرة — ملخص اختياراتك (renderTicketStub)
   Widget _ticketStub(AppPalette pal) {
     final fields = [
-      ['BUDGET', '${_fmt(_budget)} ⃁'],
+      ['BUDGET', sfMoney(context, '${_fmt(_budget)} ⃁')],
       ['CLASS', _tripLabel(_tripType)],
       ['PAX', _ar(_people)],
       ['NIGHTS', _ar(_duration)],
@@ -1039,14 +1046,14 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             Text('في الجنة إن شاء الله 😄', textAlign: TextAlign.center, style: AppText.h2(pal.brand)),
             const SizedBox(height: 8),
             Text(
-              'ميزانيتك (${_fmt(_budget)} ريال) ما تكفي ${_ar(_duration)} ${_days(_duration)}$hotel لـ$ppl.',
+              sfMoney(context, 'ميزانيتك (${_fmt(_budget)} ريال) ما تكفي ${_ar(_duration)} ${_days(_duration)}$hotel لـ$ppl.'),
               textAlign: TextAlign.center,
               style: AppText.body(pal.ink2),
             ),
             if (need > 0) ...[
               const SizedBox(height: 6),
               Text(
-                'أقل ميزانية تقريبية لهالخيارات: ${_fmt(need)} ريال. جرّب تقلل الأيام أو نجوم الفندق، أو تزود الميزانية.',
+                sfMoney(context, 'أقل ميزانية تقريبية لهالخيارات: ${_fmt(need)} ريال. جرّب تقلل الأيام أو نجوم الفندق، أو تزود الميزانية.'),
                 textAlign: TextAlign.center,
                 style: AppText.small(pal.ink3),
               ),
@@ -1314,7 +1321,7 @@ class _PassCard extends StatelessWidget {
     final fields = skipMode
         ? [
             ['DURATION', '${_ar(c.durationMin)}–${_ar(c.durationMax)} يوم'],
-            ['BUDGET', '${_fmt(c.dailyCost * c.durationMin)}–${_fmt(c.dailyCost * c.durationMax)} ⃁'],
+            ['BUDGET', sfMoney(context, '${_fmt(c.dailyCost * c.durationMin)}–${_fmt(c.dailyCost * c.durationMax)} ⃁')],
             ['BOARDING', c.bestTime],
           ]
         : [
@@ -1340,7 +1347,7 @@ class _PassCard extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(ok ? '✅' : '⚠️'),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: AppText.small(pal.ink2))),
+          Expanded(child: Text(sfMoney(context, text), style: AppText.small(pal.ink2))),
         ]),
       );
     }
@@ -1534,11 +1541,11 @@ class _BurjLineState extends State<_BurjLine> {
 
 // ===== موافقة المستخدم قبل ما نرسل أي شي لخدمة الذكاء الاصطناعي (تنسأل مرة وحدة) =====
 class AiConsent {
-  static const _key = 'ai_consent_v1';
-
-  static Future<bool> ensure(BuildContext context) async {
+  /// chat: المساعدين الثلاثة. لها موافقة لحالها لأن بياناتها غير بيانات الخطة
+  static Future<bool> ensure(BuildContext context, {bool chat = false}) async {
+    final key = chat ? 'ai_consent_chat_v1' : 'ai_consent_v1';
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(_key) == true) return true;
+    if (prefs.getBool(key) == true) return true;
     if (!context.mounted) return false;
     final ok = await showDialog<bool>(
       context: context,
@@ -1551,8 +1558,11 @@ class AiConsent {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'عشان نجهز خطتك، نرسل اختياراتك (الدولة والميزانية والمدة وعدد المسافرين والأنشطة) '
+                Text(
+                  chat
+                      ? 'رسايلك للمساعد نرسلها إلى خدمة Google Gemini عشان تجهز الرد، ومعها اسمك عشان يناديك فيه.\n\n'
+                          'ما نرسل لها إيميلك ولا رقم جوالك. لا تكتب معلومات خاصة في المحادثة.'
+                      : 'عشان نجهز خطتك، نرسل اختياراتك (الدولة والميزانية والمدة وعدد المسافرين والأنشطة) '
                   'واللي تكتبه في التعديل إلى خدمة Google Gemini.\n\n'
                   'ما نرسل لها اسمك ولا إيميلك ولا رقم جوالك. لا تكتب معلومات خاصة في التعديل.',
                 ),
@@ -1581,7 +1591,7 @@ class AiConsent {
       ),
     );
     if (ok != true) return false;
-    await prefs.setBool(_key, true);
+    await prefs.setBool(key, true);
     return true;
   }
 }
@@ -1631,16 +1641,19 @@ const _cityCountryAlias = {
 };
 
 /// يفتح كرت أكلة (recipe) أو فعالية (event) أو مدينة (city) بمعرّف الموقع، فوق الشاشة الحالية
-Future<void> openSiteCard(BuildContext context, String type, String ref) => Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => _SiteCardPage(type: type, id: ref)),
+/// path وcountry: لو نعرف صفحة دولة المدينة من قبل (مثل البحث)
+Future<void> openSiteCard(BuildContext context, String type, String ref, {String path = '', String country = ''}) =>
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(builder: (_) => _SiteCardPage(type: type, id: ref, path: path, country: country)),
     );
 
 class _SiteCardPage extends StatefulWidget {
   final String type;
   final String id;
+  final String path;
+  final String country;
 
-  const _SiteCardPage({required this.type, required this.id});
+  const _SiteCardPage({required this.type, required this.id, this.path = '', this.country = ''});
 
   @override
   State<_SiteCardPage> createState() => _SiteCardPageState();
@@ -1651,6 +1664,10 @@ class _SiteCardPageState extends State<_SiteCardPage> {
 
   Future<Widget?> _load() async {
     final id = widget.id;
+    if (widget.type == 'city' && widget.path.isNotEmpty) {
+      final city = (await SiteContent.country(widget.path)).cities.where((x) => x['ref'] == id).firstOrNull;
+      return city == null ? null : CityDetailsScreen(city: City.fromSite(city), countryName: widget.country);
+    }
     if (widget.type == 'city') {
       final prefix = id.split('_').first;
       final slug = _cityCountryAlias[prefix] ?? prefix;
@@ -2032,6 +2049,49 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
     if (_savedId == null) await _storeDraft();
   }
 
+  // ── حمّل الخطة PDF
+  bool _pdfBusy = false;
+
+  Future<void> _downloadPdf() async {
+    final plan = _plan;
+    if (plan == null || _pdfBusy) return;
+    setState(() => _pdfBusy = true);
+    final box = context.findRenderObject() as RenderBox?;
+    var ok = true;
+    try {
+      final photos = <String, String>{};
+      try {
+        if (_sitePath.isNotEmpty) {
+          for (final c in (await SiteContent.country(_sitePath)).cities) {
+            photos[_clean(c['name'] ?? '').split(RegExp(r'\s+[–-]\s+')).first] = resolveImageUrl(c['img'] ?? '');
+          }
+        }
+      } catch (_) {}
+      final bytes = await buildPlanPdf(
+        plan: plan,
+        days: _days,
+        countryName: _countryName,
+        countryEn: _countryEn,
+        sitePath: _sitePath,
+        cover: widget.img,
+        cityPhotos: photos,
+        people: _people,
+        budget: _budget,
+      );
+      await Printing.sharePdf(
+        bytes: bytes,
+        filename: 'سفرة - خطة $_countryName.pdf',
+        bounds: box == null ? null : box.localToGlobal(Offset.zero) & Size(box.size.width, box.size.height / 2),
+      );
+    } catch (e) {
+      debugPrint('pdf: $e');
+      ok = false;
+    }
+    if (!mounted) return;
+    setState(() => _pdfBusy = false);
+    if (!ok) SfToast.show(context, 'ما قدرنا نجهز الملف، حاول مرة ثانية', type: SfToastType.error);
+  }
+
   void _undoEdit() {
     if (_undo.isEmpty) return;
     final last = _undo.removeLast();
@@ -2227,7 +2287,7 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
     final fields = [
       ('DAYS', count(days.length, 'يوم واحد', 'يومين', 'أيام', 'يوم')),
       if (_people > 0) ('PAX', count(_people, 'مسافر واحد', 'مسافرين', 'مسافرين', 'مسافر')),
-      if (_budget > 1) ('BUDGET', '${_fmt(_budget)} ⃁'),
+      if (_budget > 1) ('BUDGET', sfMoney(context, '${_fmt(_budget)} ⃁')),
       ('CITIES', cities.length > 2 ? '${cities.take(2).join('، ')} +${_ar(cities.length - 2)}' : cities.join('، ')),
     ];
     Widget cell((String, String) f) => Expanded(
@@ -2499,6 +2559,28 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
           label: Text('عدّل الخطة', style: AppText.sans(size: 15, weight: FontWeight.w700, color: pal.brand)),
         ),
       ),
+      const SizedBox(width: 10),
+      Semantics(
+        button: true,
+        label: _pdfBusy ? 'نجهز ملف PDF' : 'حمّل الخطة PDF',
+        excludeSemantics: true,
+        child: OutlinedButton(
+          onPressed: _pdfBusy ? null : _downloadPdf,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(50, 50),
+            padding: EdgeInsets.zero,
+            side: BorderSide(color: pal.line, width: 1.5),
+            shape: shape,
+          ),
+          child: _pdfBusy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.accent),
+                )
+              : Icon(Icons.file_download_outlined, size: 21, color: pal.brand),
+        ),
+      ),
     ]);
   }
 
@@ -2662,4 +2744,1070 @@ class _DashPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashPainter old) => old.color != color;
+}
+
+// ═════════════════════════════════════════════════════════════════
+// الخطة كملف PDF (مثل الموقع): غلاف، تذكرة، برج، الأيام، ونصائح. كل مكان ينضغط.
+// ═════════════════════════════════════════════════════════════════
+
+Future<Uint8List> buildPlanPdf({
+  required Map<String, dynamic> plan,
+  required List<Map<String, dynamic>> days,
+  required String countryName,
+  required String countryEn,
+  required String sitePath,
+  required String cover,
+  required Map<String, String> cityPhotos,
+  required int people,
+  required int budget,
+  pw.Font? regular, // للاختبار
+  pw.Font? bold,
+}) async {
+  const site = 'https://www.sofraah.com';
+  const ink = PdfColor.fromInt(0xFF24143F);
+  const soft = PdfColor.fromInt(0xFF6A5F80);
+  const hair = PdfColor.fromInt(0xFFE2DAEF);
+  const tint = PdfColor.fromInt(0xFFF6F2FC);
+  const deep = PdfColor.fromInt(0xFF2C1656);
+  const sun = PdfColor.fromInt(0xFFF28500);
+  const cream = PdfColor.fromInt(0xFFFFD9A6);
+  const lime = PdfColor.fromInt(0xFFA9FF02);
+  const black = PdfColor.fromInt(0xFF060606);
+  const labels = {
+    'historic': 'معلم', 'restaurant': 'مطعم', 'cafe': 'مقهى', 'event': 'فعالية', 'recipe': 'أكلة', 'activity': 'نشاط',
+  };
+
+  final emoji = RegExp(r'[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]', unicode: true);
+  String clean(Object? t) => '${t ?? ''}'.replaceAll(emoji, '').replaceAll(RegExp(r'\s+'), ' ').trim();
+  List<String> split(Object? t) => clean(t).split(RegExp(r'\s+[–-]\s+'));
+  String count(int n, String one, String two, String few, String many) =>
+      n == 1 ? one : n == 2 ? two : '$n ${n <= 10 ? few : many}';
+
+  final fonts = regular != null && bold != null
+      ? [regular, bold]
+      : await Future.wait([PdfGoogleFonts.iBMPlexSansArabicRegular(), PdfGoogleFonts.iBMPlexSansArabicBold()]);
+  final theme = pw.ThemeData.withFont(base: fonts[0], bold: fonts[1]);
+
+  Future<pw.ImageProvider?> png(String url) async {
+    if (url.isEmpty) return null;
+    try {
+      final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 12));
+      return res.statusCode == 200 ? pw.MemoryImage(res.bodyBytes) : null;
+    } catch (_) {
+      return null; // بدون صورة أحسن من بدون ملف
+    }
+  }
+
+  // ملف PDF ما يقرأ webp
+  Future<pw.ImageProvider?> photo(String url, int width) => png(sfThumb(url, width).replaceFirst('f_webp', 'f_jpg'));
+
+  final cities = <String>{for (final d in days) split(d['city_name']).first}..remove('');
+  final loaded = await Future.wait([
+    photo(cover, 1000),
+    png(kLogoUrl.replaceFirst('f_webp', 'f_png')), // PNG عشان الخلفية الشفافة
+    rootBundle.load('assets/partners/burj.png').then<pw.ImageProvider?>((b) => pw.MemoryImage(b.buffer.asUint8List())).catchError((_) => null),
+    for (final c in cities) photo(cityPhotos[c] ?? '', 900),
+  ]);
+  final coverImg = loaded[0], logo = loaded[1], burj = loaded[2];
+  final photos = {for (final (i, c) in cities.indexed) c: loaded[3 + i]};
+
+  pw.TextStyle st(double size, {PdfColor color = ink, bool b = false, double gap = 0}) =>
+      pw.TextStyle(fontSize: size, color: color, fontWeight: b ? pw.FontWeight.bold : null, lineSpacing: gap);
+  pw.Widget en(String t, pw.TextStyle s) => pw.Text(t, style: s, textDirection: pw.TextDirection.ltr);
+
+  pw.Widget picture(pw.ImageProvider? img, double height, pw.Widget child, {double radius = 0}) => pw.ClipRRect(
+        horizontalRadius: radius,
+        verticalRadius: radius,
+        child: pw.SizedBox(
+          height: height,
+          child: pw.Stack(fit: pw.StackFit.expand, children: [
+            pw.Container(color: deep),
+            if (img != null) pw.Image(img, fit: pw.BoxFit.cover),
+            pw.Opacity(opacity: .55, child: pw.Container(color: const PdfColor.fromInt(0xFF1F1238))),
+            child,
+          ]),
+        ),
+      );
+
+  final fields = [
+    ('المدة', count(days.length, 'يوم واحد', 'يومين', 'أيام', 'يوم')),
+    if (people > 0) ('المسافرين', count(people, 'مسافر واحد', 'مسافرين', 'مسافرين', 'مسافر')),
+    if (budget > 1) ('الميزانية', '${_fmt(budget)} ريال'),
+    if (cities.isNotEmpty) ('المدن', count(cities.length, 'مدينة وحدة', 'مدينتين', 'مدن', 'مدينة')),
+  ];
+
+  String stopUrl(Map<String, dynamic> s, Object? city) {
+    final ref = Uri.encodeComponent('${s['ref'] ?? ''}');
+    if (s['type'] == 'recipe') return '$site/recipes?recipe=$ref';
+    if (s['type'] == 'event') return '$site/events?event=$ref';
+    final q = [split(s['name']).join(' '), split(city).last, countryEn].where((x) => x.isNotEmpty).join(', ');
+    return 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(q)}';
+  }
+
+  pw.Widget stop(Map<String, dynamic> s, Object? city) {
+    final name = split(s['name']);
+    final kind = '${s['type'] == 'place' ? s['kind'] : s['type']}';
+    return pw.UrlLink(
+      destination: stopUrl(s, city),
+      child: pw.Container(
+        margin: const pw.EdgeInsets.only(bottom: 6),
+        padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: pw.BoxDecoration(color: tint, borderRadius: pw.BorderRadius.circular(9)),
+        child: pw.Row(children: [
+          pw.Container(width: 6, height: 6, decoration: const pw.BoxDecoration(color: sun, shape: pw.BoxShape.circle)),
+          pw.SizedBox(width: 9),
+          pw.Expanded(
+            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              pw.Text(name.first, style: st(11, b: true)),
+              pw.Row(children: [
+                pw.Text(labels[kind] ?? 'مكان', style: st(8.5, color: const PdfColor.fromInt(0xFFB35F00))),
+                if (name.length > 1) ...[pw.SizedBox(width: 6), en(name.skip(1).join(' '), st(8.5, color: soft))],
+              ]),
+            ]),
+          ),
+          pw.Container(
+            width: 11,
+            height: 11,
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: const PdfColor.fromInt(0xFFB9A8D6)),
+              borderRadius: pw.BorderRadius.circular(3),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  final seen = <String>{};
+  List<pw.Widget> day(Map<String, dynamic> d, int i) {
+    final name = split(d['city_name']);
+    final city = name.first;
+    final fresh = city.isNotEmpty && seen.add(city);
+    final stops = [
+      for (final e in d['stops'] as List? ?? const []) Map<String, dynamic>.from(e as Map),
+      for (final k in const ['recipe', 'event'])
+        if (d[k] is Map) {...Map<String, dynamic>.from(d[k] as Map), 'type': k},
+    ];
+    final old = [
+      for (final e in const {'morning': 'صباحاً', 'afternoon': 'ظهراً', 'evening': 'مساءً'}.entries)
+        if (clean(d[e.key]).isNotEmpty) '${e.value}: ${clean(d[e.key])}',
+    ];
+    final title = clean(d['title']);
+    final head = pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      pw.Container(
+        width: 44,
+        height: 44,
+        decoration: pw.BoxDecoration(color: deep, borderRadius: pw.BorderRadius.circular(11)),
+        child: pw.Column(mainAxisAlignment: pw.MainAxisAlignment.center, children: [
+          pw.Text('يوم', style: st(9, color: cream)),
+          pw.Text('${d['day'] ?? i + 1}', style: st(16, color: PdfColors.white, b: true)),
+        ]),
+      ),
+      pw.SizedBox(width: 13),
+      pw.Expanded(
+        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Text(title.isEmpty ? 'اليوم ${d['day'] ?? i + 1}' : title, style: st(15, b: true)),
+          if (!fresh && city.isNotEmpty) pw.Text(city, style: st(10.5, color: const PdfColor.fromInt(0xFFB35F00))),
+        ]),
+      ),
+    ]);
+    final rest = <pw.Widget>[
+      for (final t in old) pw.Padding(padding: const pw.EdgeInsets.only(bottom: 5), child: pw.Text(t, style: st(11, gap: 3))),
+      if (stops.isEmpty && old.isEmpty) pw.Text('يوم راحة حر في المدينة، بدون برنامج.', style: st(11, color: soft)),
+      for (final s in stops) stop(s, d['city_name']),
+    ];
+    pw.Widget pad(pw.Widget w) => pw.Padding(padding: const pw.EdgeInsets.only(right: 57), child: w);
+    return [
+      // صورة المدينة وعنوان اليوم وأول محطة ما ينفصلون بين صفحتين
+      pw.Inseparable(
+        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+          if (fresh)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(bottom: 14),
+              child: pw.UrlLink(
+                destination: '$site$sitePath',
+                child: picture(
+                  photos[city],
+                  78,
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.symmetric(horizontal: 20),
+                    child: pw.Column(
+                      mainAxisAlignment: pw.MainAxisAlignment.center,
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text(city, style: st(20, color: PdfColors.white, b: true)),
+                        if (name.length > 1) en(name[1], st(11, color: cream)),
+                      ],
+                    ),
+                  ),
+                  radius: 13,
+                ),
+              ),
+            ),
+          head,
+          pw.SizedBox(height: 8),
+          if (rest.isNotEmpty) pad(rest.first),
+        ]),
+      ),
+      for (final w in rest.skip(1)) pad(w),
+      pw.SizedBox(height: 16),
+    ];
+  }
+
+  final doc = pw.Document(title: 'سفرة - خطة $countryName', creator: 'sofraah.com');
+  doc.addPage(pw.MultiPage(
+    pageTheme: pw.PageTheme(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.fromLTRB(40, 40, 40, 26),
+      textDirection: pw.TextDirection.rtl,
+      theme: theme,
+    ),
+    maxPages: 60,
+    footer: (c) => pw.Container(
+      margin: const pw.EdgeInsets.only(top: 12),
+      padding: const pw.EdgeInsets.only(top: 8),
+      decoration: const pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: hair))),
+      child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+        pw.Text('سفرة، خطتك في $countryName', style: st(9, color: soft)),
+        pw.Text('${c.pageNumber} من ${c.pagesCount}', style: st(9, color: soft)),
+      ]),
+    ),
+    build: (_) => [
+      picture(
+        coverImg,
+        190,
+        pw.Padding(
+          padding: const pw.EdgeInsets.all(22),
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+              logo == null ? pw.SizedBox() : pw.Image(logo, height: 46),
+              pw.UrlLink(destination: site, child: en('sofraah.com', st(11, color: PdfColors.white))),
+            ]),
+            pw.Spacer(),
+            pw.Text('خطتك في', style: st(15, color: cream)),
+            pw.Text(countryName, style: st(countryName.length > 16 ? 28 : 38, color: PdfColors.white, b: true)),
+          ]),
+        ),
+        radius: 16,
+      ),
+      pw.SizedBox(height: 14),
+      pw.Container(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(color: hair),
+          borderRadius: pw.BorderRadius.circular(14),
+        ),
+        child: pw.Row(children: [
+          for (final f in fields)
+            pw.Expanded(
+              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                pw.Text(f.$1, style: st(10, color: soft)),
+                pw.Text(f.$2, style: st(13.5, b: true)),
+              ]),
+            ),
+        ]),
+      ),
+      pw.SizedBox(height: 14),
+      if (clean(plan['summary']).isNotEmpty) ...[
+        pw.Text(clean(plan['summary']), style: st(12, gap: 5)),
+        pw.SizedBox(height: 14),
+      ],
+      pw.UrlLink(
+        destination: 'https://useburj.com/ar',
+        child: pw.Container(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          decoration: pw.BoxDecoration(color: black, borderRadius: pw.BorderRadius.circular(13)),
+          child: pw.Row(children: [
+            if (burj != null) ...[pw.Image(burj, width: 40), pw.SizedBox(width: 12)],
+            pw.Expanded(
+              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                pw.Text('جهّز شريحتك الدولية قبل سفرتك', style: st(13.5, color: PdfColors.white, b: true)),
+                pw.Text('إنترنت في أكثر من 190 دولة مع شريكنا برج', style: st(10, color: const PdfColor.fromInt(0xFFD0D0D0))),
+              ]),
+            ),
+            pw.Column(children: [
+              en('SOFRAH10', st(14, color: PdfColors.white, b: true)),
+              pw.Text('خصم 10%', style: st(10, color: lime, b: true)),
+            ]),
+          ]),
+        ),
+      ),
+      pw.SizedBox(height: 12),
+      pw.Text('اضغط على أي مكان أو فعالية أو أكلة في الخطة، وننقلك لموقعه على الخريطة أو كرته في سفرة.', style: st(10.5, color: soft)),
+      pw.SizedBox(height: 16),
+      for (final (i, d) in days.indexed) ...day(d, i),
+      if ((plan['tips'] as List? ?? const []).isNotEmpty)
+        pw.Inseparable(child: pw.Container(
+          padding: const pw.EdgeInsets.all(18),
+          decoration: pw.BoxDecoration(color: const PdfColor.fromInt(0xFFFFF6EA), borderRadius: pw.BorderRadius.circular(13)),
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+            pw.Text('نصائح لرحلتك', style: st(14, b: true)),
+            pw.SizedBox(height: 8),
+            for (final t in plan['tips'] as List)
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 5),
+                child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                  pw.Container(
+                    margin: const pw.EdgeInsets.only(top: 7),
+                    width: 5,
+                    height: 5,
+                    decoration: const pw.BoxDecoration(color: sun, shape: pw.BoxShape.circle),
+                  ),
+                  pw.SizedBox(width: 9),
+                  pw.Expanded(child: pw.Text(clean(t), style: st(11.5, gap: 4))),
+                ]),
+              ),
+          ]),
+        )),
+      pw.SizedBox(height: 12),
+      pw.Text('الخطة مقترحة بالذكاء الاصطناعي من أماكن سفرة، تأكد من الأسعار والمواعيد قبل الحجز.', style: st(9.5, color: soft)),
+    ],
+  ));
+  return doc.save();
+}
+
+// ═════════════════════════════════════════════════════════════════
+// المساعدين الثلاثة (نفس aiChef في الموقع): الشيف للوصفات، المرشد للفعاليات، الرحّال للدول
+// ═════════════════════════════════════════════════════════════════
+
+class SfAgent {
+  final String type; // نفس agent_type في الباك إند
+  final String name, short, role, open, hello, intro, guest, ask, busy;
+  final List<String> starters, more;
+
+  const SfAgent({
+    required this.type,
+    required this.name,
+    required this.short,
+    required this.role,
+    required this.open,
+    required this.hello,
+    required this.intro,
+    required this.guest,
+    required this.ask,
+    required this.busy,
+    required this.starters,
+    required this.more,
+  });
+
+  String face(String mood) =>
+      'https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_320/$type-$mood.PNG';
+}
+
+const kChefAgent = SfAgent(
+  type: 'chef',
+  name: 'شيف سفرة',
+  short: 'الشيف',
+  role: 'يطبخ معك من اللي عندك',
+  open: 'اسأل الشيف',
+  hello: 'وش نطبخ اليوم؟',
+  intro: 'قل لي وش عندك بالمطبخ أو وش مشتهي، وأطلع لك وصفات من سفرة.',
+  guest: 'تقول له وش عندك بالمطبخ، ويطلع لك وصفات تناسبك.',
+  ask: 'عندي دجاج وبطاط…',
+  busy: 'الشيف يفكر',
+  starters: ['عندي دجاج ورز، وش أطبخ؟', 'أبي حلى سهل وسريع', 'عشاء خفيف بدون لحم', 'فاجئني بأكلة من دولة بعيدة'],
+  more: ['عطني غيرها', 'أبي شي أسهل'],
+);
+
+const kGuideAgent = SfAgent(
+  type: 'guide',
+  name: 'مرشد سفرة',
+  short: 'المرشد',
+  role: 'يعرف وش يصير ومتى',
+  open: 'اسأل المرشد',
+  hello: 'وش ودك تجرب؟',
+  intro: 'قل لي متى مسافر ووش تحب، وأختار لك فعاليات من سفرة.',
+  guest: 'تقول له متى مسافر ووش تحب، ويختار لك فعاليات تناسبك.',
+  ask: 'أبي فعالية بالشتاء…',
+  busy: 'المرشد يدور لك',
+  starters: ['وش فيه فعاليات بالشتاء؟', 'أبي شي يناسب الأطفال', 'مغامرة وسط الطبيعة', 'مهرجان يستاهل أسافر له'],
+  more: ['عطني غيرها', 'أبي شي أرخص'],
+);
+
+const kTravelerAgent = SfAgent(
+  type: 'traveler',
+  name: 'رحّال سفرة',
+  short: 'الرحّال',
+  role: 'يدلك على وجهتك الجاية',
+  open: 'اسأل الرحّال',
+  hello: 'وين ودك تروح؟',
+  intro: 'قل لي ميزانيتك والجو اللي تحبه، وأرشح لك دول من سفرة.',
+  guest: 'تقول له ميزانيتك والجو اللي تحبه، ويرشح لك دول تناسبك.',
+  ask: 'أبي دولة جوها بارد…',
+  busy: 'الرحّال يشوف الخريطة',
+  starters: ['أبي جو بارد وطبيعة خضراء', 'وجهة حلوة لشهر العسل', 'دولة أكلها يستاهل السفر', 'أول سفرة لي مع العائلة، وين؟'],
+  more: ['عطني غيرها', 'أبي دولة أقرب'],
+);
+
+class AgentPick {
+  final String ref, name, meta, img;
+  final Country? country;
+
+  const AgentPick(this.ref, this.name, this.meta, this.img, {this.country});
+}
+
+class _AgentMsg {
+  final bool mine;
+  final String text;
+  final List<AgentPick> picks;
+  final VoidCallback? retry; // رسالة خطأ معها زر إعادة
+
+  const _AgentMsg(this.mine, this.text, {this.picks = const [], this.retry});
+}
+
+/// محادثة المساعد: تبقى موجودة لو قفلت النافذة، وتوصل الردود حتى وهي مقفلة
+class AgentTalk extends ChangeNotifier {
+  final SfAgent agent;
+  final http.Client client;
+
+  AgentTalk(this.agent, {http.Client? client}) : client = client ?? http.Client();
+
+  static final Map<String, AgentTalk> _open = {};
+  static String _owner = '';
+
+  /// محادثة لكل مساعد، وتنمسح لو تغيّر الحساب
+  static AgentTalk of(SfAgent agent, String email) {
+    if (_owner != email) {
+      for (final t in _open.values) {
+        t.fresh();
+      }
+      _owner = email;
+    }
+    return _open[agent.type] ??= AgentTalk(agent);
+  }
+
+  final List<_AgentMsg> _messages = [];
+  bool busy = false;
+  String waitText = '';
+  int _session = 0;
+
+  bool get isEmpty => _messages.isEmpty;
+
+  void fresh() {
+    _session++; // أي رد جاي من المحادثة القديمة ينترك
+    _messages.clear();
+    busy = false;
+    notifyListeners();
+  }
+
+  /// لو Gemini كتب تنسيق (** أو # أو شرطات) نشيله عشان يطلع النص نظيف
+  static String cleanReply(String t) => t
+      .replaceAll(RegExp(r'\*\*|__|`'), '')
+      .replaceAll(RegExp(r'^\s*#+\s*', multiLine: true), '')
+      .replaceAll(RegExp(r'^\s*[-*•]\s+', multiLine: true), '')
+      .replaceAll(RegExp(r'^\s*-{3,}\s*$', multiLine: true), '')
+      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+      .trim();
+
+  static final _symbols = RegExp(r'[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]', unicode: true);
+  static String _plain(String? t) => (t ?? '').replaceAll(_symbols, '').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  /// كل اللي يقدر المساعد يرشحه: محتوى الموقع المفتوح بس
+  Future<Map<String, AgentPick>> _catalog() async {
+    if (agent.type == 'traveler') {
+      return {
+        for (final c in await cachedCountries())
+          if (c.isActive && c.slug.isNotEmpty) c.slug: AgentPick(c.slug, c.name, c.continent, c.imageUrl, country: c),
+      };
+    }
+    final chef = agent.type == 'chef';
+    final cards = await SiteContent.cards(chef ? 'recipe' : 'event');
+    final hidden = {for (final h in await hiddenCountryNames()) SiteContent.plainCountry(h)};
+    return {
+      for (final e in cards.entries)
+        if (!hidden.contains(SiteContent.plainCountry(e.value['country'] ?? '')))
+          e.key: AgentPick(
+            e.key,
+            _plain(e.value['title']),
+            [_plain(e.value['country']), if (!chef) _plain(e.value['date'])].where((x) => x.isNotEmpty).join(' · '),
+            resolveImageUrl(e.value['img'] ?? ''),
+          ),
+    };
+  }
+
+  Future<void> send(String raw, String email) async {
+    final text = raw.trim();
+    if (text.isEmpty || busy) return;
+    final past = _messages.where((m) => m.retry == null).toList();
+    final history = [
+      for (final m in past.skip(max(0, past.length - 8)))
+        {'role': m.mine ? 'user' : 'bot', 'text': m.text, if (!m.mine) 'picks': [for (final p in m.picks) p.ref]},
+    ];
+    _messages.removeWhere((m) => m.retry != null);
+    _messages.add(_AgentMsg(true, text));
+    await _ask(text, email, history, 1);
+  }
+
+  Future<void> _ask(String text, String email, List<Map<String, Object>> history, int tries) async {
+    final mine = _session;
+    busy = true;
+    waitText = agent.busy;
+    notifyListeners();
+
+    var error = '';
+    int? wait = 0; // متى يقدر يعيد (null = الإعادة ما تفيد، مثل الحد اليومي)
+    Map? data;
+    var catalog = <String, AgentPick>{};
+    for (var n = 1; ; n++) {
+      try {
+        catalog = await _catalog();
+        final res = await client
+            .post(
+              Uri.parse('$_kAiApi/api/chat'),
+              headers: await UserSession.authHeaders(json: true),
+              body: jsonEncode({
+                'message': text,
+                'agent_type': agent.type,
+                'user_email': email,
+                'catalog': [for (final p in catalog.values) {'ref': p.ref, 'name': p.name, 'meta': p.meta}],
+                'history': history,
+              }),
+            )
+            .timeout(const Duration(seconds: 75));
+        Map out = const {};
+        try {
+          final d = jsonDecode(utf8.decode(res.bodyBytes));
+          if (d is Map) out = d;
+        } catch (_) {}
+        if (res.statusCode == 200 && (out['status'] == 'success' || out['status'] == 'unauthorized')) {
+          data = out;
+          break;
+        }
+        final detail = out['detail'] is String ? '${out['detail']}' : '${out['reply'] ?? ''}';
+        error = detail.isEmpty ? 'صار خطأ وما وصل الرد' : detail;
+        final secs = RegExp(r'(\d+)\s*ثانية').firstMatch(detail)?[1];
+        wait = res.statusCode == 200 || res.statusCode >= 500
+            ? 0
+            : res.statusCode == 429 && secs != null
+                ? int.parse(secs)
+                : null;
+      } catch (_) {
+        error = 'ما قدرنا نوصل للسيرفر، تأكد من اتصالك';
+        wait = 0;
+      }
+      if (mine != _session) return;
+      if (wait != 0 || n >= tries) break;
+      waitText = 'لسه فيه ضغط، أحاول مرة ثانية';
+      notifyListeners();
+      await Future.delayed(Duration(milliseconds: 2500 * n));
+      if (mine != _session) return;
+    }
+    if (mine != _session) return;
+    busy = false;
+
+    if (data == null) {
+      final again = wait == null
+          ? null
+          : () {
+              _messages.removeWhere((m) => m.retry != null);
+              _ask(text, email, history, 3);
+            };
+      _messages.add(_AgentMsg(false, wait != null && wait > 0 ? '$error، جرّب بعد $wait ثانية' : error, retry: again ?? () {}));
+      canRetry = again != null;
+    } else {
+      final picks = [
+        for (final p in data['picks'] as List? ?? const [])
+          if (p is Map && catalog['${p['ref']}'] != null) catalog['${p['ref']}']!,
+      ];
+      final reply = cleanReply('${data['reply'] ?? ''}');
+      _messages.add(_AgentMsg(false, reply.isEmpty ? 'سجّل دخولك أول' : reply, picks: picks));
+    }
+    notifyListeners();
+  }
+
+  /// آخر خطأ تفيد فيه الإعادة؟
+  bool canRetry = false;
+}
+
+/// يحط زر المساعد فوق صفحة القسم
+class SfAgentLayer extends StatefulWidget {
+  final SfAgent agent;
+  final Widget child;
+
+  const SfAgentLayer({super.key, required this.agent, required this.child});
+
+  @override
+  State<SfAgentLayer> createState() => _SfAgentLayerState();
+}
+
+class _SfAgentLayerState extends State<SfAgentLayer> {
+  bool _small = false; // اسم المساعد يطلع بالبداية، ويختفي أول ما ينزل بالصفحة
+
+  Future<void> _open() async {
+    final email = await UserSession.isLoggedIn() ? await UserSession.getUserEmail() ?? '' : '';
+    if (!mounted) return;
+    final result = await showModalBottomSheet<Object>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: const Color(0x99100628),
+      builder: (_) => AgentSheet(talk: AgentTalk.of(widget.agent, email), email: email),
+    );
+    if (!mounted) return;
+    if (result == 'login') {
+      await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+      UserSession.changes.value++;
+      if (mounted && await UserSession.isLoggedIn() && mounted) _open();
+    } else if (result is AgentPick) {
+      final country = result.country;
+      if (country != null) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => CountryDetailsScreen(country: country)));
+      } else {
+        openSiteCard(context, widget.agent.type == 'chef' ? 'recipe' : 'event', result.ref);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(children: [
+      Positioned.fill(
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            if (!_small && n.metrics.axis == Axis.vertical && n.metrics.pixels > 40) setState(() => _small = true);
+            return false;
+          },
+          child: widget.child,
+        ),
+      ),
+      PositionedDirectional(start: 16, bottom: 16, child: _button()),
+    ]);
+  }
+
+  Widget _button() {
+    return Semantics(
+      button: true,
+      label: widget.agent.open,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: _open,
+        child: Container(
+          height: 56,
+          decoration: BoxDecoration(
+            color: AppColors.accent,
+            borderRadius: BorderRadius.circular(19),
+            boxShadow: const [
+              BoxShadow(color: Color(0x99100628), blurRadius: 34, offset: Offset(0, 14), spreadRadius: -10),
+            ],
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(
+              width: 60,
+              height: 56,
+              child: OverflowBox(
+                maxWidth: 76,
+                maxHeight: 76,
+                alignment: Alignment.bottomCenter,
+                child: _AgentFace(widget.agent.face('main'), 76),
+              ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOut,
+              child: _small
+                  ? const SizedBox(height: 56)
+                  : Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 20),
+                      child: Text(widget.agent.open,
+                          style: AppText.sans(size: 16, weight: FontWeight.w700, color: AppColors.ink)),
+                    ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _AgentFace extends StatelessWidget {
+  final String url;
+  final double size;
+
+  const _AgentFace(this.url, this.size, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Image.network(
+        url,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        alignment: Alignment.bottomCenter,
+        gaplessPlayback: true,
+        excludeFromSemantics: true,
+        errorBuilder: (_, _, _) => SizedBox(width: size, height: size),
+      );
+}
+
+/// نافذة المحادثة. ترجّع [AgentPick] لو اختار اقتراح، أو 'login' لو يبي يسجل دخوله
+class AgentSheet extends StatefulWidget {
+  final AgentTalk talk;
+  final String email;
+
+  const AgentSheet({super.key, required this.talk, required this.email});
+
+  @override
+  State<AgentSheet> createState() => _AgentSheetState();
+}
+
+class _AgentSheetState extends State<AgentSheet> {
+  final _input = TextEditingController();
+  final _scroll = ScrollController();
+
+  AgentTalk get talk => widget.talk;
+  SfAgent get agent => widget.talk.agent;
+  bool get _guest => widget.email.isEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    talk.addListener(_changed);
+    _input.addListener(() => setState(() {}));
+    _down(jump: true);
+  }
+
+  @override
+  void dispose() {
+    talk.removeListener(_changed);
+    _input.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (!mounted) return;
+    setState(() {});
+    _down();
+  }
+
+  void _down({bool jump = false}) => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scroll.hasClients) return;
+        final to = _scroll.position.maxScrollExtent;
+        jump || MediaQuery.of(context).disableAnimations
+            ? _scroll.jumpTo(to)
+            : _scroll.animateTo(to, duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
+      });
+
+  Future<void> _send(String text) async {
+    if (text.trim().isEmpty || talk.busy || _guest) return;
+    if (!await AiConsent.ensure(context, chat: true) || !mounted) return;
+    _input.clear();
+    talk.send(text, widget.email);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = AppPalette.of(context);
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(8, 52, 8, MediaQuery.viewInsetsOf(context).bottom + 8),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 640,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: pal.surface,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: pal.line),
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(children: [
+                  _header(),
+                  Expanded(
+                    child: talk.isEmpty
+                        ? _hello(pal)
+                        : ListView(
+                            controller: _scroll,
+                            padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
+                            children: [
+                              for (final (i, m) in talk._messages.indexed) _row(pal, m, i == talk._messages.length - 1),
+                              if (talk.busy) _typing(pal),
+                            ],
+                          ),
+                  ),
+                  if (!_guest) _composer(pal),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // الشخصية تطلع من فوق النافذة، وتفكر لما يجهز الرد
+  Widget _header() {
+    Widget action(IconData icon, String label, VoidCallback onTap) => IconButton(
+          tooltip: label,
+          onPressed: onTap,
+          icon: Icon(icon, size: 21, color: AppColors.ink),
+        );
+    return SizedBox(
+      height: 80,
+      child: Stack(clipBehavior: Clip.none, children: [
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.accent,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(23)),
+            ),
+          ),
+        ),
+        PositionedDirectional(
+          start: 2,
+          bottom: 0,
+          width: 124,
+          height: 124,
+          child: IgnorePointer(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: _AgentFace(key: ValueKey(talk.busy), agent.face(talk.busy ? 'thinking' : 'main'), 124),
+            ),
+          ),
+        ),
+        PositionedDirectional(
+          start: 130,
+          end: 8,
+          top: 0,
+          bottom: 0,
+          child: Row(children: [
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(agent.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.sans(size: 18, weight: FontWeight.w700, color: AppColors.ink, height: 1.4)),
+                  Text(agent.role,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.sans(size: 14, color: const Color(0xFF3A2200), height: 1.4)),
+                ],
+              ),
+            ),
+            if (!talk.isEmpty) action(Icons.add, 'محادثة جديدة', talk.fresh),
+            action(Icons.close, 'إغلاق', () => Navigator.pop(context)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _chip(AppPalette pal, String text, {bool wide = false}) => Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: pal.line, width: 1.5),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _send(text),
+          child: Container(
+            width: wide ? double.infinity : null,
+            constraints: BoxConstraints(minHeight: wide ? 50 : 44),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            alignment: wide ? AlignmentDirectional.centerStart : null,
+            child: Text(text, style: AppText.sans(size: 15, color: pal.ink)),
+          ),
+        ),
+      );
+
+  Widget _hello(AppPalette pal) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(_guest ? 'سجّل دخولك وابدأ مع ${agent.short}' : agent.hello,
+              style: AppText.sans(size: 24, weight: FontWeight.w700, color: pal.brand, height: 1.45)),
+          const SizedBox(height: 6),
+          Text(_guest ? agent.guest : agent.intro, style: AppText.sans(size: 16, color: pal.ink2, height: 1.7)),
+          const SizedBox(height: 20),
+          if (_guest)
+            SfPrimaryButton(label: 'تسجيل الدخول', onPressed: () => Navigator.pop(context, 'login'))
+          else
+            for (final s in agent.starters) Padding(padding: const EdgeInsets.only(bottom: 8), child: _chip(pal, s, wide: true)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _bubble(Widget child, Color color, {required bool mine}) => Align(
+        alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+        child: Container(
+          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadiusDirectional.only(
+              topStart: Radius.circular(mine ? 18 : 6),
+              topEnd: const Radius.circular(18),
+              bottomStart: const Radius.circular(18),
+              bottomEnd: Radius.circular(mine ? 6 : 18),
+            ),
+          ),
+          child: child,
+        ),
+      );
+
+  Widget _row(AppPalette pal, _AgentMsg m, bool last) {
+    final failed = m.retry != null;
+    final color = m.mine
+        ? (pal.isDark ? const Color(0xFF5530B8) : AppColors.brand)
+        : failed
+            ? AppColors.accent.withValues(alpha: 0.16)
+            : pal.surface2;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(
+          liveRegion: last && !m.mine,
+          child: _bubble(
+            SelectableText(
+              sfMoney(context, m.text),
+              style: AppText.sans(size: 16, color: m.mine ? Colors.white : pal.ink, height: 1.75),
+            ),
+            color,
+            mine: m.mine,
+          ),
+        ),
+        if (failed && talk.canRetry) ...[
+          const SizedBox(height: 10),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton.icon(
+              onPressed: m.retry,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 46),
+                side: const BorderSide(color: AppColors.accent, width: 1.5),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              icon: Icon(Icons.refresh, size: 19, color: pal.accentInk),
+              label: Text('حاول مرة ثانية', style: AppText.sans(size: 15, weight: FontWeight.w700, color: pal.ink)),
+            ),
+          ),
+        ],
+        for (final p in m.picks) Padding(padding: const EdgeInsets.only(top: 8), child: _pick(pal, p)),
+        if (last && m.picks.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [for (final t in agent.more) _chip(pal, t)]),
+        ],
+      ]),
+    );
+  }
+
+  Widget _pick(AppPalette pal, AgentPick p) {
+    final names = p.name.split(RegExp(r'\s+[–-]\s+'));
+    return Material(
+      color: pal.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: pal.line, width: 1.5),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => Navigator.pop(context, p),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(width: 68, height: 68, child: SfPhoto(url: sfThumb(p.img, 240))),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(names.first,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.sans(size: 16, weight: FontWeight.w600, color: pal.ink, height: 1.45)),
+                Text(p.meta.isNotEmpty ? p.meta : names.skip(1).join(' '),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.sans(size: 14, color: pal.ink3)),
+              ]),
+            ),
+            Icon(Icons.chevron_right, size: 22, color: pal.accentInk),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _typing(AppPalette pal) => _bubble(
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.accent),
+          ),
+          const SizedBox(width: 10),
+          Flexible(child: Text(talk.waitText, style: AppText.sans(size: 15, color: pal.ink2))),
+        ]),
+        pal.surface2,
+        mine: false,
+      );
+
+  Widget _composer(AppPalette pal) {
+    final can = !talk.busy && _input.text.trim().isNotEmpty;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: pal.surface2,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: pal.line, width: 1.5),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Expanded(
+          child: TextField(
+            controller: _input,
+            minLines: 1,
+            maxLines: 4,
+            maxLength: 1000,
+            textInputAction: TextInputAction.send,
+            onSubmitted: _send,
+            style: AppText.sans(size: 16, color: pal.ink),
+            decoration: InputDecoration(
+              counterText: '',
+              isDense: true,
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              hintText: agent.ask,
+              hintStyle: AppText.sans(size: 16, color: pal.ink3),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Semantics(
+          button: true,
+          enabled: can,
+          label: 'إرسال',
+          excludeSemantics: true,
+          child: Opacity(
+            opacity: can ? 1 : 0.35,
+            child: Material(
+              color: AppColors.accent,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: can ? () => _send(_input.text) : null,
+                child: const SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(Icons.arrow_upward, size: 21, color: AppColors.ink),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
 }

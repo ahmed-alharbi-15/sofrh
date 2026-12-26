@@ -4,7 +4,9 @@ import 'package:http/http.dart' as http;
 import 'app_colors.dart';
 import 'country_details_screen.dart';
 import 'image_url.dart';
+import 'favorites_service.dart' show SiteCities, SiteCity;
 import 'favorites_store.dart';
+import 'trip_planner_screen.dart' show SfAgentLayer, fetchPlanCountries, kTravelerAgent, openSiteCard;
 import 'user_session.dart';
 
 String normalizeArabic(String text) {
@@ -187,6 +189,86 @@ class _CountriesScreenState extends State<CountriesScreen> {
     _countriesFuture = cachedCountries();
   }
 
+  // البحث بالمدن: تطلع المدن فوق الدول، ودولتها تبقى ظاهرة تحتها
+  bool _citiesAsked = false;
+  bool _citiesReady = false;
+
+  void _onSearch(String value) {
+    setState(() => _searchQuery = value);
+    if (!_citiesAsked && value.trim().length >= 2) _loadCities();
+  }
+
+  Future<void> _loadCities() async {
+    _citiesAsked = true;
+    try {
+      await loadSiteCities(onMore: () {
+        if (mounted) setState(() {});
+      });
+    } catch (_) {
+      _citiesAsked = false; // نجرب مع البحث الجاي
+    }
+    if (mounted) setState(() => _citiesReady = true);
+  }
+
+  Widget _cityRow(List<SiteCity> hits) {
+    final pal = AppPalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          child: Text('المدن', style: AppText.h3(pal.brand)),
+        ),
+        SizedBox(
+          height: 76,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            itemCount: hits.length > 12 ? 12 : hits.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (_, i) {
+              final c = hits[i];
+              return Material(
+                color: pal.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: pal.line),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => openSiteCard(context, 'city', c.ref, path: c.path, country: c.country),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 18, 8),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: SizedBox(
+                          width: 60,
+                          height: 60,
+                          child: SfPhoto(url: sfThumb(resolveImageUrl(c.img), 200)),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(c.name, style: AppText.sans(size: 15, weight: FontWeight.w600, color: pal.ink)),
+                          Text(c.country, style: AppText.sans(size: 13, color: pal.ink3)),
+                        ],
+                      ),
+                    ]),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+
   void _openCountry(Country country) {
     if (!country.isActive) {
       SfToast.show(
@@ -208,13 +290,21 @@ class _CountriesScreenState extends State<CountriesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: FutureBuilder<List<Country>>(
+      body: SfAgentLayer(
+        agent: kTravelerAgent,
+        child: FutureBuilder<List<Country>>(
         future: _countriesFuture,
         builder: (context, snapshot) {
           final all = snapshot.data ?? [];
+          final open = {for (final c in all) if (c.isActive) c.slug};
+          final cities = _searchQuery.trim().length < 2
+              ? const <SiteCity>[]
+              : SiteCities.find(_searchQuery).where((c) => open.contains(c.countryId)).toList();
+          final withCity = {for (final c in cities) c.countryId};
           final filtered = all.where((country) {
             final matchesSearch = normalizeArabic(country.name)
-                .contains(normalizeArabic(_searchQuery));
+                    .contains(normalizeArabic(_searchQuery)) ||
+                withCity.contains(country.slug);
             final matchesContinent = _selectedContinent == 'الكل' ||
                 country.continent == _selectedContinent;
             return matchesSearch && matchesContinent;
@@ -226,7 +316,9 @@ class _CountriesScreenState extends State<CountriesScreen> {
           } else if (snapshot.hasError) {
             message = const SfMessage('تعذر تحميل الدول. تأكد من الإنترنت وجرّب مرة ثانية.');
           } else if (filtered.isEmpty) {
-            message = const SfMessage('ما لقينا دولة بهالاسم. جرّب اسم ثاني أو قارة ثانية.');
+            message = _citiesAsked && !_citiesReady
+                ? const SfMessage('نبحث في المدن…', loading: true)
+                : const SfMessage('ما لقينا دولة أو مدينة بهالاسم. جرّب اسم ثاني أو قارة ثانية.');
           }
 
           return CustomScrollView(
@@ -236,9 +328,9 @@ class _CountriesScreenState extends State<CountriesScreen> {
                   image: '${kSiteImg}Socotra_Island.jpeg',
                   eyebrow: 'الدول / ${all.isEmpty ? 194 : all.length}',
                   title: 'اكتشف العالم، دولة دولة',
-                  subtitle: 'اختر قارة، أو ابحث باسم الدولة.',
-                  searchHint: 'ابحث عن دولة',
-                  onSearch: (value) => setState(() => _searchQuery = value),
+                  subtitle: 'اختر قارة، أو ابحث باسم الدولة أو المدينة.',
+                  searchHint: 'ابحث عن دولة أو مدينة',
+                  onSearch: _onSearch,
                 ),
               ),
               SliverToBoxAdapter(
@@ -249,11 +341,12 @@ class _CountriesScreenState extends State<CountriesScreen> {
                 ),
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 20)),
+              if (cities.isNotEmpty) SliverToBoxAdapter(child: _cityRow(cities)),
               if (message != null)
                 SliverToBoxAdapter(child: message)
               else
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 36),
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 100),
                   sliver: SliverGrid(
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
@@ -277,8 +370,21 @@ class _CountriesScreenState extends State<CountriesScreen> {
           );
         },
       ),
+      ),
     );
   }
+}
+
+/// يجهّز فهرس المدن من صفحات الدول المفتوحة (نفس الفهرس لصفحة الدول وبحث الرئيسية)
+Future<void> loadSiteCities({void Function()? onMore}) async {
+  final countries = await fetchPlanCountries();
+  await SiteCities.load(
+    [
+      for (final c in countries)
+        if (c.isActive) (id: c.statusId, path: c.sitePath, name: c.nameAr),
+    ],
+    onMore: onMore,
+  );
 }
 
 class CountryCard extends StatelessWidget {
@@ -332,7 +438,7 @@ class CountryCard extends StatelessWidget {
                 children: [
                   SfPhoto(
                     url: country.isActive
-                        ? country.imageUrl
+                        ? sfThumb(country.imageUrl, 600)
                         : (country.status == 'in_development' ? kUpgradeImage : kSoonImage),
                   ),
                   const DecoratedBox(decoration: BoxDecoration(gradient: kPhotoShade)),

@@ -5,8 +5,10 @@ import 'package:http/http.dart' as http;
 import 'app_colors.dart';
 import 'image_url.dart';
 import 'countries_screen.dart' show hiddenCountryNames;
+import 'country_details_screen.dart' show SfCountryGo;
 import 'favorites_service.dart' show SiteContent;
 import 'favorites_store.dart' show FavoriteBookmark;
+import 'trip_planner_screen.dart' show SfAgentLayer, kChefAgent;
 
 String normalizeArabicText(String text) {
   return text
@@ -100,7 +102,9 @@ class _RecipesScreenState extends State<RecipesScreen> {
     final values = _categories.values.toList();
 
     return Scaffold(
-      body: FutureBuilder<List<RecipeItem>>(
+      body: SfAgentLayer(
+        agent: kChefAgent,
+        child: FutureBuilder<List<RecipeItem>>(
         future: _recipesFuture,
         builder: (context, snapshot) {
           final all = snapshot.data ?? [];
@@ -146,7 +150,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
                 SliverToBoxAdapter(child: message)
               else
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 36),
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 100),
                   sliver: SliverGrid(
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
@@ -163,6 +167,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
             ],
           );
         },
+      ),
       ),
     );
   }
@@ -193,7 +198,7 @@ class RecipeCard extends StatelessWidget {
             height: 110,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
-              child: SfPhoto(url: recipe.imageUrl),
+              child: SfPhoto(url: sfThumb(recipe.imageUrl, 480)),
             ),
           ),
           Padding(
@@ -562,6 +567,7 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
                       _list('البهارات', splitPipeGroups(d.spices, 3), pal, scale: true),
                       _list('الصوصات', splitPipeGroups(d.sauces, 3), pal),
                       _steps(d.steps, pal),
+                      SfCountryGo(r.country),
                     ],
                   );
                 },

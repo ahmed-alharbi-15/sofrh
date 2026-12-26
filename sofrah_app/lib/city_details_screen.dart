@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'app_colors.dart';
 import 'city.dart';
 import 'favorites_store.dart' show FavoriteBookmark;
+import 'image_url.dart';
 
 class CitiesSection extends StatefulWidget {
   final String countrySlug;
@@ -112,7 +113,7 @@ class CityCard extends StatelessWidget {
                   height: 130,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(14),
-                    child: SfPhoto(url: city.imageUrl),
+                    child: SfPhoto(url: sfThumb(city.imageUrl, 480)),
                   ),
                 ),
                 Padding(

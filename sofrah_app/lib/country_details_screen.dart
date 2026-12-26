@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
-import 'countries_screen.dart' show Country;
+import 'countries_screen.dart' show Country, cachedCountries;
 import 'events_screen.dart' show EventItem, fetchEvents, showEventSheet;
 import 'recipes_screen.dart' show RecipeItem, RecipeCard, fetchRecipes;
+import 'favorites_service.dart' show SiteContent;
 import 'favorites_store.dart';
+import 'image_url.dart';
 import 'user_session.dart';
 import 'city_details_screen.dart';
 
@@ -177,7 +179,7 @@ class _EventPhotoCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                SfPhoto(url: event.imageUrl),
+                SfPhoto(url: sfThumb(event.imageUrl, 900)),
                 const DecoratedBox(decoration: BoxDecoration(gradient: kPhotoShade)),
                 Positioned(
                   right: 18,
@@ -202,6 +204,78 @@ class _EventPhotoCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// زر «اكتشف [الدولة]» داخل الوصفة والفعالية، ويطلع بس لو صفحة الدولة مفتوحة
+class SfCountryGo extends StatefulWidget {
+  final String country;
+
+  const SfCountryGo(this.country, {super.key});
+
+  @override
+  State<SfCountryGo> createState() => _SfCountryGoState();
+}
+
+class _SfCountryGoState extends State<SfCountryGo> {
+  // أسماء مكتوبة بأكثر من طريقة في الموقع
+  static const _alias = {
+    'قرغيزستان': 'kyrgyzstan',
+    'البوسنة والهرسك': 'bosnia',
+    'بيلاروس': 'belarus',
+    'أنتيغوا وبربودا': 'antiguabarbuda',
+    'سانت فنسنت والغرينادين': 'stvincentgrenadines',
+    'ميكرونيسيا': 'micronesia',
+    'ملاوي': 'malawi',
+    'جمهورية الكونغو الديمقراطية': 'democraticrepubliccongo',
+    'ساو تومي وبرينسيبي': 'saotomeprincipe',
+    'إريتريا': 'eritrea',
+    'المملكة المتحدة': 'uk',
+    'الولايات المتحدة': 'usa',
+    'جزر البهاما': 'bahamas',
+    'جمهورية أفريقيا الوسطى': 'centralafricanrepublic',
+    'روما قرب الفاتيكان': 'vaticancity',
+  };
+
+  late final Future<Country?> _future = _find();
+
+  Future<Country?> _find() async {
+    final want = SiteContent.plainCountry(widget.country);
+    if (want.isEmpty) return null;
+    try {
+      final open = (await cachedCountries()).where((c) => c.isActive).toList();
+      final slug = _alias.entries.where((e) => SiteContent.plainCountry(e.key) == want).firstOrNull?.value;
+      return open.where((c) => SiteContent.plainCountry(c.name) == want || c.slug == slug).firstOrNull;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = AppPalette.of(context);
+    return FutureBuilder<Country?>(
+      future: _future,
+      builder: (context, snap) {
+        final c = snap.data;
+        if (c == null) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 28),
+          child: OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => CountryDetailsScreen(country: c)),
+            ),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 50),
+              side: BorderSide(color: pal.line, width: 1.5),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            icon: Icon(Icons.public, size: 19, color: pal.accentInk),
+            label: Text('اكتشف ${c.name}', style: AppText.sans(size: 15, weight: FontWeight.w700, color: pal.brand)),
+          ),
+        );
+      },
     );
   }
 }

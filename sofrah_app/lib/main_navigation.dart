@@ -238,6 +238,7 @@ class _MainNavigationState extends State<MainNavigation>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    UserSession.changes.addListener(_loadAccount);
     _loadAccount();
     _loadConfig();
   }
@@ -245,6 +246,7 @@ class _MainNavigationState extends State<MainNavigation>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    UserSession.changes.removeListener(_loadAccount);
     _configVN.dispose();
     super.dispose();
   }
@@ -383,6 +385,20 @@ class _MainNavigationState extends State<MainNavigation>
                     ],
                   ),
                   const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => launchUrl(
+                      Uri.parse('https://www.sofraah.com/about'),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                    child: Text(
+                      'عن سفرة',
+                      style: AppText.sans(
+                        size: 13,
+                        weight: FontWeight.w600,
+                        color: cream.withValues(alpha: 0.75),
+                      ),
+                    ),
+                  ),
                   TextButton(
                     onPressed: () => launchUrl(
                       Uri.parse('https://www.sofraah.com/privacy'),
@@ -692,6 +708,24 @@ class _MainNavigationState extends State<MainNavigation>
                           : Image.network(kLogoUrl, height: 40),
                     ),
                     const Spacer(),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: SfCurrency.usd,
+                      builder: (_, usd, _) => _glassButton(
+                        label: usd ? 'الأسعار بالدولار، اضغط للريال' : 'الأسعار بالريال، اضغط للدولار',
+                        onTap: SfCurrency.toggle,
+                        overHero: overHero,
+                        child: Text(
+                          usd ? '\$' : '\u20C1',
+                          style: AppText.sans(
+                            size: 18,
+                            weight: FontWeight.w700,
+                            color: overHero ? Colors.white : pal.brand,
+                            height: 1.2,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     _glassButton(
                       label: isDark ? 'الوضع النهاري' : 'الوضع الليلي',
                       onTap: widget.onToggleTheme,

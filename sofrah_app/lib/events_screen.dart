@@ -4,9 +4,11 @@ import 'package:http/http.dart' as http;
 import 'app_colors.dart';
 import 'image_url.dart';
 import 'countries_screen.dart' show hiddenCountryNames;
+import 'country_details_screen.dart' show SfCountryGo;
 import 'favorites_service.dart' show SiteContent;
 import 'favorites_store.dart' show FavoriteBookmark;
 import 'recipes_screen.dart' show splitPipeGroups;
+import 'trip_planner_screen.dart' show SfAgentLayer, kGuideAgent;
 
 String normalizeArabic(String text) {
   return text
@@ -109,7 +111,9 @@ class _EventsScreenState extends State<EventsScreen> {
     final values = _categories.values.toList();
 
     return Scaffold(
-      body: FutureBuilder<List<EventItem>>(
+      body: SfAgentLayer(
+        agent: kGuideAgent,
+        child: FutureBuilder<List<EventItem>>(
         future: _eventsFuture,
         builder: (context, snapshot) {
           final all = snapshot.data ?? [];
@@ -155,7 +159,7 @@ class _EventsScreenState extends State<EventsScreen> {
                 SliverToBoxAdapter(child: message)
               else
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 36),
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 100),
                   sliver: SliverList.separated(
                     itemCount: filtered.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 12),
@@ -166,6 +170,7 @@ class _EventsScreenState extends State<EventsScreen> {
             ],
           );
         },
+      ),
       ),
     );
   }
@@ -207,7 +212,7 @@ class EventCard extends StatelessWidget {
                   height: 80,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(14),
-                    child: SfPhoto(url: event.imageUrl),
+                    child: SfPhoto(url: sfThumb(event.imageUrl, 320)),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -352,7 +357,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label, style: AppText.sans(size: 12, color: pal.ink3)),
-                Text(value, style: AppText.sans(size: 14, weight: FontWeight.w600, color: pal.ink)),
+                Text(sfMoney(context, value), style: AppText.sans(size: 14, weight: FontWeight.w600, color: pal.ink)),
               ],
             ),
           ),
@@ -387,7 +392,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (e.description.isNotEmpty)
-                    Text(e.description, style: AppText.body(pal.ink2)),
+                    Text(sfMoney(context, e.description), style: AppText.body(pal.ink2)),
                   FutureBuilder<EventDetails>(
                     future: _future,
                     builder: (context, snap) {
@@ -436,7 +441,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                                         children: [
                                           Expanded(child: Text(acts[i][0], style: AppText.body(pal.ink))),
                                           if (acts[i].length > 1)
-                                            Text(acts[i][1], style: AppText.sans(size: 13, weight: FontWeight.w600, color: pal.accentInk)),
+                                            Text(sfMoney(context, acts[i][1]), style: AppText.sans(size: 13, weight: FontWeight.w600, color: pal.accentInk)),
                                         ],
                                       ),
                                     ),
@@ -448,6 +453,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                       );
                     },
                   ),
+                  SfCountryGo(e.country),
                 ],
               ),
             ),

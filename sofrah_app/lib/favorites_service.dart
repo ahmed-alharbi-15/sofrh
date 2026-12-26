@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'image_url.dart';
 import 'user_session.dart';
 
@@ -227,5 +228,123 @@ class SiteContent {
     } catch (_) {
       return null;
     }
+  }
+}
+
+// ───────── فهرس المدن للبحث (مثل sfCities في الموقع) ─────────
+// ينقرأ من صفحات الدول المفتوحة، فأي مدينة تنضاف بالموقع تطلع بالبحث لحالها. ينحفظ بالجهاز 12 ساعة.
+
+/// كلمات النص بعد توحيد الكتابة: همزات وتاء مربوطة وتشكيل، وبدون «ال»
+List<String> searchWords(String text) => text
+    .toLowerCase()
+    .replaceAll(RegExp(r'[\u064B-\u065F\u0640]'), '')
+    .replaceAll(RegExp(r'[أإآٱ]'), 'ا')
+    .replaceAll('ة', 'ه')
+    .replaceAll(RegExp(r'[ىئ]'), 'ي')
+    .replaceAll('ؤ', 'و')
+    .replaceAll(RegExp(r'[^a-z0-9\u0600-\u06FF]+'), ' ')
+    .trim()
+    .split(' ')
+    .where((w) => w.isNotEmpty)
+    .map((w) => w.length > 4 && w.startsWith('ال') ? w.substring(2) : w)
+    .toList();
+
+class SiteCity {
+  final String ref;
+  final String fullName; // «طوكيو – Tokyo»
+  final String img;
+  final String countryId;
+  final String path;
+  final String country;
+  late final List<String> words = searchWords(fullName);
+
+  SiteCity(this.ref, this.fullName, this.img, this.countryId, this.path, this.country);
+
+  String get name => fullName.split(RegExp(r'\s+[–-]\s+')).first.trim();
+}
+
+class SiteCities {
+  static const _key = 'site_cities_v1';
+  static List<SiteCity> all = const [];
+  static Future<void>? _job;
+
+  /// countries: الدول المفتوحة بس. onMore تشتغل كل ما وصلت دفعة مدن.
+  static Future<void> load(
+    List<({String id, String path, String name})> countries, {
+    void Function()? onMore,
+  }) =>
+      _job ??= _load(countries, onMore);
+
+  static Future<void> _load(
+    List<({String id, String path, String name})> countries,
+    void Function()? onMore,
+  ) async {
+    final sig = (countries.map((c) => c.id).toList()..sort()).join(',');
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+      final old = jsonDecode(prefs.getString(_key) ?? 'null');
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (old is Map && old['sig'] == sig && now - (old['at'] as int) < const Duration(hours: 12).inMilliseconds) {
+        all = [
+          for (final r in old['rows'] as List)
+            SiteCity('${r[0]}', '${r[1]}', '${r[2]}', '${r[3]}', '${r[4]}', '${r[5]}'),
+        ];
+        return;
+      }
+    } catch (_) {}
+
+    final queue = [...countries];
+    final rows = <SiteCity>[];
+    var failed = 0, done = 0;
+    Future<void> worker() async {
+      while (queue.isNotEmpty) {
+        final c = queue.removeAt(0);
+        try {
+          final page = await SiteContent.country(c.path);
+          for (final x in page.cities) {
+            if ((x['ref'] ?? '').isEmpty) continue;
+            rows.add(SiteCity(x['ref']!, x['name']!, x['img'] ?? '', c.id, c.path, c.name));
+          }
+        } catch (_) {
+          failed++;
+        }
+        if (++done % 12 == 0) {
+          all = [...rows];
+          onMore?.call();
+        }
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < 6; i++) worker()]);
+    all = rows;
+    if (failed > 0) {
+      _job = null; // ناقص؟ نجرب مرة ثانية مع البحث الجاي
+      return;
+    }
+    try {
+      await prefs?.setString(
+        _key,
+        jsonEncode({
+          'sig': sig,
+          'at': DateTime.now().millisecondsSinceEpoch,
+          'rows': [for (final c in rows) [c.ref, c.fullName, c.img, c.countryId, c.path, c.country]],
+        }),
+      );
+    } catch (_) {}
+  }
+
+  /// كل كلمة مكتوبة لازم تكون بداية كلمة باسم المدينة (أو داخلها لو 3 حروف وأكثر)
+  static List<SiteCity> find(String text) {
+    final q = searchWords(text);
+    if (q.isEmpty || q.join().length < 2) return const [];
+    int rank(SiteCity c) {
+      if (q.every((w) => c.words.any((x) => x.startsWith(w)))) return c.words.first.startsWith(q.first) ? 0 : 1;
+      return q.every((w) => w.length > 2 && c.words.any((x) => x.contains(w))) ? 2 : -1;
+    }
+
+    final hits = [for (final c in all) (rank(c), c)].where((e) => e.$1 >= 0).toList()
+      ..sort((a, b) => a.$1.compareTo(b.$1));
+    return [for (final e in hits) e.$2];
   }
 }
