@@ -10,7 +10,7 @@
 .event-card .event-head{display:flex;align-items:center;gap:16px;flex:1;min-width:0}
 .event-card .event-head img{width:150px;height:110px;flex:none;object-fit:cover;border-radius:14px;background:#2B1D5E}
 .event-card .event-info{display:flex;flex-direction:column;gap:8px;min-width:0}
-.event-card .event-name{font-weight:600;font-size:17px;line-height:1.5;color:var(--brand)}
+.event-card .event-name{overflow-wrap:anywhere;font-weight:600;font-size:17px;line-height:1.5;color:var(--brand)}
 .event-card .event-meta{display:flex;gap:6px;flex-wrap:wrap}
 .event-card .event-tag{font-size:12px;background:var(--surface2);color:var(--ink2);padding:4px 10px;border-radius:8px}
 .event-card .arrow{flex:none;font-weight:700;font-size:13px;color:var(--accent-ink);white-space:nowrap}
@@ -28,8 +28,16 @@
 .budget-row.total{border-bottom:none;background:var(--surface2);font-weight:700;color:var(--ink)}
 .budget-row.total span:last-child{color:#F28500;font-size:16px}
 
+/* عمودين بشاشة ضيقة: الصورة أصغر وبدون سهم عشان العنوان ياخذ مساحته */
+@media (min-width:901px) and (max-width:1200px){
+  .event-card .event-item{gap:12px}
+  .event-card .event-head{gap:12px}
+  .event-card .event-head img{width:116px;height:96px}
+  .event-card .event-name{font-size:16px}
+  .event-card .arrow{display:none}
+}
 @media (max-width:900px){
-  .events-grid{grid-template-columns:1fr;gap:12px}
+  .events-grid{grid-template-columns:minmax(0,1fr);gap:12px}
   .event-card{border-radius:18px;padding:8px}
   .event-card .event-item{gap:12px;padding-left:50px}
   .event-card .event-head{gap:12px}

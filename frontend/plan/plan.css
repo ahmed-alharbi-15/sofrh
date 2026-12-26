@@ -182,7 +182,7 @@ html[data-theme="dark"] .rcf-chip.active{background:#F28500;border-color:#F28500
   .trip-type-grid,.hotel-grid,.activities-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .trip-card,.hotel-chip,.activity-chip{min-height:84px;padding:14px}
   .trip-name,.hotel-name,.act-name,.act-all-label{font-size:15px}
-  .dual-counter{grid-template-columns:1fr}
+  .dual-counter{grid-template-columns:minmax(0,1fr)}
   .counter-display{font-size:32px}
   .ticket-nav .ticket-btn{flex:1}
   .ticket-stub{padding:20px;border-radius:24px}
@@ -192,4 +192,11 @@ html[data-theme="dark"] .rcf-chip.active{background:#F28500;border-color:#F28500
   .results-grid{grid-template-columns:1fr;gap:12px}
   .bp-card.featured{grid-column:auto}
   .bp-photo,.bp-card.featured .bp-photo{height:180px}
+}
+@media (max-width:420px){.ticket-brand-sub{display:none}}
+@media (max-width:340px){
+  .counter-block{padding:14px}
+  .counter-box{gap:6px}
+  .counter-btn{width:44px;height:44px}
+  .hotel-grid{grid-template-columns:minmax(0,1fr)}
 }

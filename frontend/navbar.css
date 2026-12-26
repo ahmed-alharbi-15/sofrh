@@ -68,7 +68,7 @@ html[data-theme="dark"] .sf-nav.scrolled{background:rgba(17,10,34,.9)}
 .sf-links a{display:inline-flex;align-items:center;min-height:36px;padding:6px 14px;border-radius:8px;color:#fff;text-decoration:none;font-weight:500;font-size:14px;white-space:nowrap;transition:background .2s}
 .sf-links a:hover{background:rgba(255,255,255,.14)}
 .sf-links a.active{background:rgba(255,255,255,.28)}
-.sf-actions{display:flex;align-items:center;gap:8px}
+.sf-actions{display:flex;flex:none;align-items:center;gap:8px}
 .sf-theme-slot{display:contents}
 .sf-glass{background:var(--glass);border:1px solid var(--glass-bd);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff}
 #dark-mode-toggle,#sf-currency-toggle,.sf-nav .hamburger{width:44px;height:44px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;padding:0;background:var(--glass);border:1px solid var(--glass-bd);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;transition:background .2s}
@@ -83,9 +83,9 @@ html[data-theme="dark"] .sf-nav.scrolled{background:rgba(17,10,34,.9)}
 .auth-buttons .signup{background:#F28500;color:#1F1238;font-weight:700}
 .auth-buttons .signup:hover{background:#FF9A1F}
 .user-menu{display:none;align-items:center;gap:8px;min-height:44px;padding:4px 14px 4px 6px;border-radius:12px;cursor:pointer;position:relative;background:var(--glass);border:1px solid var(--glass-bd);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff}
-.user-menu #userAvatar{width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid #F28500;background:#F28500}
+.user-menu #userAvatar{flex:none;width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid #F28500;background:#F28500}
 .user-menu .user-name{font-weight:600;font-size:14px;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
-.user-dropdown{display:none;position:absolute;top:calc(100% + 8px);left:0;min-width:190px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 24px 48px -20px var(--shadow);z-index:20}
+.user-dropdown{display:none;position:absolute;top:calc(100% + 8px);right:0;min-width:190px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 24px 48px -20px var(--shadow);z-index:20}
 .user-menu::after{content:"";position:absolute;left:0;right:0;top:100%;height:10px}
 .user-menu:hover .user-dropdown,.user-menu:focus-within .user-dropdown{display:block}
 .user-dropdown a{display:flex;align-items:center;min-height:42px;padding:8px 12px;border-radius:10px;color:var(--ink);text-decoration:none;font-size:14px;font-weight:500}
@@ -309,6 +309,8 @@ html[data-theme="dark"] .sf-chip.active,html[data-theme="dark"] .sf-chip.on,html
   .sf-logo img{height:40px}
   .user-menu .user-name{display:none}
   .user-menu{padding:4px}
+  /* القائمة تلزق بحافة أزرار النافبار اليمين (زرين 44 + مسافتين 8) عشان ما تطلع برا الشاشة */
+  .user-dropdown{right:-104px}
   .sf-hero,.sf-hero-short{min-height:0;padding:calc(var(--nav-h) + 56px) 0 56px}
   .sf-hero-tall{min-height:0;padding-top:calc(var(--nav-h) + 40px)}
   .sf-hero-title{font-size:28px;line-height:1.45}
@@ -338,6 +340,24 @@ html[data-theme="dark"] .sf-chip.active,html[data-theme="dark"] .sf-chip.on,html
   /* الطيارات أصغر وأقل */
   .sf-plane .in{transform-origin:left center;scale:.7}
   .sf-m-hide{display:none}
+}
+/* لابتوب صغير وتابلت بالعرض: النافبار يتقلص بدل ما يطلع برا */
+@media (min-width:901px) and (max-width:1080px){
+  .sf-nav-in{padding:0 18px;gap:10px}
+  .sf-logo img{height:44px}
+  .sf-links a{padding:6px 9px;font-size:13px}
+  .auth-buttons a{padding:8px 12px;font-size:13px}
+}
+/* جوالات صغيرة جداً */
+@media (max-width:359px){
+  .sf-nav-in{padding:0 12px;gap:8px}
+  .sf-logo{flex:0 1 auto;min-width:0}
+  .sf-logo img{height:32px;max-width:100%;object-fit:contain}
+  .sf-actions{gap:6px}
+  #dark-mode-toggle,#sf-currency-toggle,.sf-nav .hamburger{width:40px;height:40px}
+  .user-menu{min-height:40px;padding:3px}
+  .user-menu #userAvatar{width:32px;height:32px}
+  .user-dropdown{right:-92px}
 }
 @media (prefers-reduced-motion:reduce){
   .sf-plane,.sf-plane .in,.sf-propel,.sf-plane .led,.sf-stars circle,.sf-steam,.sf-spice,.sf-burst,.sf-lantern,#sf-ghost img{animation:none}
