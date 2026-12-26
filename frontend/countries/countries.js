@@ -16,16 +16,82 @@ function normalizeArabic(str) {
 
 function applySearchAndFilter() {
     const query = normalizeArabic((searchInput?.value || "").trim());
+    const inCountry = showCityHits();
     cards.forEach((card) => {
         const name = normalizeArabic(card.querySelector("h1")?.textContent || "");
         const region = card.getAttribute("data-region") || "";
-        const matchesSearch = name.includes(query);
+        const matchesSearch = name.includes(query) || inCountry.has(cardId(card));
         const matchesFilter = activeFilter === "all" || region === activeFilter;
         card.style.display = (matchesSearch && matchesFilter) ? "block" : "none";
     });
 }
 
 if (searchInput) searchInput.addEventListener("input", applySearchAndFilter);
+
+// --- البحث بالمدن: تطلع المدن فوق الدول، ودولتها تبقى ظاهرة تحتها ---
+let cityState = "";   // "" ما بدأ، "loading"، "ready"
+const cardPath = (card) => ((card.getAttribute("onclick") || "").match(/'(\/countries\/[^']+)'/) || [])[1] || "";
+function cardId(card) { return cardPath(card).split("/").pop(); }
+const cardOpen = (card) => !card.classList.contains("coming-soon") && !card.classList.contains("in-development");
+
+async function loadCityIndex() {
+    cityState = "loading";
+    if (!localStorage.getItem("sfr_cstatus_v1")) await Promise.race([countryStatusesReady, new Promise((ok) => setTimeout(ok, 4000))]);
+    const open = [...cards].filter(cardOpen).map((c) => ({ id: cardId(c), path: cardPath(c), name: c.querySelector("h1").textContent.trim() })).filter((c) => c.id);
+    try { await sfCities.load(open, applySearchAndFilter); } catch (_) {}
+    cityState = "ready";
+    applySearchAndFilter();
+}
+
+// يرسم المدن المطابقة ويرجع دولها
+function showCityHits() {
+    const grid = document.querySelector(".countries-grid"), typed = (searchInput?.value || "").trim();
+    if (!grid || !window.sfCities) return new Set();
+    let box = document.getElementById("cityHits");
+    if (typed.length < 2) { if (box) box.hidden = true; return new Set(); }
+    if (!cityState) loadCityIndex();
+    const openIds = new Set([...cards].filter(cardOpen).map(cardId));
+    const hits = sfCities.find(typed).filter((c) => openIds.has(c.id));
+    if (!box) {
+        box = document.createElement("section");
+        box.id = "cityHits";
+        box.className = "city-hits";
+        box.setAttribute("aria-live", "polite");
+        box.addEventListener("click", (e) => {
+            const b = e.target.closest("[data-ref]");
+            if (b) sfAiPlan.openCity(b.dataset.ref, b.dataset.path);
+        });
+        grid.before(box);
+    }
+    const q = normalizeArabic(typed);
+    const none = !hits.length && ![...cards].some((c) => normalizeArabic(c.querySelector("h1")?.textContent || "").includes(q));
+    box.hidden = !hits.length && !none;
+    box.textContent = "";
+    if (hits.length) {
+        const h = document.createElement("h2"), row = document.createElement("div");
+        h.textContent = "المدن";
+        row.className = "city-hits-row";
+        hits.slice(0, 12).forEach((c) => {
+            const b = document.createElement("button"), img = new Image(), tx = document.createElement("span");
+            b.type = "button";
+            b.className = "city-hit";
+            b.dataset.ref = c.ref;
+            b.dataset.path = c.path;
+            img.alt = "";
+            img.onerror = () => img.remove();
+            img.src = sfThumb(c.img, 200);
+            tx.append(Object.assign(document.createElement("b"), { textContent: c.name }), Object.assign(document.createElement("small"), { textContent: c.country }));
+            b.append(img, tx);
+            row.append(b);
+        });
+        box.append(h, row);
+    } else if (none) {
+        const p = document.createElement("p");
+        p.textContent = cityState === "ready" ? `ما لقينا «${typed}». جرّب اسم دولة أو مدينة ثانية.` : "نبحث في المدن…";
+        box.append(p);
+    }
+    return new Set(hits.map((c) => c.id));
+}
 
 filterBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -591,7 +657,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 // ── تطبيق حالة الدول وصورها — يقرأ من /countries/status ──────────────────
-(async function applyCountryStatuses() {
+const countryStatusesReady = (async function applyCountryStatuses() {
     if (!document.querySelector('.country-card')) return;
 
     const SOON    = 'https://res.cloudinary.com/dqe6mmkzz/image/upload/v1792593486/soon.png';

@@ -75,3 +75,18 @@
   .event{height:220px}
   .sf-country{padding-bottom:56px}
 }
+
+/* نتائج المدن في بحث صفحة الدول */
+.city-hits{margin:0 0 28px}
+.city-hits[hidden]{display:none}
+.city-hits h2{margin:0 0 12px;font-size:18px;font-weight:700;color:var(--ink)}
+.city-hits p{margin:0;font-size:15px;color:var(--ink2)}
+.city-hits-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.city-hit{display:flex;align-items:center;gap:12px;min-height:72px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-family:var(--font);text-align:start;cursor:pointer;transition:border-color .2s}
+.city-hit:hover{border-color:#F28500}
+.city-hit:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.city-hit img{flex:none;width:56px;height:56px;border-radius:10px;object-fit:cover}
+.city-hit span{min-width:0;display:flex;flex-direction:column;line-height:1.5}
+.city-hit b{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.city-hit small{font-size:13px;color:var(--ink3)}
+@media (max-width:600px){.city-hits-row{grid-template-columns:1fr}}

@@ -2128,6 +2128,65 @@ document.querySelectorAll(".sf-acc").forEach(function (acc) {
     });
 });
 
+// --- 16-ب. فهرس المدن للبحث: ينقرأ من صفحات الدول نفسها، فأي مدينة تنضاف تطلع لحالها ---
+window.sfCities = (function () {
+    const KEY = "sfr_cities_v1", FRESH = 12 * 3600e3;   // يتحدث كل 12 ساعة، أو إذا انفتحت دولة جديدة
+    const plain = (s) => { const t = document.createElement("textarea"); t.innerHTML = s; return t.value.trim(); };
+    // توحيد الكتابة: همزات، تاء مربوطة، تشكيل، وحروف مثل é
+    const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f\u064B-\u065F\u0640]/g, "")
+        .replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/[ىئ]/g, "ي").replace(/ؤ/g, "و")
+        .replace(/[^a-z0-9\u0600-\u06FF]+/g, " ").trim();
+    const words = (s) => norm(s).split(" ").filter(Boolean).map((w) => w.length > 4 && w.startsWith("ال") ? w.slice(2) : w);
+    let list = [], job = null;
+
+    function read(html, c) {
+        return html.split('<div class="cite"').slice(1).map((part) => {
+            const name = (part.match(/data-name="([^"]*)"/) || [])[1], ref = (part.match(/saveItem\(\s*'city'\s*,\s*'([^']+)'/) || [])[1];
+            if (!name || !ref) return null;
+            const full = plain(name);
+            return { ref, name: full.split(/\s+[–-]\s+/)[0].trim(), full, img: plain((part.match(/data-img="([^"]*)"/) || [])[1] || ""), id: c.id, path: c.path, country: c.name };
+        }).filter(Boolean);
+    }
+    const ready = (rows) => { list = rows.map((x) => ({ ...x, w: words(x.full) })); return list; };
+
+    // countries = [{ id, path, name }] الدول المفتوحة بس، وonMore تشتغل كل ما وصلت دفعة
+    function load(countries, onMore) {
+        if (job) return job;
+        const sig = countries.map((c) => c.id).sort().join();
+        try {
+            const old = JSON.parse(localStorage.getItem(KEY) || "null");
+            if (old && old.sig === sig && Date.now() - old.at < FRESH) return (job = Promise.resolve(ready(old.rows)));
+        } catch (_) {}
+        const queue = [...countries], rows = [];
+        let bad = 0, n = 0;
+        const worker = async () => {
+            for (let c; (c = queue.shift());) {
+                try {
+                    const r = await fetch(c.path);
+                    if (!r.ok) throw new Error();
+                    rows.push(...read(await r.text(), c));
+                } catch (_) { bad++; }
+                if (++n % 12 === 0) { ready(rows); if (onMore) onMore(); }
+            }
+        };
+        job = Promise.all(Array.from({ length: 10 }, worker)).then(() => {
+            if (bad) job = null;   // ناقص؟ نجرب مرة ثانية مع البحث الجاي
+            else try { localStorage.setItem(KEY, JSON.stringify({ sig, at: Date.now(), rows })); } catch (_) {}
+            return ready(rows);
+        });
+        return job;
+    }
+    // كل كلمة مكتوبة لازم تكون بداية كلمة باسم المدينة (أو داخلها لو 3 حروف وأكثر)
+    function find(text) {
+        const q = words(text);
+        if (norm(text).length < 2) return [];
+        const rank = (c) => q.every((w) => c.w.some((x) => x.startsWith(w))) ? (c.w[0].startsWith(q[0]) ? 0 : 1)
+            : q.every((w) => w.length > 2 && c.w.some((x) => x.includes(w))) ? 2 : -1;
+        return list.map((c) => [rank(c), c]).filter(([r]) => r >= 0).sort((a, b) => a[0] - b[0]).map(([, c]) => c);
+    }
+    return { load, find, words, all: () => list };
+})();
+
 // --- 17. بحث الرئيسية يودي لصفحة الدول، والدول تقرأ ?q= ---
 (function () {
     const f = document.getElementById("sfHomeSearch");

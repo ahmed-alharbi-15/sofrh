@@ -136,7 +136,7 @@ const sfHome = (function () {
     return { isOpen, refresh, pic, esc, open };
 })();
 
-// ===== البحث الذكي: دول ووصفات وفعاليات وأنت تكتب =====
+// ===== البحث الذكي: دول ومدن ووصفات وفعاليات وأنت تكتب =====
 document.addEventListener("DOMContentLoaded", () => {
     const form = document.getElementById("sfHomeSearch");
     const input = document.getElementById("sfHomeQ");
@@ -157,7 +157,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function load() {
         if (loading) return loading;
         failed = false;
-        data = { country: [], recipe: [], event: [] };
+        data = { country: [], city: [], recipe: [], event: [] };
         const ids = {};
         const add = (type, ref, title, img, countryName, main) => {
             const name = text(title).split(/\s+[–-]\s+/)[0].trim();
@@ -204,22 +204,38 @@ document.addEventListener("DOMContentLoaded", () => {
         return s + (it.main === false ? .5 : 0);
     }
     function find(type, q, max) {
-        return data[type].map((it) => [score(it, q), it]).filter(([s, it]) => s >= 0 && (type === "country" || sfHome.isOpen(it.id)))
-            .sort((a, b) => a[0] - b[0]).slice(0, max).map(([, it]) => it);
+        const hits = data[type].map((it) => [score(it, q), it]).filter(([s, it]) => s >= 0 && (type === "country" || sfHome.isOpen(it.id)));
+        // لو فيه مدينة بنفس الاسم، ما نخلطها بمدن دولة اسمها قريب (فاس ≠ بوركينا فاسو)
+        const named = type === "city" && hits.some(([s]) => s < 6);
+        return hits.filter(([s, it]) => !named || s < 6 || q.some((w) => it.cw.includes(w))).sort((a, b) => a[0] - b[0]).slice(0, max).map(([, it]) => it);
+    }
+
+    // المدن موزعة على صفحات الدول، فنقرأها بس لما يبدأ يكتب (وتنحفظ عنده للمرة الجاية)
+    let cityJob = null, cityDone = !window.sfCities;
+    function loadCities() {
+        if (cityJob || !window.sfCities || !data.country.length) return;
+        const take = () => { data.city = sfCities.all().map((c) => ({ ...c, type: "city", cw: words(c.country) })); };
+        const known = localStorage.getItem("sfr_cstatus_v1") ? 0 : new Promise((ok) => setTimeout(ok, 4000));
+        cityJob = Promise.race([sfHome.refresh(), known]).then(() => sfCities.load(data.country.filter((c) => sfHome.isOpen(c.id)).map((c) => ({ id: c.id, path: c.ref, name: c.name })), () => {
+            const before = items.filter((x) => x.type === "city").length;
+            take();
+            if (on < 0 && find("city", words(input.value), 4).length !== before && document.activeElement === input) render();
+        })).catch(() => {}).then(() => { take(); cityDone = true; if (on < 0 && document.activeElement === input) render(); });
     }
 
     function row(it, i) {
         const locked = it.type === "country" && !sfHome.isOpen(it.id);
-        const sub = it.type === "country" ? (locked ? "قريباً على سفرة" : "دولة") : it.country;
+        const sub = it.type === "country" ? (locked ? "قريباً على سفرة" : "دولة") : it.type === "city" ? `مدينة في ${it.country}` : it.country;
         return `<div role="option" id="sfFind${i}" data-i="${i}" aria-selected="false"${locked ? ' aria-disabled="true"' : ""}>
-            <span class="th">${locked ? esc(it.name[0]) : `<img src="${esc(pic(it.img, "w_96,h_96,c_fill"))}" alt="" data-l="${esc(it.name[0])}">`}</span>
+            <span class="th">${locked ? esc(it.name[0]) : `<img src="${esc(it.img.startsWith("/") ? it.img : pic(it.img, "w_96,h_96,c_fill"))}" alt="" data-l="${esc(it.name[0])}">`}</span>
             <span class="tx"><b>${esc(it.name)}</b><small>${esc(sub)}</small></span></div>`;
     }
     function hide() { box.hidden = true; on = -1; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); }
     function render() {
         const q = words(input.value);
         if (!q.length || norm(input.value).length < 2) { hide(); return; }
-        const groups = data ? [["الدول", find("country", q, 3)], ["الوصفات", find("recipe", q, 4)], ["الفعاليات", find("event", q, 4)]] : [];
+        if (data) loadCities();
+        const groups = data ? [["الدول", find("country", q, 3)], ["المدن", find("city", q, 4)], ["الوصفات", find("recipe", q, 4)], ["الفعاليات", find("event", q, 4)]] : [];
         // لو أقرب نتيجة وصفة أو فعالية، قسمها يطلع أول
         const best = (g) => g[1].length ? score(g[1][0], q) : 99;
         groups.sort((a, b) => best(a) - best(b));
@@ -227,7 +243,7 @@ document.addEventListener("DOMContentLoaded", () => {
         let i = 0;
         box.innerHTML = items.length
             ? groups.filter((g) => g[1].length).map(([t, list]) => `<div role="group" aria-label="${t}"><h3>${t}</h3>${list.map((it) => row(it, i++)).join("")}</div>`).join("")
-            : `<p class="sf-find-msg">${failed ? "تعذر البحث، تأكد من اتصالك وجرّب مرة ثانية." : data && data.ready ? `ما لقينا «${esc(input.value.trim())}». جرّب اسم دولة أو أكلة ثانية.` : "جاري البحث…"}</p>`;
+            : `<p class="sf-find-msg">${failed ? "تعذر البحث، تأكد من اتصالك وجرّب مرة ثانية." : data && data.ready && cityDone ? `ما لقينا «${esc(input.value.trim())}». جرّب اسم دولة أو مدينة أو أكلة ثانية.` : "جاري البحث…"}</p>`;
         box.querySelectorAll("img").forEach((im) => im.addEventListener("error", () => { im.parentNode.textContent = im.dataset.l; }));
         box.hidden = false;
         box.scrollTop = 0;
@@ -249,6 +265,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!usable(it)) return;
         hide();
         if (it.type === "country") location.href = it.ref;
+        else if (it.type === "city") { input.blur(); sfAiPlan.openCity(it.ref, it.path); }
         else { input.blur(); sfHome.open(it.type, it.ref); }
     }
 
