@@ -940,6 +940,7 @@ window.sfAiPlan = (function () {
         edit: "M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19 4 20zM13.5 7l3.5 3.5",
         undo: "M9 6L4.5 10.5 9 15M5 10.5h9a5 5 0 0 1 0 10h-3",
         file: "M12 3.5v11M7.5 10.5L12 15l4.5-4.5M4.5 19.5h15",
+        tap: "M9 11.5V5.2a1.7 1.7 0 0 1 3.4 0v5l4.9 1.1a2.2 2.2 0 0 1 1.7 2.5l-.7 4a3.5 3.5 0 0 1-3.5 2.9h-2.6a3.5 3.5 0 0 1-2.8-1.4L5.6 14.5a1.5 1.5 0 0 1 2.3-1.9L9 13.7M5.5 6.5a5.3 5.3 0 0 1 1.2-3.7M15.9 6.5a5.3 5.3 0 0 0-1.2-3.7",
         left: "M14.5 5.5L8 12l6.5 6.5",
         right: "M9.5 5.5L16 12l-6.5 6.5",
     };
@@ -1226,9 +1227,10 @@ window.sfAiPlan = (function () {
         const cityOf = (d) => cities.find((c) => c.ref && c.ref === d.city_ref) || cities.find((c) => shortName(c.name) === shortName(d.city_name));
         const names = [...new Set(days.map((d) => shortName(d.city_name)).filter(Boolean))];
         const photos = {};
-        const [cover, logo] = await Promise.all([
+        const [cover, logo, burj] = await Promise.all([
             pdfImage(plan.img, 1200),
             pdfImage("https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_600/logo-img.PNG"),
+            pdfImage("/img/burj-logo.png"),
             ...names.map(async (n) => { photos[n] = await pdfImage(cityOf(days.find((d) => shortName(d.city_name) === n))?.img, 1000); }),
             ...[400, 500, 700].map((w) => document.fonts.load(`${w} 20px "IBM Plex Sans Arabic"`, "سفرة Aa").catch(() => {})),
             document.fonts.load("700 20px SfRiyal", "﷼").catch(() => {}),
@@ -1295,26 +1297,26 @@ window.sfAiPlan = (function () {
             pages.push({ cv, c, links });
             y = PDF_M + 4;
         }
-        const BOTTOM = PDF_H - 50, RIGHT = PDF_W - PDF_M, WIDE = PDF_W - PDF_M * 2;
+        const BOTTOM = PDF_H - 44, RIGHT = PDF_W - PDF_M, WIDE = PDF_W - PDF_M * 2;
         const need = (h) => { if (y + h > BOTTOM) { newPage(); return true; } return false; };
 
         // ---------- الغلاف ----------
         newPage();
-        photo(cover || photos[names[0]], 0, 0, PDF_W, 272, 0, () => {
-            const g = c.createLinearGradient(0, 0, 0, 272);
+        photo(cover || photos[names[0]], 0, 0, PDF_W, 238, 0, () => {
+            const g = c.createLinearGradient(0, 0, 0, 238);
             g.addColorStop(0, "rgba(31,18,56,.62)"); g.addColorStop(.45, "rgba(31,18,56,.30)"); g.addColorStop(1, "rgba(31,18,56,.94)");
-            c.fillStyle = g; c.fillRect(0, 0, PDF_W, 272);
+            c.fillStyle = g; c.fillRect(0, 0, PDF_W, 238);
         });
         if (logo) { const h = 62, w = h * logo.naturalWidth / logo.naturalHeight; c.drawImage(logo, RIGHT - w, 28, w, h); }
         text("sofraah.com", PDF_M, 50, 11, 500, "#fff", "left");
         link(PDF_M - 4, 36, 80, 20, location.origin);
-        text("خطتك في", RIGHT, 158, 17, 500, "#FFD9A6");
+        text("خطتك في", RIGHT, 126, 17, 500, "#FFD9A6");
         let big = 46;
         for (font(big, 700); big > 24 && c.measureText(plan.countryName).width > WIDE; font(big, 700)) big -= 2;
-        text(plan.countryName, RIGHT, 204, big, 700, "#fff");
+        text(plan.countryName, RIGHT, 171, big, 700, "#fff");
 
         // ---------- التذكرة ----------
-        const TY = 232, TH = 84, STUB = 78;
+        const TY = 198, TH = 84, STUB = 78;
         c.save(); c.shadowColor = "rgba(36,20,63,.22)"; c.shadowBlur = 22 * PDF_ZOOM; c.shadowOffsetY = 6 * PDF_ZOOM;
         box(PDF_M, TY, WIDE, TH, 14, "#fff"); c.restore();
         c.save(); c.beginPath(); c.roundRect(PDF_M, TY, WIDE, TH, 14); c.clip();
@@ -1334,7 +1336,7 @@ window.sfAiPlan = (function () {
             for (font(s, 700); s > 10 && c.measureText(v).width > cell - 10; font(s, 700)) s -= .5;
             text(v, x, TY + 58, s, 700, INK);
         });
-        y = TY + TH + 34;
+        y = TY + TH + 30;
 
         // ---------- مسار المدن ----------
         if (names.length > 1) {
@@ -1354,6 +1356,27 @@ window.sfAiPlan = (function () {
         }
         const sum = wrap(plan.data.summary, WIDE, 12.5, 400);
         if (sum[0]) { lines(sum, RIGHT, y + 8, 12.5, 400, INK, 21); y += sum.length * 21 + 16; }
+
+        // ---------- شريكنا برج: الشريحة + كود الخصم (الكرت كله ينضغط) ----------
+        const LIME = "#A9FF02", BH = 78;
+        box(PDF_M, y, WIDE, BH, 14, "#060606");
+        const bx = burj ? RIGHT - 76 : RIGHT - 20;
+        if (burj) c.drawImage(burj, RIGHT - 62, y + 17, 46, 44);
+        text("جهّز شريحتك الدولية قبل سفرتك", bx, y + 34, 15, 700, "#fff");
+        text("إنترنت في أكثر من ١٩٠ دولة مع شريكنا برج", bx, y + 56, 10.5, 400, "#D0D0D0");
+        const cx = PDF_M + 14, cw = 146;
+        c.save(); c.setLineDash([4, 3]); box(cx, y + 12, cw, 30, 8, "#141414", "#7A7A7A"); c.restore();
+        text("SOFRAH10", cx + 12, y + 32, 14, 700, "#fff", "left");
+        box(cx + cw - 53, y + 18, 47, 18, 5, LIME);
+        text("خصم ١٠٪", cx + cw - 29.5, y + 31, 9.5, 700, "#060606", "center");
+        text("اضغط هنا وافتح موقع برج", cx + cw / 2, y + 61, 10.5, 700, LIME, "center");
+        link(PDF_M, y, WIDE, BH, "https://useburj.com/ar");
+        y += BH + 16;
+
+        // ---------- توضيح إن الأماكن تنضغط ----------
+        icon(PATHS.tap, RIGHT - 18, y - 1, 18, SUN);
+        text("اضغط على أي مكان أو فعالية أو أكلة في الخطة، وننقلك لموقعه على الخريطة أو كرته في سفرة.", RIGHT - 25, y + 12, 11, 500, INK);
+        y += 34;
 
         // ---------- الأيام ----------
         const BADGE = 46, COLX = RIGHT - BADGE - 16, COLW = (COLX - PDF_M - 14) / 2, ROW = 42;
@@ -1406,12 +1429,13 @@ window.sfAiPlan = (function () {
                 box(x - COLW, top, COLW, ROW - 6, 10, TINT);
                 icon(PATHS[kind] || PATHS.pin, x - 27, top + 9, 18, "#5A2FA8");
                 box(x - COLW + 9, top + 12, 12, 12, 3, "#fff", "#B9A8D6");   // مربع تأشّر عليه لو طبعتها
+                icon(PATHS.left, x - COLW + 25, top + 11, 14, SUN);   // سهم يبيّن إنه ينضغط
                 // السطر الأول الاسم بالعربي، والثاني نوعه + الاسم الإنجليزي (يفيد مع التاكسي والخرائط)
                 const [ar, ...en] = stripEmoji(st.name).split(/\s+[–-]\s+/), tag = LABELS[kind] || "";
-                text(wrap(ar, COLW - 66, 11, 700, 1)[0], x - 36, top + 16, 11, 700, INK);
+                text(wrap(ar, COLW - 80, 11, 700, 1)[0], x - 36, top + 16, 11, 700, INK);
                 text(tag, x - 36, top + 29, 8.5, 500, "#B35F00");
                 const used = c.measureText(tag).width + 6;
-                if (en.length) text(wrap(en.join(" "), COLW - 66 - used, 8.5, 400, 1)[0], x - 36 - used, top + 29, 8.5, 400, SOFT);
+                if (en.length) text(wrap(en.join(" "), COLW - 80 - used, 8.5, 400, 1)[0], x - 36 - used, top + 29, 8.5, 400, SOFT);
                 const url = st.type === "recipe" ? `${location.origin}/recipes?recipe=${encodeURIComponent(st.ref)}`
                     : st.type === "event" ? `${location.origin}/events?event=${encodeURIComponent(st.ref)}`
                     : countryEn ? mapUrl(st.name, d.city_name, countryEn) : location.origin + base;
