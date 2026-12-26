@@ -289,6 +289,23 @@
 
         <div class="app-grid">
             <div class="app-card">
+                <h3 class="sub-title">🔔 إرسال إشعار</h3>
+                <p class="app-hint">يوصل لكل اللي مفعلين الإشعارات في التطبيق، وما تقدر تسحبه بعد الإرسال.</p>
+                <div class="ac-field"><label class="ac-label" for="app-push-title">العنوان</label><input class="ac-input" id="app-push-title" type="text" maxlength="50" placeholder="وصفات جديدة في سفرة"></div>
+                <div class="ac-field"><label class="ac-label" for="app-push-body">النص</label><textarea class="ac-input" id="app-push-body" rows="3" maxlength="150" placeholder="جرّب وصفات هذا الأسبوع من المطبخ التركي"></textarea></div>
+                <div class="ac-field"><label class="ac-label" for="app-push-tab">لما يضغطه يفتح</label>
+                    <select class="ac-input" id="app-push-tab">
+                        <option value="0">الرئيسية</option>
+                        <option value="1">الدول</option>
+                        <option value="2">الفعاليات</option>
+                        <option value="3">الوصفات</option>
+                        <option value="4">خطتي</option>
+                    </select>
+                </div>
+                <button type="button" class="ac-save-btn" id="app-push-btn" onclick="sendAppNotification()">إرسال الإشعار</button>
+            </div>
+
+            <div class="app-card">
                 <h3 class="sub-title">📣 إعلان الرئيسية</h3>
                 <label class="app-switch"><input type="checkbox" id="app-banner-enabled"> <span>إظهار الإعلان</span></label>
                 <div class="ac-field"><label class="ac-label" for="app-banner-title">العنوان</label><input class="ac-input" id="app-banner-title" type="text" placeholder="موسم الرياض بدأ"></div>

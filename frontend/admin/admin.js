@@ -1210,3 +1210,37 @@ async function saveAppConfig() {
         btn.disabled = false;
     }
 }
+
+async function sendAppNotification() {
+    const title = appEl('app-push-title').value.trim();
+    const body = appEl('app-push-body').value.trim();
+    if (!title || !body) {
+        showToast('اكتب عنوان الإشعار ونصه', 'error');
+        return;
+    }
+    if (!confirm(`يرسل لكل مستخدمي التطبيق:\n\n${title}\n${body}\n\nمتأكد؟`)) return;
+
+    const btn = appEl('app-push-btn');
+    btn.disabled = true;
+    try {
+        const res = await fetch(`${API}/admin/app-notification`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                admin_email: adminEmail,
+                title,
+                body,
+                tab: Number(appEl('app-push-tab').value),
+            }),
+        });
+        if (res.status === 404) throw new Error('الإشعارات ما تفعّلت في السيرفر للحين');
+        if (!res.ok) throw new Error('ما انرسل الإشعار');
+        appEl('app-push-title').value = '';
+        appEl('app-push-body').value = '';
+        showToast('انرسل الإشعار', 'success');
+    } catch (e) {
+        showToast(e.message, 'error');
+    } finally {
+        btn.disabled = false;
+    }
+}
