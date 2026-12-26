@@ -939,6 +939,7 @@ window.sfAiPlan = (function () {
         pin: "M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11zM12 12.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z",
         edit: "M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19 4 20zM13.5 7l3.5 3.5",
         undo: "M9 6L4.5 10.5 9 15M5 10.5h9a5 5 0 0 1 0 10h-3",
+        file: "M12 3.5v11M7.5 10.5L12 15l4.5-4.5M4.5 19.5h15",
         left: "M14.5 5.5L8 12l6.5 6.5",
         right: "M9.5 5.5L16 12l-6.5 6.5",
     };
@@ -1024,6 +1025,7 @@ window.sfAiPlan = (function () {
         return `${note}<div class="aip-actions">
                 <button type="button" class="ai-plan-save"${saved || V.saving ? " disabled" : ""}>${saveText}</button>
                 <button type="button" class="aip-edit">${svg(PATHS.edit)}عدّل الخطة</button>
+                <button type="button" class="aip-pdf${V.pdf ? " is-making" : ""}" aria-label="${V.pdf ? "نجهز ملف PDF" : "حمّل الخطة PDF"}" title="حمّل الخطة PDF"${V.pdf ? " disabled" : ""}>${svg(PATHS.file)}PDF</button>
             </div>`;
     }
     function renderFoot() {
@@ -1198,6 +1200,319 @@ window.sfAiPlan = (function () {
         else if (t.closest(".aip-cancel")) { V.composing = false; renderFoot(); }
         else if (t.closest(".aip-undo")) undoEdit();
         else if (t.closest(".ai-plan-save")) savePlan();
+        else if (t.closest(".aip-pdf")) downloadPdf();
+    }
+
+    // ===== الخطة كملف PDF: نرسم الصفحات على canvas (العربي يطلع مضبوط) ونجمعها PDF بدون أي مكتبة =====
+    const PDF_W = 595, PDF_H = 842, PDF_M = 40, PDF_ZOOM = 2.6;   // A4 بالنقاط، والتكبير للوضوح وقت الطباعة
+    const INK = "#24143F", SOFT = "#6A5F80", HAIR = "#E2DAEF", TINT = "#F6F2FC", DEEP = "#2C1656", SUN = "#F28500";
+    const shortName = (t) => stripEmoji(t).split(/\s+[–-]\s+/)[0];
+
+    function pdfImage(url, w) {
+        return new Promise((done) => {
+            if (!url) return done(null);
+            const img = new Image(), stop = setTimeout(() => done(null), 9000);
+            img.crossOrigin = "anonymous";
+            img.onload = () => { clearTimeout(stop); done(img); };
+            img.onerror = () => { clearTimeout(stop); done(null); };   // بدون صورة أحسن من بدون ملف
+            img.src = w ? sfThumb(resolveImg(url), w) : url;
+        });
+    }
+
+    async function drawPlan(plan) {
+        const days = plan.data.days || [], base = plan.countryPath || "/countries";
+        const countryEn = (await loadMapNames())[base.split("/").pop()] || "";
+        const { cities } = await readCountry(base);
+        const cityOf = (d) => cities.find((c) => c.ref && c.ref === d.city_ref) || cities.find((c) => shortName(c.name) === shortName(d.city_name));
+        const names = [...new Set(days.map((d) => shortName(d.city_name)).filter(Boolean))];
+        const photos = {};
+        const [cover, logo] = await Promise.all([
+            pdfImage(plan.img, 1200),
+            pdfImage("https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto,w_600/logo-img.PNG"),
+            ...names.map(async (n) => { photos[n] = await pdfImage(cityOf(days.find((d) => shortName(d.city_name) === n))?.img, 1000); }),
+            ...[400, 500, 700].map((w) => document.fonts.load(`${w} 20px "IBM Plex Sans Arabic"`, "سفرة Aa").catch(() => {})),
+            document.fonts.load("700 20px SfRiyal", "﷼").catch(() => {}),
+        ]);
+
+        const pages = [];
+        let c, y, links;
+        const font = (size, weight = 400) => { c.font = `${weight} ${size}px SfRiyal, "IBM Plex Sans Arabic", sans-serif`; };
+        const text = (t, x, top, size, weight, color, align = "right") => {
+            font(size, weight); c.fillStyle = color; c.textAlign = align; c.fillText(t, x, top);
+        };
+        const wrap = (t, width, size, weight, max = 99) => {
+            font(size, weight);
+            const out = [""];
+            for (const word of String(t || "").split(/\s+/).filter(Boolean)) {
+                const next = out[out.length - 1] ? out[out.length - 1] + " " + word : word;
+                if (c.measureText(next).width <= width || !out[out.length - 1]) out[out.length - 1] = next;
+                else out.push(word);
+            }
+            if (out.length > max) {
+                out.length = max;
+                let last = out[max - 1];
+                while (last && c.measureText(last + "…").width > width) last = last.slice(0, -1);
+                out[max - 1] = last.trim() + "…";
+            }
+            return out;
+        };
+        const lines = (arr, x, top, size, weight, color, step) => arr.forEach((l, i) => text(l, x, top + i * step, size, weight, color));
+        const box = (x, top, w, h, r, fill, stroke) => {
+            c.beginPath(); c.roundRect(x, top, w, h, r);
+            if (fill) { c.fillStyle = fill; c.fill(); }
+            if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1; c.stroke(); }
+        };
+        const dash = (x1, y1, x2, y2, color, gap = [3, 4]) => {
+            c.save(); c.strokeStyle = color; c.lineWidth = 1.2; c.lineCap = "round"; c.setLineDash(gap);
+            c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.restore();
+        };
+        const icon = (d, x, top, size, color, solid, turn = 0) => {
+            c.save(); c.translate(x + size / 2, top + size / 2); c.rotate(turn); c.scale(size / 24, size / 24); c.translate(-12, -12);
+            const p = new Path2D(d);
+            if (solid) { c.fillStyle = color; c.fill(p); }
+            else { c.strokeStyle = color; c.lineWidth = 1.7; c.lineCap = c.lineJoin = "round"; c.stroke(p); }
+            c.restore();
+        };
+        // صورة تغطي المكان كامل + تظليل بنفسجي عشان النص فوقها ينقرأ
+        const photo = (img, x, top, w, h, r, shade) => {
+            c.save(); c.beginPath(); c.roundRect(x, top, w, h, r); c.clip();
+            c.fillStyle = DEEP; c.fillRect(x, top, w, h);
+            if (img) {
+                const k = Math.max(w / img.naturalWidth, h / img.naturalHeight), iw = img.naturalWidth * k, ih = img.naturalHeight * k;
+                c.drawImage(img, x + (w - iw) / 2, top + (h - ih) / 2, iw, ih);
+            }
+            shade(); c.restore();
+        };
+        const link = (x, top, w, h, url) => links.push([x, top, w, h, url]);
+        function newPage() {
+            const cv = document.createElement("canvas");
+            cv.width = PDF_W * PDF_ZOOM; cv.height = PDF_H * PDF_ZOOM;
+            c = cv.getContext("2d");
+            c.scale(PDF_ZOOM, PDF_ZOOM);
+            c.direction = "rtl"; c.textBaseline = "alphabetic"; c.imageSmoothingQuality = "high";
+            c.fillStyle = "#fff"; c.fillRect(0, 0, PDF_W, PDF_H);
+            links = [];
+            pages.push({ cv, c, links });
+            y = PDF_M + 4;
+        }
+        const BOTTOM = PDF_H - 50, RIGHT = PDF_W - PDF_M, WIDE = PDF_W - PDF_M * 2;
+        const need = (h) => { if (y + h > BOTTOM) { newPage(); return true; } return false; };
+
+        // ---------- الغلاف ----------
+        newPage();
+        photo(cover || photos[names[0]], 0, 0, PDF_W, 272, 0, () => {
+            const g = c.createLinearGradient(0, 0, 0, 272);
+            g.addColorStop(0, "rgba(31,18,56,.62)"); g.addColorStop(.45, "rgba(31,18,56,.30)"); g.addColorStop(1, "rgba(31,18,56,.94)");
+            c.fillStyle = g; c.fillRect(0, 0, PDF_W, 272);
+        });
+        if (logo) { const h = 62, w = h * logo.naturalWidth / logo.naturalHeight; c.drawImage(logo, RIGHT - w, 28, w, h); }
+        text("sofraah.com", PDF_M, 50, 11, 500, "#fff", "left");
+        link(PDF_M - 4, 36, 80, 20, location.origin);
+        text("خطتك في", RIGHT, 158, 17, 500, "#FFD9A6");
+        let big = 46;
+        for (font(big, 700); big > 24 && c.measureText(plan.countryName).width > WIDE; font(big, 700)) big -= 2;
+        text(plan.countryName, RIGHT, 204, big, 700, "#fff");
+
+        // ---------- التذكرة ----------
+        const TY = 232, TH = 84, STUB = 78;
+        c.save(); c.shadowColor = "rgba(36,20,63,.22)"; c.shadowBlur = 22 * PDF_ZOOM; c.shadowOffsetY = 6 * PDF_ZOOM;
+        box(PDF_M, TY, WIDE, TH, 14, "#fff"); c.restore();
+        c.save(); c.beginPath(); c.roundRect(PDF_M, TY, WIDE, TH, 14); c.clip();
+        c.fillStyle = SUN; c.fillRect(PDF_M, TY, STUB, TH); c.restore();
+        icon(PLANE, PDF_M + STUB / 2 - 17, TY + TH / 2 - 17, 34, "#1F1238", true, -Math.PI / 2);
+        dash(PDF_M + STUB, TY + 10, PDF_M + STUB, TY + TH - 10, "#fff");
+        const people = Number(plan.people) || 0;
+        const fields = [["المدة", daysWord(days.length)],
+            people && ["المسافرين", countWord(people, "مسافر واحد", "مسافرين", "مسافرين", "مسافر")],
+            plan.budget > 1 && ["الميزانية", `${Number(plan.budget).toLocaleString("en-US")} ﷼`],
+            names.length && ["المدن", countWord(names.length, "مدينة وحدة", "مدينتين", "مدن", "مدينة")]].filter(Boolean);
+        const cell = (WIDE - STUB - 24) / fields.length;
+        fields.forEach(([k, v], i) => {
+            const x = RIGHT - 18 - i * cell;
+            text(k, x, TY + 34, 10.5, 500, SOFT);
+            let s = 16;
+            for (font(s, 700); s > 10 && c.measureText(v).width > cell - 10; font(s, 700)) s -= .5;
+            text(v, x, TY + 58, s, 700, INK);
+        });
+        y = TY + TH + 34;
+
+        // ---------- مسار المدن ----------
+        if (names.length > 1) {
+            const show = names.slice(0, 5), gap = (WIDE - 90) / (show.length - 1);
+            const at = (i) => RIGHT - 45 - i * gap;
+            dash(at(0) - 12, y, at(show.length - 1) + 12, y, SUN);
+            for (let i = 0; i + 1 < show.length; i++) {
+                c.fillStyle = "#fff"; c.fillRect((at(i) + at(i + 1)) / 2 - 11, y - 8, 22, 16);
+                icon(PLANE, (at(i) + at(i + 1)) / 2 - 7, y - 7, 14, SUN, true, -Math.PI / 2);
+            }
+            show.forEach((n, i) => {
+                c.beginPath(); c.arc(at(i), y, 6, 0, 7); c.fillStyle = "#fff"; c.fill(); c.strokeStyle = SUN; c.lineWidth = 2.6; c.stroke();
+                const more = i === 4 && names.length > 5 ? ` +${arDigits(names.length - 5)}` : "";
+                text(wrap(n, Math.min(gap - 6, 110), 11.5, 700, 1)[0] + more, at(i), y + 24, 11.5, 700, INK, "center");
+            });
+            y += 50;
+        }
+        const sum = wrap(plan.data.summary, WIDE, 12.5, 400);
+        if (sum[0]) { lines(sum, RIGHT, y + 8, 12.5, 400, INK, 21); y += sum.length * 21 + 16; }
+
+        // ---------- الأيام ----------
+        const BADGE = 46, COLX = RIGHT - BADGE - 16, COLW = (COLX - PDF_M - 14) / 2, ROW = 42;
+        const seen = new Set();
+        let prev = "";
+        const stopsOf = (d) => [...(d.stops || []), ...["recipe", "event"].filter((f) => d[f] && d[f].ref).map((f) => ({ type: f, ...d[f] }))];
+        days.forEach((d) => {
+            const city = shortName(d.city_name), stops = stopsOf(d), rows = Math.ceil(stops.length / 2);
+            // خطط قديمة انحفظت بنص (صباحاً/ظهراً/مساءً)
+            const old = [["morning", "صباحاً"], ["afternoon", "ظهراً"], ["evening", "مساءً"]].filter(([f]) => d[f])
+                .flatMap(([f, l]) => wrap(`${l}: ${stripEmoji(d[f])}`, COLX - PDF_M, 11, 400));
+            const title = wrap(stripEmoji(d.title) || `اليوم ${arDigits(d.day)}`, COLX - PDF_M, 15, 700, 2);
+            const again = city && seen.has(city) && city !== prev;
+            const free = !stops.length && !old.length;
+            const body = title.length * 21 + (again ? 17 : 0) + old.length * 18 + (free ? 20 : rows * ROW) + 6;
+            const h = Math.max(body, BADGE + 6);
+            const fresh = city && !seen.has(city);
+            need(h + (fresh ? 104 : 0));
+
+            if (fresh) {   // أول مرة نوصل المدينة: شريط بصورتها
+                seen.add(city);
+                photo(photos[city], PDF_M, y, WIDE, 82, 14, () => {
+                    const g = c.createLinearGradient(RIGHT, 0, PDF_M, 0);
+                    g.addColorStop(0, "rgba(31,18,56,.90)"); g.addColorStop(.55, "rgba(31,18,56,.45)"); g.addColorStop(1, "rgba(31,18,56,.08)");
+                    c.fillStyle = g; c.fillRect(PDF_M, y, WIDE, 82);
+                });
+                const en = stripEmoji(d.city_name).split(/\s+[–-]\s+/)[1] || "";
+                text(city, RIGHT - 20, y + (en ? 42 : 49), 22, 700, "#fff");
+                if (en) text(en, RIGHT - 20, y + 61, 11.5, 500, "#FFD9A6");
+                link(PDF_M, y, WIDE, 82, location.origin + base + (d.city_ref ? `?city=${encodeURIComponent(d.city_ref)}` : ""));
+                y += 102;
+            }
+            prev = city;
+
+            box(RIGHT - BADGE, y, BADGE, BADGE, 12, DEEP);
+            text("يوم", RIGHT - BADGE / 2, y + 17, 9.5, 500, "#FFD9A6", "center");
+            text(arDigits(d.day), RIGHT - BADGE / 2, y + 37, 19, 700, "#fff", "center");
+            if (h > BADGE + 16) dash(RIGHT - BADGE / 2, y + BADGE + 7, RIGHT - BADGE / 2, y + h - 4, "#CDBFE4");
+
+            let ty = y + 17;
+            lines(title, COLX, ty, 15, 700, INK, 21);
+            ty += title.length * 21;
+            if (again) { text(city, COLX, ty - 3, 11, 500, "#B35F00"); ty += 17; }
+            lines(old, COLX, ty, 11, 400, INK, 18);
+            ty += old.length * 18 - 8;
+            if (free) text("يوم راحة حر في المدينة، بدون برنامج.", COLX, ty + 9, 11.5, 400, SOFT);
+            stops.forEach((st, i) => {
+                const kind = st.type === "place" ? st.kind : st.type;
+                const x = COLX - (i % 2) * (COLW + 14), top = ty + Math.floor(i / 2) * ROW;
+                box(x - COLW, top, COLW, ROW - 6, 10, TINT);
+                icon(PATHS[kind] || PATHS.pin, x - 27, top + 9, 18, "#5A2FA8");
+                box(x - COLW + 9, top + 12, 12, 12, 3, "#fff", "#B9A8D6");   // مربع تأشّر عليه لو طبعتها
+                // السطر الأول الاسم بالعربي، والثاني نوعه + الاسم الإنجليزي (يفيد مع التاكسي والخرائط)
+                const [ar, ...en] = stripEmoji(st.name).split(/\s+[–-]\s+/), tag = LABELS[kind] || "";
+                text(wrap(ar, COLW - 66, 11, 700, 1)[0], x - 36, top + 16, 11, 700, INK);
+                text(tag, x - 36, top + 29, 8.5, 500, "#B35F00");
+                const used = c.measureText(tag).width + 6;
+                if (en.length) text(wrap(en.join(" "), COLW - 66 - used, 8.5, 400, 1)[0], x - 36 - used, top + 29, 8.5, 400, SOFT);
+                const url = st.type === "recipe" ? `${location.origin}/recipes?recipe=${encodeURIComponent(st.ref)}`
+                    : st.type === "event" ? `${location.origin}/events?event=${encodeURIComponent(st.ref)}`
+                    : countryEn ? mapUrl(st.name, d.city_name, countryEn) : location.origin + base;
+                link(x - COLW, top, COLW, ROW - 6, url);
+            });
+            y += h + 14;
+        });
+
+        // ---------- النصائح ----------
+        const tips = (plan.data.tips || []).map((t) => wrap(stripEmoji(t), WIDE - 58, 11.5, 400));
+        const tipsH = 48 + tips.reduce((n, t) => n + t.length * 18 + 6, 0);
+        const LEGAL = "الخطة مقترحة بالذكاء الاصطناعي من أماكن سفرة، تأكد من الأسعار والمواعيد قبل الحجز.";
+        if (tips.length) {
+            need(tipsH + 34);
+            box(PDF_M, y, WIDE, tipsH, 14, "#FFF6EA");
+            text("نصائح لرحلتك", RIGHT - 20, y + 28, 14, 700, INK);
+            let ty = y + 50;
+            tips.forEach((t) => {
+                c.beginPath(); c.arc(RIGHT - 23, ty - 4, 2.6, 0, 7); c.fillStyle = SUN; c.fill();
+                lines(t, RIGHT - 36, ty, 11.5, 400, INK, 18);
+                ty += t.length * 18 + 6;
+            });
+            y += tipsH + 22;
+        } else need(24);
+        text(LEGAL, RIGHT, y + 6, 9.5, 400, SOFT);
+
+        pages.forEach((p, i) => {   // التذييل
+            c = p.c; links = p.links;
+            c.fillStyle = HAIR; c.fillRect(PDF_M, PDF_H - 38, WIDE, 1);
+            text(`سفرة، خطتك في ${plan.countryName}`, RIGHT, PDF_H - 20, 9.5, 500, SOFT);
+            text(`${arDigits(i + 1)} من ${arDigits(pages.length)}`, PDF_M, PDF_H - 20, 9.5, 500, SOFT, "left");
+        });
+        return pages;
+    }
+
+    // ملف PDF بأبسط صورة: كل صفحة صورة JPEG + روابط قابلة للضغط
+    async function pdfBlob(pages, title) {
+        const enc = new TextEncoder(), parts = [], at = [];
+        let size = 0;
+        const put = (x) => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); size += b.length; };
+        const obj = (n, body, bytes) => {
+            at[n] = size;
+            put(`${n} 0 obj\n${body}\n`);
+            if (bytes) { put("stream\n"); put(bytes); put("\nendstream\n"); }
+            put("endobj\n");
+        };
+        const hex = "FEFF" + [...title].map((ch) => ch.charCodeAt(0).toString(16).padStart(4, "0")).join("");
+        put("%PDF-1.4\n");
+        obj(1, "<< /Type /Catalog /Pages 2 0 R /Lang (ar) /ViewerPreferences << /Direction /R2L /DisplayDocTitle true >> >>");
+        obj(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${4 + i * 3} 0 R`).join(" ")}] >>`);
+        obj(3, `<< /Title <${hex}> /Creator (sofraah.com) >>`);
+        for (const [i, p] of pages.entries()) {
+            const n = 4 + i * 3;
+            const jpg = await new Promise((ok, no) => p.cv.toBlob((b) => b ? ok(b) : no(new Error("canvas")), "image/jpeg", .88));
+            const bytes = new Uint8Array(await jpg.arrayBuffer());
+            const annots = p.links.map(([x, t, w, h, url]) =>
+                `<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [${[x, PDF_H - t - h, x + w, PDF_H - t].map((v) => v.toFixed(1)).join(" ")}] /A << /S /URI /URI (${new URL(url, location.origin).href.replace(/[\\()]/g, "\\$&")}) >> >>`).join("\n");
+            const draw = enc.encode(`q ${PDF_W} 0 0 ${PDF_H} 0 0 cm /P Do Q`);
+            obj(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF_W} ${PDF_H}] /Resources << /XObject << /P ${n + 2} 0 R >> >> /Contents ${n + 1} 0 R /Annots [${annots}] >>`);
+            obj(n + 1, `<< /Length ${draw.length} >>`, draw);
+            obj(n + 2, `<< /Type /XObject /Subtype /Image /Width ${p.cv.width} /Height ${p.cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>`, bytes);
+            p.cv.width = p.cv.height = 0;   // نفرّغ الذاكرة أول بأول (مهم بالآيفون)
+        }
+        const start = size, total = 4 + pages.length * 3;
+        put(`xref\n0 ${total}\n0000000000 65535 f \n` + at.slice(1).map((o) => String(o).padStart(10, "0") + " 00000 n \n").join(""));
+        put(`trailer\n<< /Size ${total} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${start}\n%%EOF`);
+        return new Blob(parts, { type: "application/pdf" });
+    }
+
+    async function downloadPdf() {
+        const view = V;
+        if (view.pdf || view.busy) return;
+        view.pdf = true;
+        renderFoot();
+        try {
+            const plan = structuredClone(view.plan);
+            const title = `سفرة - خطة ${plan.countryName}`;
+            const blob = await pdfBlob(await drawPlan(plan), title);
+            const file = new File([blob], title + ".pdf", { type: "application/pdf" });
+            let shared = false;
+            // بالجوال: قائمة المشاركة (واتساب، حفظ بالملفات، طباعة)، ولو ما اشتغلت ننزله عادي
+            if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+                try { await navigator.share({ files: [file], title }); shared = true; }
+                catch (e) { shared = e.name === "AbortError"; }
+            }
+            if (!shared) {
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(file);
+                a.download = file.name;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+                showToast("نزّلنا خطتك PDF", "success");
+            }
+        } catch (e) {
+            console.error("pdf", e);
+            showToast("ما قدرنا نجهز الملف، حاول مرة ثانية", "error");
+        }
+        view.pdf = false;
+        if (V === view) renderFoot();
     }
 
     // نافذة الخطة (والتحميل والأخطاء قبلها) — opts: { onClose() }

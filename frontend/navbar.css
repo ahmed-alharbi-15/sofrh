@@ -454,7 +454,11 @@ html[data-theme="dark"] .sf-chip.active,html[data-theme="dark"] .sf-chip.on,html
 .ai-plan-save:hover{background:#FF9A1F}
 .ai-plan-foot .ai-plan-save:disabled{border-color:transparent;background:var(--tint);color:var(--brand);cursor:default}
 .aip-edit{border:1.5px solid var(--line);background:transparent;color:var(--brand)}
-.aip-edit:hover{border-color:#F28500}
+.aip-edit:hover,.aip-pdf:hover{border-color:#F28500}
+.aip-actions .aip-pdf{flex:none;padding-inline:14px;border:1.5px solid var(--line);background:transparent;color:var(--brand)}
+.aip-pdf.is-making{cursor:progress}
+.aip-pdf.is-making svg{animation:aip-drop .8s ease-in infinite}
+@keyframes aip-drop{0%{transform:translateY(-7px);opacity:0}50%{opacity:1}100%{transform:translateY(5px);opacity:0}}
 .aip-note{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:6px 14px;min-height:44px;border-radius:12px;background:var(--ok-bg);color:var(--ink);font-size:14px;line-height:1.6}
 .aip-undo{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 4px;border:0;background:none;color:var(--ok-ink);font-size:14px;font-weight:700}
 .aip-undo svg{width:18px;height:18px}
@@ -490,10 +494,13 @@ html[data-theme="dark"] .sf-chip.active,html[data-theme="dark"] .sf-chip.on,html
   .aip-stop{padding-inline:4px}
   .aip-route li:not(:last-child)::before{inset-inline-start:25px}
   .ai-plan-foot{padding-inline:18px}
+  .aip-actions{gap:8px}
+  .aip-actions button{flex:1 1 auto;gap:6px;padding-inline:10px;font-size:14px;white-space:nowrap}
   .aip-chips{margin-inline:-18px;padding-inline:18px}
 }
+@media (max-width:374px){.aip-actions svg{display:none}}
 @media (prefers-reduced-motion:reduce){
-  .ai-plan-modal,.ai-plan-box,.aip-day.in{animation:none}
+  .ai-plan-modal,.ai-plan-box,.aip-day.in,.aip-pdf.is-making svg{animation:none}
   .ai-plan-modal .aip-fly svg{animation:none;right:50%;transform:rotate(-90deg)}
 }
 
