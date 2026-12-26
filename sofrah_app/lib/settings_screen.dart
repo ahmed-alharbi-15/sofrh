@@ -112,8 +112,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final name = _nameController.text.trim();
     final phone = _phoneController.text.trim();
 
-    if (name.isEmpty || phone.isEmpty) {
-      _showMessage('عبّي الاسم ورقم الجوال');
+    if (name.isEmpty) {
+      _showMessage('عبّي الاسم');
       return;
     }
 
@@ -309,7 +309,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 16),
               _field(
                 controller: _phoneController,
-                label: 'رقم الجوال',
+                label: 'رقم الجوال (اختياري)',
                 cardColor: cardColor,
                 textColor: textColor,
                 keyboardType: TextInputType.phone,
