@@ -1234,7 +1234,10 @@ async function sendAppNotification() {
             }),
         });
         if (res.status === 404) throw new Error('الإشعارات ما تفعّلت في السيرفر للحين');
-        if (!res.ok) throw new Error('ما انرسل الإشعار');
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(typeof err.detail === 'string' ? err.detail : 'ما انرسل الإشعار');
+        }
         appEl('app-push-title').value = '';
         appEl('app-push-body').value = '';
         showToast('انرسل الإشعار', 'success');

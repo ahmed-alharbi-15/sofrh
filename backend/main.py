@@ -2476,6 +2476,88 @@ def save_app_config(data: SaveAppConfig, admin: CurrentUser = Depends(admin_user
         conn.close()
 
 
+# --- إشعارات التطبيق (Firebase Cloud Messaging) ---
+# FIREBASE_SERVICE_ACCOUNT في Environment على Render = محتوى ملف JSON حق Firebase كامل. لا تكتبه في الكود.
+# ما نحفظ أجهزة عندنا: اللي وافق على الإشعارات يشترك في PUSH_TOPIC من التطبيق نفسه.
+PUSH_TOPIC = "news"
+_push_lock = threading.Lock()
+_push_last = {"key": None, "at": 0.0}
+
+
+class AppNotification(BaseModel):
+    admin_email: Optional[str] = None   # يُتجاهل
+    title: str
+    body: str
+    tab: int = 0
+
+
+def _push_account() -> dict:
+    raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
+    if not raw:
+        raise HTTPException(status_code=503, detail="الإشعارات ما تفعّلت: ناقص FIREBASE_SERVICE_ACCOUNT في Render")
+    try:
+        info = _json.loads(raw)
+        if not all(info.get(k) for k in ("project_id", "client_email", "private_key", "token_uri")):
+            raise ValueError
+        return info
+    except (ValueError, AttributeError):
+        # ما نطبع الخطأ نفسه عشان ما يطلع جزء من المفتاح في اللوق
+        raise HTTPException(status_code=503, detail="قيمة FIREBASE_SERVICE_ACCOUNT في Render مو صحيحة، انسخ ملف JSON كامل")
+
+
+def _push_send(info: dict, message: dict) -> int:
+    from google.oauth2 import service_account
+    from google.auth.transport.requests import AuthorizedSession
+    creds = service_account.Credentials.from_service_account_info(
+        info, scopes=["https://www.googleapis.com/auth/firebase.messaging"])
+    with AuthorizedSession(creds) as session:
+        res = session.post(
+            f"https://fcm.googleapis.com/v1/projects/{info['project_id']}/messages:send",
+            json={"message": message}, timeout=20)
+    if res.status_code != 200:
+        print(f"[error] push: {res.status_code} {res.text[:300]}")
+    return res.status_code
+
+
+@app.post("/admin/app-notification")
+def send_app_notification(data: AppNotification, admin: CurrentUser = Depends(admin_user)):
+    title = " ".join(data.title.split())
+    body = data.body.strip()
+    if not title or not body:
+        raise HTTPException(status_code=400, detail="اكتب عنوان الإشعار ونصه")
+    if len(title) > 50 or len(body) > 150:
+        raise HTTPException(status_code=400, detail="العنوان لين 50 حرف والنص لين 150 حرف")
+    if not 0 <= data.tab <= 4:
+        raise HTTPException(status_code=400, detail="الصفحة المختارة غير صحيحة")
+    info = _push_account()
+
+    # ضغطتين ورا بعض ما ترسل نفس الإشعار مرتين
+    key = (title, body)
+    with _push_lock:
+        previous = dict(_push_last)
+        if previous["key"] == key and time.monotonic() - previous["at"] < 120:
+            raise HTTPException(status_code=409, detail="نفس الإشعار انرسل قبل شوي")
+        _push_last.update(key=key, at=time.monotonic())
+
+    try:
+        status = _push_send(info, {
+            "topic": PUSH_TOPIC,
+            "notification": {"title": title, "body": body},
+            "data": {"tab": str(data.tab)},
+            "apns": {"payload": {"aps": {"sound": "default"}}},
+        })
+    except Exception as e:
+        # ما نمسح القفل: ممكن يكون وصل لـ Google قبل ما ينقطع الاتصال
+        print(f"[error] push: {type(e).__name__}")
+        raise HTTPException(status_code=502, detail="انقطع الاتصال بـ Firebase، تأكد من جوالك قبل ما ترسل مرة ثانية")
+    if status != 200:
+        with _push_lock:
+            _push_last.update(previous)
+        raise HTTPException(status_code=502, detail="Firebase رفض الإرسال، تأكد من المفتاح في Render")
+    print(f"[push] أرسله المستخدم رقم {admin.id}")
+    return {"success": True}
+
+
 # --- حذف الحساب (الموقع والتطبيق) ---
 def _delete_avatar_from_cloudinary(url: Optional[str]) -> None:
     """يحذف صورة الحساب من Cloudinary (مجلد sofrah_avatars فقط). أي خطأ ما يوقف حذف الحساب."""

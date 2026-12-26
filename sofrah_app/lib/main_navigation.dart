@@ -241,12 +241,63 @@ class _MainNavigationState extends State<MainNavigation>
     UserSession.changes.addListener(_loadAccount);
     _loadAccount();
     _loadConfig();
+    SfPush.opened.addListener(_openFromPush);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _openFromPush();
+      _askPush();
+    });
+  }
+
+  // ضغط على إشعار: نسكّر أي صفحة مفتوحة ونروح للتبويب
+  void _openFromPush() {
+    final tab = SfPush.opened.value;
+    if (tab == null || !mounted) return;
+    SfPush.opened.value = null;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    if (tab != _currentIndex) _goTo(tab);
+  }
+
+  Future<void> _askPush() async {
+    if (!await SfPush.shouldAsk()) return;
+    await Future<void>.delayed(const Duration(seconds: 3));
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    await SfPush.markAsked();
+    if (!mounted) return;
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تبي نعلمك بالجديد؟'),
+          content: const Text(
+            'نرسل لك إشعار إذا نزلت وجهات أو وصفات أو فعاليات أو عروض جديدة. '
+            'تقدر توقفها من الإعدادات داخل التطبيق.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('مو الحين'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('فعّل الإشعارات'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (yes != true) return;
+    final error = await SfPush.enable();
+    SfToast.showOn(overlay, error ?? 'تفعّلت الإشعارات',
+        type: error == null ? SfToastType.success : SfToastType.error);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     UserSession.changes.removeListener(_loadAccount);
+    SfPush.opened.removeListener(_openFromPush);
     _configVN.dispose();
     super.dispose();
   }

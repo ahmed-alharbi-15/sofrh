@@ -320,6 +320,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: _buttonStyle(),
                 child: _savingProfile ? _spinner() : const Text('حفظ التغييرات'),
               ),
+              const SfPushSwitch(),
               const SizedBox(height: 32),
               Divider(color: textColor.withValues(alpha: 0.2)),
               const SizedBox(height: 16),
@@ -439,6 +440,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// زر تشغيل وإيقاف الإشعارات (الإعدادات وصفحة الدخول، عشان الزائر يقدر يوقفها بعد)
+class SfPushSwitch extends StatefulWidget {
+  const SfPushSwitch({super.key});
+
+  @override
+  State<SfPushSwitch> createState() => _SfPushSwitchState();
+}
+
+class _SfPushSwitchState extends State<SfPushSwitch> {
+  bool _busy = false;
+
+  Future<void> _set(bool value) async {
+    setState(() => _busy = true);
+    final error = value ? await SfPush.enable() : await SfPush.disable();
+    await SfPush.markAsked();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    SfToast.show(
+      context,
+      error ?? (value ? 'تفعّلت الإشعارات' : 'توقفت الإشعارات'),
+      type: error == null ? SfToastType.success : SfToastType.error,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!SfPush.supported) return const SizedBox.shrink();
+    final pal = AppPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: ValueListenableBuilder<bool>(
+        valueListenable: SfPush.on,
+        builder: (_, on, _) => SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          activeTrackColor: AppColors.accent,
+          value: on,
+          onChanged: _busy ? null : _set,
+          title: Text('إشعارات سفرة',
+              style: AppText.sans(size: 15, weight: FontWeight.w600, color: pal.ink)),
+          subtitle: Text('وجهات ووصفات وفعاليات جديدة. توقفها متى ما تبي.',
+              style: AppText.small(pal.ink3)),
         ),
       ),
     );

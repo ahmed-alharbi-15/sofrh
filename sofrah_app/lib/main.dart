@@ -4,10 +4,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 import 'main_navigation.dart';
 import 'splash_screen.dart';
+import 'user_session.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SfCurrency.restore();
+  SfPush.start(); // ignore: discarded_futures, ما نوقف فتح التطبيق عشانها
   runApp(const MyApp());
 }
 

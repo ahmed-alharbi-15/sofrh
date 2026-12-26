@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'app_colors.dart';
 import 'signup_screen.dart';
+import 'settings_screen.dart';
 import 'user_session.dart';
 import 'remember_me.dart';
 import 'loading_overlay.dart';
@@ -214,6 +215,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: AppText.sans(size: 14, weight: FontWeight.w600),
                 ),
               ),
+              const SfPushSwitch(),
             ],
           ),
           if (_isLoading)

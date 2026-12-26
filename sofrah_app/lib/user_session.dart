@@ -1,3 +1,5 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -107,5 +109,129 @@ class UserSession {
   static Future<String?> getPhone() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('user_phone');
+  }
+}
+
+/// إشعارات سفرة (Firebase). اللي يوافق يشترك في موضوع واحد، والأدمن يرسل له من لوحة التحكم.
+/// ما نحفظ أي جهاز عندنا، وما نشغّل شي قبل موافقة المستخدم.
+class SfPush {
+  static const _onKey = 'push_on';
+  static const _askedKey = 'push_asked';
+  static const _opensKey = 'push_opens';
+  static const _topic = 'news';
+
+  // أرقام تعريف مشروع Firebase (تنزل مع التطبيق، مو سرية)
+  static const _options = FirebaseOptions(
+    apiKey: 'AIzaSyDXFrKgQbdhKulr2z_P0T2dssex8-W4BuU',
+    appId: '1:844183928099:ios:e16c47bcf52204cd7e6096',
+    messagingSenderId: '844183928099',
+    projectId: 'sofrah-d5387',
+    iosBundleId: 'com.sofraah.app',
+  );
+
+  /// مفعّلة عند المستخدم؟
+  static final ValueNotifier<bool> on = ValueNotifier(false);
+
+  /// التبويب اللي يفتحه الإشعار لما ينضغط
+  static final ValueNotifier<int?> opened = ValueNotifier(null);
+
+  // الآيفون فقط للحين. الأندرويد يحتاج إعداد لحاله
+  static bool get supported =>
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.iOS &&
+      _options.apiKey.isNotEmpty;
+
+  static Future<void>? _starting;
+  static Future<void> start() => _starting ??= _start();
+
+  static Future<void> _start() async {
+    if (!supported) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_opensKey, (prefs.getInt(_opensKey) ?? 0) + 1);
+      await Firebase.initializeApp(options: _options);
+      final fm = FirebaseMessaging.instance;
+      FirebaseMessaging.onMessageOpenedApp.listen(_open);
+      final first = await fm.getInitialMessage();
+      if (first != null) _open(first);
+      // يطلع الإشعار حتى لو التطبيق مفتوح
+      await fm.setForegroundNotificationPresentationOptions(alert: true, sound: true);
+      if (prefs.getBool(_onKey) != true) return;
+      on.value = _allowed(await fm.getNotificationSettings());
+      if (on.value) await _subscribe();
+    } catch (_) {
+      // بدون نت أو فشل Firebase: التطبيق يكمل عادي، ونعيد المحاولة لو ضغط التفعيل
+      if (Firebase.apps.isEmpty) _starting = null;
+    }
+  }
+
+  static void _open(RemoteMessage m) {
+    final tab = int.tryParse('${m.data['tab'] ?? ''}');
+    if (tab != null && tab >= 0 && tab <= 4) opened.value = tab;
+  }
+
+  static bool _allowed(NotificationSettings s) =>
+      s.authorizationStatus == AuthorizationStatus.authorized ||
+      s.authorizationStatus == AuthorizationStatus.provisional;
+
+  static Future<void> _subscribe() async {
+    final fm = FirebaseMessaging.instance;
+    await fm.setAutoInitEnabled(true);
+    // Apple تعطي الجهاز رمزه بعد ثواني من الموافقة، والاشتراك يفشل قبله
+    for (var i = 0; i < 20 && await fm.getAPNSToken() == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    await fm.subscribeToTopic(_topic).timeout(const Duration(seconds: 20));
+  }
+
+  /// يرجع null لو تفعّلت، أو رسالة للمستخدم
+  static Future<String?> enable() async {
+    try {
+      await start();
+      final settings = await FirebaseMessaging.instance.requestPermission();
+      if (!_allowed(settings)) {
+        return 'الإشعارات مقفلة من إعدادات الآيفون. افتح الإعدادات، ثم سفرة، ثم الإشعارات.';
+      }
+      await _subscribe();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_onKey, true);
+      on.value = true;
+      return null;
+    } catch (_) {
+      return 'تعذر تفعيل الإشعارات، تأكد من النت وحاول مرة ثانية';
+    }
+  }
+
+  static Future<String?> disable() async {
+    try {
+      await start();
+      final fm = FirebaseMessaging.instance;
+      await fm.unsubscribeFromTopic(_topic).timeout(const Duration(seconds: 20));
+      await fm.setAutoInitEnabled(false);
+      // unregister البديلة تحتاج نظام FID غير مفعّل عندنا
+      // ignore: deprecated_member_use
+      await fm.deleteToken();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_onKey, false);
+      on.value = false;
+      return null;
+    } catch (_) {
+      return 'تعذر إيقاف الإشعارات، تأكد من النت وحاول مرة ثانية';
+    }
+  }
+
+  /// نسأل مرة وحدة بس، ومن ثاني فتحة للتطبيق
+  static Future<bool> shouldAsk() async {
+    if (!supported) return false;
+    await start();
+    final prefs = await SharedPreferences.getInstance();
+    return !on.value &&
+        prefs.getBool(_askedKey) != true &&
+        (prefs.getInt(_opensKey) ?? 0) >= 2;
+  }
+
+  static Future<void> markAsked() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_askedKey, true);
   }
 }
