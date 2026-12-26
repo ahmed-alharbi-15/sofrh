@@ -64,7 +64,7 @@ def fetch_table_data(table_name: str, limit: int = 15):
 # ─────────────────────────────────────────────────────────────────────────────
 import re as _chat_re
 
-# الشات على النماذج الخفيفة بس (لكل نموذج حصة يومية لحالها)، والقوي 3.6 نتركه للخطط: حصته المجانية 20 طلب باليوم
+# الشات على النماذج الخفيفة بس (لكل نموذج حصة يومية لحالها)، والقوية نتركها للخطط (حصة كل وحدة 20 طلب باليوم)
 CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 CHAT_MODEL_TIMEOUT_MS = 30_000
 CHAT_MAX_CATALOG = 1300
@@ -234,6 +234,7 @@ def ask_chef_agent(user_message: str, agent_type: str = "chef", user_email: str 
 # الدولة المقفلة (قريباً / قيد التطوير) ما توصل لـ Gemini أبداً.
 # ─────────────────────────────────────────────────────────────────────────────
 import re
+import time
 
 PLAN_TRIP_TYPES = {"youth": "شبابية", "family": "عائلية", "honeymoon": "شهر عسل"}
 PLAN_ACTIVITIES = {
@@ -243,8 +244,28 @@ PLAN_ACTIVITIES = {
 PLAN_MAX_CITIES = 40
 PLAN_MAX_ITEMS = 25   # أقصى عدد وصفات / فعاليات نرسلها
 PLAN_TEXT_MAX = 300   # نقص نص كل مدينة عشان ما يكبر البرومبت
-PLAN_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"]
+# نماذج الخطة بالترتيب: كل نموذج له حصة يومية مجانية لحاله (20 طلب للقوي)، فإذا خلص واحد ننتقل للي بعده
+# (الترتيب حسب السرعة لما جربناها بخطة حقيقية. gemini-4-hydrogen تأخر فوق 35 ثانية فما حطيناه)
+PLAN_MODELS = ["gemini-3.6-flash", "gemini-3-flash-preview", "gemini-3.8-flash", "gemini-helium"]
+PLAN_LAST_MODEL = "gemini-3.5-flash-lite"   # الأخف والأسرع (500 طلب باليوم): آخر حل
 PLAN_MODEL_TIMEOUT_MS = 35_000   # لكل محاولة
+PLAN_STRONG_SECONDS = 40         # بعدها ما نجرب قوي ثاني، نروح للأخف عشان ما ينتظر المستخدم كثير
+_plan_rest = {}                  # النموذج المتعب (خلص حده أو مضغوط) ← متى نرجع نجربه
+
+def _plan_models():
+    start = time.monotonic()
+    for model in PLAN_MODELS:
+        if time.monotonic() - start > PLAN_STRONG_SECONDS:
+            break
+        if _plan_rest.get(model, 0) <= time.monotonic():
+            yield model
+    yield PLAN_LAST_MODEL
+
+def _plan_model_failed(model, e):
+    """نريّح النموذج عشان ما ينتظره كل مستخدم: نص ساعة لو خلص حده اليومي، ودقيقتين لو مضغوط أو تأخر"""
+    if model != PLAN_LAST_MODEL:
+        daily = getattr(e, "code", None) == 429 and "perday" in str(e).lower()
+        _plan_rest[model] = time.monotonic() + (1800 if daily else 120)
 
 
 class _PlanDay(BaseModel):
@@ -492,8 +513,8 @@ def ask_plan_agent(country_id: str, country_name: str, budget: int, people: int,
 8. إذا الطلب ما له علاقة بالخطة، أو ما ينفع بأماكن القوائم أعلاه (مثل مدينة مو موجودة): خل possible = false، وأرجع الخطة مثل ما هي، واكتب في note السبب باختصار. كل المأكولات حلال، ولا تخترع أسعار.
 """
 
-    # نجرب النموذج الأساسي، ولو مضغوط (503) أو تأخر نحوّل للأخف والأسرع
-    for model in PLAN_MODELS:
+    # نجرب النماذج القوية بالترتيب، ولو خلص حدها أو انضغطت (503) نحوّل للأخف والأسرع
+    for model in _plan_models():
         try:
             response = client.models.generate_content(
                 model=model,
@@ -507,7 +528,8 @@ def ask_plan_agent(country_id: str, country_name: str, budget: int, people: int,
             )
             out = (_PlanEditOut if editing else _PlanOut)(**json.loads(response.text))
         except Exception as e:
-            print(f"Gemini plan error ({model}): {e}")
+            _plan_model_failed(model, e)
+            print(f"Gemini plan error ({model}): {str(e)[:300]}")
             continue
 
         if editing and not out.possible:
