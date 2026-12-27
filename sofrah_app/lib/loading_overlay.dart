@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
@@ -154,8 +155,8 @@ class _LoadingOverlayState extends State<LoadingOverlay>
           ),
         );
       },
-      child: Image.network(
-        _logoCinematic,
+      child: Image(
+        image: CachedNetworkImageProvider(_logoCinematic),
         width: 58,
         height: 58,
         fit: BoxFit.contain,
@@ -221,8 +222,8 @@ class _LoadingOverlayState extends State<LoadingOverlay>
                 );
               },
               child: ClipOval(
-                child: Image.network(
-                  _logoSimple,
+                child: Image(
+                  image: CachedNetworkImageProvider(_logoSimple),
                   width: 80,
                   height: 80,
                   fit: BoxFit.cover,

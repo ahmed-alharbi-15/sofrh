@@ -354,7 +354,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               decoration: const BoxDecoration(
                 color: AppColors.imagePlaceholder,
                 image: DecorationImage(
-                  image: NetworkImage('${kSiteImg}Anse%20Source%20d%27Argent.jpg'),
+                  image: CachedNetworkImageProvider('${kSiteImg}Anse%20Source%20d%27Argent.jpg'),
                   fit: BoxFit.cover,
                   colorFilter: ColorFilter.mode(Color(0x8C280C64), BlendMode.srcOver),
                 ),

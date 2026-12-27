@@ -744,7 +744,7 @@ class _BoardingPassState extends State<_BoardingPass> with _AutoTurn {
                               color: purple,
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Image.network(kLogoUrl, height: 26),
+                            child: Image(image: CachedNetworkImageProvider(kLogoUrl), height: 26),
                           ),
                           const Spacer(),
                           Text('TRAVEL PASS', style: AppText.mono(size: 11, color: purple, letterSpacing: 1.3)),
@@ -815,7 +815,7 @@ class _CtaBand extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Image.network(kLogoUrl, height: 64),
+          Image(image: CachedNetworkImageProvider(kLogoUrl), height: 64),
           const SizedBox(height: 18),
           Text(
             'رحلتك الجاية تبدأ من سفرة',

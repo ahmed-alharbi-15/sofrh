@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
@@ -19,7 +20,7 @@ class AccountAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: hasImage ? Colors.white24 : AppColors.accent,
-      backgroundImage: hasImage ? NetworkImage(avatarUrl) : null,
+      backgroundImage: hasImage ? CachedNetworkImageProvider(avatarUrl) : null,
       child: hasImage
           ? null
           : (name.isEmpty

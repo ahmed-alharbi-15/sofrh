@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
@@ -3428,8 +3429,8 @@ class _AgentFace extends StatelessWidget {
   const _AgentFace(this.url, this.size, {super.key});
 
   @override
-  Widget build(BuildContext context) => Image.network(
-        url,
+  Widget build(BuildContext context) => Image(
+        image: CachedNetworkImageProvider(url),
         width: size,
         height: size,
         fit: BoxFit.contain,

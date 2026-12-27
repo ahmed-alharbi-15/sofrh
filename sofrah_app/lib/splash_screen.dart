@@ -264,8 +264,8 @@ class _SplashScreenState extends State<SplashScreen>
                         ),
                         SizedBox(
                           width: 66,
-                          child: Image.network(
-                            _logoUrl,
+                          child: Image(
+                            image: CachedNetworkImageProvider(_logoUrl),
                             fit: BoxFit.contain,
                             errorBuilder: (_, _, _) => ClipRRect(
                               borderRadius: BorderRadius.circular(16),

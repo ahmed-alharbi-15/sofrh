@@ -1,6 +1,8 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:google_fonts/google_fonts.dart' hide Config;
 import 'app_colors.dart';
 import 'main_navigation.dart';
 import 'splash_screen.dart';
@@ -8,6 +10,10 @@ import 'user_session.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // الصور تنحفظ في الجوال بعد أول مرة (الأصل 200 صورة بس)
+  CachedNetworkImageProvider.defaultCacheManager = CacheManager(
+    Config('sofrahImages', stalePeriod: const Duration(days: 60), maxNrOfCacheObjects: 1500),
+  );
   await SfCurrency.restore();
   SfPush.start(); // ignore: discarded_futures, ما نوقف فتح التطبيق عشانها
   runApp(const MyApp());

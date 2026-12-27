@@ -642,7 +642,7 @@ class SfAuthLayout extends StatelessWidget {
             children: [
               const SfBackButton(),
               const Spacer(),
-              Image.network(kLogoUrl, height: 40),
+              Image(image: CachedNetworkImageProvider(kLogoUrl), height: 40),
             ],
           ),
         ),

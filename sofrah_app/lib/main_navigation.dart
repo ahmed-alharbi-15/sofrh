@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
@@ -754,9 +755,9 @@ class _MainNavigationState extends State<MainNavigation>
                       child: (!isDark && !overHero)
                           ? ColorFiltered(
                               colorFilter: ColorFilter.mode(pal.brand, BlendMode.srcIn),
-                              child: Image.network(kLogoUrl, height: 40),
+                              child: Image(image: CachedNetworkImageProvider(kLogoUrl), height: 40),
                             )
-                          : Image.network(kLogoUrl, height: 40),
+                          : Image(image: CachedNetworkImageProvider(kLogoUrl), height: 40),
                     ),
                     const Spacer(),
                     ValueListenableBuilder<bool>(
@@ -914,7 +915,7 @@ class _BlockScreen extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Image.network(kLogoUrl, height: 90),
+                Image(image: CachedNetworkImageProvider(kLogoUrl), height: 90),
                 const SizedBox(height: 32),
                 Text(eyebrow, style: AppText.eyebrow(AppColors.eyebrowOnPhoto)),
                 const SizedBox(height: 10),
