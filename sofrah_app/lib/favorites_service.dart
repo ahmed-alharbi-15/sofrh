@@ -180,6 +180,28 @@ class SiteCountryPage {
   }
 }
 
+class SiteCountryCard {
+  final String id, name, region, img, desc;
+  const SiteCountryCard(this.id, this.name, this.region, this.img, this.desc);
+
+  static List<SiteCountryCard> parseAll(String html) {
+    final out = <SiteCountryCard>[];
+    for (final part in html.split('<div class="country-card"').skip(1)) {
+      final id = RegExp(r"saveItem\('country',\s*'([^']+)'").firstMatch(part)?[1];
+      final name = RegExp(r'<h1[^>]*>([^<]+)<').firstMatch(part)?[1];
+      if (id == null || name == null) continue;
+      out.add(SiteCountryCard(
+        id,
+        _unescape(name).trim(),
+        RegExp(r'data-region="([^"]+)"').firstMatch(part)?[1] ?? '',
+        _unescape(RegExp(r'<img[^>]*\ssrc="([^"]+)"').firstMatch(part)?[1] ?? ''),
+        _unescape(RegExp(r'<h2[^>]*>([^<]+)<').firstMatch(part)?[1] ?? '').trim(),
+      ));
+    }
+    return out;
+  }
+}
+
 class SiteContent {
   static const _site = 'https://sofrh.vercel.app';
   static final Map<String, Future<Map<String, Map<String, String>>>> _cards = {};
@@ -213,6 +235,47 @@ class SiteContent {
       .replaceAll(RegExp(r'[يىئ]'), 'ي')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
+
+  // أسماء تختلف بين كروت الموقع وقائمة الدول (بعد plainCountry)
+  static const _sameNames = {
+    'اريتريا': 'ارتيريا',
+    'الكونغو': 'جمهوريه الكونغو',
+    'ساو تومي وبرينسيبي': 'ساو تومي وبرينسيب',
+    'ميكرونيسيا': 'ولايات ميكرونيسيا المتحده',
+    'روما قرب الفاتيكان': 'الفاتيكان',
+  };
+
+  /// اسم الدولة بشكل موحد للمقارنة، سواء جاء من الموقع أو من الباك إند
+  static String countryKey(String t) {
+    final k = plainCountry(t);
+    return _sameNames[k] ?? k;
+  }
+
+  /// أرقام اللي ضافه الأدمن من لوحة التحكم (مو موجود في صفحات الموقع). kind: events أو recipes
+  static Future<Set<int>> addedIds(String kind) async {
+    try {
+      final res = await http
+          .get(Uri.parse('https://sofrh-1.onrender.com/added-content'))
+          .timeout(const Duration(seconds: 12));
+      if (res.statusCode != 200) return const {};
+      final list = (jsonDecode(utf8.decode(res.bodyBytes)) as Map)[kind] as List;
+      return {for (final x in list) (x as Map)['id'] as int};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  static final _flags = RegExp(r'[\u{1F000}-\u{1FAFF}\u{FE0F}]', unicode: true);
+  static String countryLabel(String t) => t.replaceAll(_flags, '').trim();
+
+  static Future<List<SiteCountryCard>>? _countryCards;
+
+  /// كروت صفحة الدول: الاسم والصورة والوصف زي الموقع بالضبط
+  static Future<List<SiteCountryCard>> countryCards() =>
+      _countryCards ??= _get('/countries').then(SiteCountryCard.parseAll).catchError((Object e) {
+        _countryCards = null;
+        throw e;
+      });
 
   /// معرّف الموقع لوصفة/فعالية جايه من الباك إند. فيه أسماء مكررة بين الدول (مثل ماندازي)، فنطابق الدولة بعد.
   static Future<String?> refFor(String type, String title, String country) async {

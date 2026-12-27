@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'favorites_service.dart' show SiteContent;
 
 /// يبني رابط صورة المدينة. يقبل مسار نسبي (/img/...) أو رابط كامل،
 /// ويرمّز المسافات والحروف العربية.
@@ -86,7 +87,27 @@ class City {
   }
 }
 
+/// من صفحة الدولة في الموقع نفسها (صورها محدّثة). الباك إند احتياط، ولما ينضاف شي من لوحة التحكم.
 Future<List<City>> fetchCities(String countrySlug) async {
+  List<City> cities = const [];
+  try {
+    final card = (await SiteContent.countryCards()).where((c) => c.id == countrySlug).firstOrNull;
+    if (card != null) {
+      final page = await SiteContent.country('/countries/${card.region}/${card.id}');
+      cities = [for (final c in page.cities) City.fromSite(c)];
+    }
+  } catch (_) {}
+  if (cities.isEmpty) return _fetchDbCities(countrySlug);
+  final added = await SiteContent.addedIds('cities');
+  if (added.isEmpty) return cities;
+  try {
+    return [...cities, ...(await _fetchDbCities(countrySlug)).where((c) => added.contains(c.id))];
+  } catch (_) {
+    return cities;
+  }
+}
+
+Future<List<City>> _fetchDbCities(String countrySlug) async {
   final response = await http
       .get(
         Uri.parse(

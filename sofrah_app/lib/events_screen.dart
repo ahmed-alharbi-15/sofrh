@@ -40,6 +40,17 @@ class EventItem {
     required this.country,
   });
 
+  /// من بطاقة صفحة الفعاليات في الموقع
+  factory EventItem.fromSite(String ref, Map<String, String> d) => EventItem(
+        ref: ref,
+        title: d['title'] ?? '',
+        category: d['region'] ?? '',
+        description: d['desc'] ?? '',
+        dateInfo: d['date'] ?? '',
+        imageUrl: resolveImageUrl(d['img'] ?? ''),
+        country: SiteContent.countryLabel(d['country'] ?? ''),
+      );
+
   factory EventItem.fromJson(Map<String, dynamic> json) {
     return EventItem(
       id: int.tryParse('${json['id'] ?? ''}') ?? 0,
@@ -53,7 +64,26 @@ class EventItem {
   }
 }
 
+/// من صفحة الموقع نفسها، فأي صورة أو تعديل هناك يطلع هنا. الباك إند احتياط، ولما ينضاف شي من لوحة التحكم.
 Future<List<EventItem>> fetchEvents() async {
+  final Map<String, Map<String, String>> cards;
+  try {
+    cards = await SiteContent.cards('event');
+  } catch (_) {
+    return _fetchDbEvents();
+  }
+  if (cards.isEmpty) return _fetchDbEvents();
+  final items = [for (final c in cards.entries) EventItem.fromSite(c.key, c.value)];
+  final added = await SiteContent.addedIds('events');
+  if (added.isEmpty) return items;
+  try {
+    return [...(await _fetchDbEvents()).where((x) => added.contains(x.id)), ...items];
+  } catch (_) {
+    return items;
+  }
+}
+
+Future<List<EventItem>> _fetchDbEvents() async {
   final response = await http.get(
     Uri.parse('https://sofrh-1.onrender.com/events'),
   );
@@ -99,9 +129,8 @@ class _EventsScreenState extends State<EventsScreen> {
       final items = results[0] as List<EventItem>;
       final hidden = results[1] as Set<String>;
       if (hidden.isEmpty) return items;
-      return items
-          .where((item) => !hidden.contains(normalizeArabic(item.country.trim())))
-          .toList();
+      final keys = {for (final h in hidden) SiteContent.countryKey(h)};
+      return items.where((item) => !keys.contains(SiteContent.countryKey(item.country))).toList();
     });
   }
 
@@ -273,6 +302,16 @@ class EventDetails {
     this.eventFee = '',
     this.totalCost = '',
   });
+
+  factory EventDetails.fromSite(Map<String, String> d) => EventDetails(
+        duration: d['duration'] ?? '',
+        weather: d['weather'] ?? '',
+        airport: d['airport'] ?? '',
+        activities: d['activities'] ?? '',
+        hotelPrice: d['hotel-price'] ?? '',
+        eventFee: d['event-fee'] ?? '',
+        totalCost: d['total'] ?? '',
+      );
 }
 
 Future<EventDetails> fetchEventDetails(int id) async {
@@ -297,28 +336,10 @@ class EventDetailsScreen extends StatefulWidget {
 
   const EventDetailsScreen({super.key, required this.event, this.details});
 
-  static final _symbols = RegExp(r'[\u{1F000}-\u{1FAFF}\u{FE0F}]', unicode: true);
-
   /// من بطاقة صفحة الفعاليات في الموقع
   EventDetailsScreen.fromSite(String ref, Map<String, String> d, {super.key})
-      : event = EventItem(
-          ref: ref,
-          title: d['title'] ?? '',
-          category: d['region'] ?? '',
-          description: d['desc'] ?? '',
-          dateInfo: d['date'] ?? '',
-          imageUrl: resolveImageUrl(d['img'] ?? ''),
-          country: (d['country'] ?? '').replaceAll(_symbols, '').trim(),
-        ),
-        details = EventDetails(
-          duration: d['duration'] ?? '',
-          weather: d['weather'] ?? '',
-          airport: d['airport'] ?? '',
-          activities: d['activities'] ?? '',
-          hotelPrice: d['hotel-price'] ?? '',
-          eventFee: d['event-fee'] ?? '',
-          totalCost: d['total'] ?? '',
-        );
+      : event = EventItem.fromSite(ref, d),
+        details = EventDetails.fromSite(d);
 
   @override
   State<EventDetailsScreen> createState() => _EventDetailsScreenState();
@@ -336,7 +357,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
     _future = widget.details != null
         ? Future.value(widget.details)
         : e.id == 0
-            ? Future<EventDetails>.error('no id')
+            ? SiteContent.cards('event').then((all) => EventDetails.fromSite(all[e.ref]!))
             : fetchEventDetails(e.id);
   }
 

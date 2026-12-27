@@ -36,6 +36,15 @@ class RecipeItem {
     required this.country,
   });
 
+  /// من بطاقة صفحة الوصفات في الموقع
+  factory RecipeItem.fromSite(String ref, Map<String, String> d) => RecipeItem(
+        ref: ref,
+        title: d['title'] ?? '',
+        category: d['region'] ?? '',
+        imageUrl: resolveImageUrl(d['img'] ?? ''),
+        country: SiteContent.countryLabel(d['country'] ?? ''),
+      );
+
   factory RecipeItem.fromJson(Map<String, dynamic> json) {
     return RecipeItem(
       id: int.tryParse('${json['id'] ?? ''}') ?? 0,
@@ -47,7 +56,26 @@ class RecipeItem {
   }
 }
 
+/// من صفحة الموقع نفسها، فأي صورة أو تعديل هناك يطلع هنا. الباك إند احتياط، ولما ينضاف شي من لوحة التحكم.
 Future<List<RecipeItem>> fetchRecipes() async {
+  final Map<String, Map<String, String>> cards;
+  try {
+    cards = await SiteContent.cards('recipe');
+  } catch (_) {
+    return _fetchDbRecipes();
+  }
+  if (cards.isEmpty) return _fetchDbRecipes();
+  final items = [for (final c in cards.entries) RecipeItem.fromSite(c.key, c.value)];
+  final added = await SiteContent.addedIds('recipes');
+  if (added.isEmpty) return items;
+  try {
+    return [...(await _fetchDbRecipes()).where((x) => added.contains(x.id)), ...items];
+  } catch (_) {
+    return items;
+  }
+}
+
+Future<List<RecipeItem>> _fetchDbRecipes() async {
   final response = await http.get(
     Uri.parse('https://sofrh-1.onrender.com/recipes'),
   );
@@ -90,9 +118,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
       final items = results[0] as List<RecipeItem>;
       final hidden = results[1] as Set<String>;
       if (hidden.isEmpty) return items;
-      return items
-          .where((item) => !hidden.contains(normalizeArabicText(item.country.trim())))
-          .toList();
+      final keys = {for (final h in hidden) SiteContent.countryKey(h)};
+      return items.where((item) => !keys.contains(SiteContent.countryKey(item.country))).toList();
     });
   }
 
@@ -263,6 +290,13 @@ class RecipeDetails {
     this.sauces = '',
     this.steps = '',
   });
+
+  factory RecipeDetails.fromSite(Map<String, String> d) => RecipeDetails(
+        ingredients: d['ingredients'] ?? '',
+        spices: d['spices'] ?? '',
+        sauces: d['sauces'] ?? '',
+        steps: d['steps'] ?? '',
+      );
 }
 
 Future<RecipeDetails> fetchRecipeDetails(int id) async {
@@ -293,19 +327,8 @@ class RecipeDetailsScreen extends StatefulWidget {
 
   /// من بطاقة صفحة الوصفات في الموقع
   RecipeDetailsScreen.fromSite(String ref, Map<String, String> d, {super.key})
-      : recipe = RecipeItem(
-          ref: ref,
-          title: d['title'] ?? '',
-          category: d['region'] ?? '',
-          imageUrl: resolveImageUrl(d['img'] ?? ''),
-          country: d['country'] ?? '',
-        ),
-        details = RecipeDetails(
-          ingredients: d['ingredients'] ?? '',
-          spices: d['spices'] ?? '',
-          sauces: d['sauces'] ?? '',
-          steps: d['steps'] ?? '',
-        );
+      : recipe = RecipeItem.fromSite(ref, d),
+        details = RecipeDetails.fromSite(d);
 
   @override
   State<RecipeDetailsScreen> createState() => _RecipeDetailsScreenState();
@@ -436,7 +459,7 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
     _future = widget.details != null
         ? Future.value(widget.details)
         : r.id == 0
-            ? Future<RecipeDetails>.error('no id')
+            ? SiteContent.cards('recipe').then((all) => RecipeDetails.fromSite(all[r.ref]!))
             : fetchRecipeDetails(r.id);
   }
 

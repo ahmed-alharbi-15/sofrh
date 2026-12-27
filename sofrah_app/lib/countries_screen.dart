@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 import 'app_colors.dart';
 import 'country_details_screen.dart';
 import 'image_url.dart';
-import 'favorites_service.dart' show SiteCities, SiteCity;
+import 'favorites_service.dart' show SiteCities, SiteCity, SiteContent;
 import 'favorites_store.dart';
 import 'trip_planner_screen.dart' show SfAgentLayer, fetchPlanCountries, kTravelerAgent, openSiteCard;
 import 'user_session.dart';
@@ -75,7 +75,33 @@ class Country {
   }
 }
 
+const _regionNames = {
+  'asia': 'آسيا',
+  'europe': 'أوروبا',
+  'africa': 'أفريقيا',
+  'north-america': 'أمريكا الشمالية',
+  'south-america': 'أمريكا الجنوبية',
+  'oceania': 'أوقيانوسيا',
+};
+
+/// قائمة الموقع هي الأصل (صورها دايم محدّثة)، والباك إند احتياط لو الموقع ما رد
 Future<List<Country>> fetchCountries() async {
+  try {
+    final cards = await SiteContent.countryCards();
+    if (cards.isNotEmpty) {
+      return [
+        for (final c in cards)
+          Country(
+            name: c.name,
+            continent: _regionNames[c.region] ?? '',
+            imageUrl: resolveImageUrl(c.img),
+            description: c.desc,
+            slug: c.id,
+          ),
+      ];
+    }
+  } catch (_) {}
+
   final response = await http.get(
     Uri.parse('https://sofrh-1.onrender.com/countries'),
   );
@@ -439,7 +465,7 @@ class CountryCard extends StatelessWidget {
                   SfPhoto(
                     url: country.isActive
                         ? sfThumb(country.imageUrl, 600)
-                        : (country.status == 'in_development' ? kUpgradeImage : kSoonImage),
+                        : sfThumb(country.status == 'in_development' ? kUpgradeImage : kSoonImage, 600),
                   ),
                   const DecoratedBox(decoration: BoxDecoration(gradient: kPhotoShade)),
                   if (country.isActive)

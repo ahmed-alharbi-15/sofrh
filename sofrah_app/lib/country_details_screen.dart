@@ -25,11 +25,11 @@ class _CountryDetailsScreenState extends State<CountryDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    final name = widget.country.name.trim();
+    final name = SiteContent.countryKey(widget.country.name);
     _eventsFuture = fetchEvents()
-        .then((all) => all.where((e) => e.country.trim() == name).toList());
+        .then((all) => all.where((e) => SiteContent.countryKey(e.country) == name).toList());
     _recipesFuture = fetchRecipes()
-        .then((all) => all.where((r) => r.country.trim() == name).toList());
+        .then((all) => all.where((r) => SiteContent.countryKey(r.country) == name).toList());
   }
 
   Widget _section<T>({
