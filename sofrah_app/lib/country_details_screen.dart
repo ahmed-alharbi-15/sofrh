@@ -103,6 +103,7 @@ class _CountryDetailsScreenState extends State<CountryDetailsScreen> {
           children: [
             SfPageHero(
               image: country.imageUrl,
+              thumb: sfThumb(country.imageUrl, 600),
               eyebrow: country.continent.isEmpty ? 'سفرة' : country.continent,
               title: country.name,
               subtitle: country.description,

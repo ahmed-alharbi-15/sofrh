@@ -344,7 +344,7 @@ function openCityModal(cite) {
     const modal = document.getElementById("cityModal");
     if (!modal) return;
 
-    document.getElementById("modalCityImg").src = cite.dataset.img || "";
+    sfFullImg(document.getElementById("modalCityImg"), cite.querySelector("img")?.currentSrc, cite.dataset.img || "");
     document.getElementById("modalCityName").textContent = cite.dataset.name || "";
     document.getElementById("modalCityDesc").textContent = cite.dataset.desc || "";
 
@@ -678,6 +678,7 @@ const countryStatusesReady = (async function applyCountryStatuses() {
             const info = statusMap[cid];
             const status = info?.status || (card.classList.contains('coming-soon') ? 'coming_soon' : 'active');
             const img  = card.querySelector('img');
+            if (img && (status !== 'active' || info?.image_url)) img.removeAttribute('srcset');
 
             if (status === 'coming_soon') {
                 card.classList.add('coming-soon');
@@ -693,7 +694,7 @@ const countryStatusesReady = (async function applyCountryStatuses() {
                 card.classList.remove('coming-soon', 'in-development');
                 card.style.pointerEvents = '';
                 if (info?.image_url && img) {
-                    img.src = info.image_url;
+                    img.src = window.sfThumb ? sfThumb(info.image_url, 600) : info.image_url;
                     img.dataset.img  = info.image_url;
                     card.dataset.img = info.image_url;
                     const saveBtn = card.querySelector('.save-btn');
@@ -781,7 +782,7 @@ const countryStatusesReady = (async function applyCountryStatuses() {
             const save = document.createElement('button');
             save.type = 'button'; save.className = 'save-btn'; save.setAttribute('aria-label', 'حفظ في المفضلة'); save.innerHTML = heart;
             save.addEventListener('click', ev => { ev.stopPropagation(); saveItem('city', id, (c.name || '').split('–')[0].trim(), c.image_url || ''); });
-            const img = document.createElement('img'); img.className = 'cite-img'; img.src = c.image_url || ''; img.alt = (c.name || '').split('–')[0].trim();
+            const img = document.createElement('img'); img.className = 'cite-img'; img.src = window.sfThumb ? sfThumb(c.image_url, 600) : c.image_url || ''; img.alt = (c.name || '').split('–')[0].trim();
             const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = c.name || '';
             const info = document.createElement('p'); info.className = 'info'; info.textContent = c.description || '';
             const more = document.createElement('button'); more.className = 'cite-btn'; more.textContent = 'تفاصيل';

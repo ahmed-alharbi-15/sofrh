@@ -10,6 +10,7 @@ import 'settings_screen.dart';
 import 'countries_screen.dart' show cachedCountries;
 import 'country_details_screen.dart';
 import 'trip_planner_screen.dart' show AiPlanScreen, openSiteCard;
+import 'image_url.dart';
 
 class _FavTab {
   final String label;
@@ -245,7 +246,9 @@ class _ProfileScreenState extends State<ProfileScreen>
               child: item.imageUrl.isEmpty
                   ? placeholder
                   : CachedNetworkImage(
-                      imageUrl: item.imageUrl,
+                      imageUrl: sfThumb(item.imageUrl, 200),
+                      fadeInDuration: Duration.zero,
+                      fadeOutDuration: Duration.zero,
                       width: 84,
                       height: 84,
                       fit: BoxFit.cover,

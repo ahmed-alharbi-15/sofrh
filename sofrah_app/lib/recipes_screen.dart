@@ -555,6 +555,7 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
           children: [
             SfPageHero(
               image: r.imageUrl,
+              thumb: sfThumb(r.imageUrl, 480),
               underNav: !SfHeroBar.isStandalone(context),
               leading: SfHeroBar(
                 trailing: FavoriteBookmark(type: 'recipe', id: _ref, name: r.title, img: r.imageUrl),

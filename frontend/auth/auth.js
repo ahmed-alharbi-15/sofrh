@@ -2254,7 +2254,51 @@ function setPassName(name) {
 })();
 
 // --- 18-ب. صور الكروت: مصغرة بالكرت، والكبيرة لما ينفتح ---
-window.sfThumb = (url, w) => String(url || "").replace(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(?:[a-z]+_[^/]*\/)*/, `$1f_webp,q_auto,c_limit,w_${w}/`);
+window.sfThumb = (url, w) => {
+    const u = String(url || "");
+    // صور الموقع نفسه لها نسخة مصغرة جاهزة في /img/thumb/
+    if (w <= 600 && /^\/img\/(?!thumb\/)/.test(u)) return u.replace("/img/", "/img/thumb/") + ".webp";
+    return u.replace(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(?:[a-z]+_[^/]*\/)*/, `$1f_webp,q_auto,c_limit,w_${w}/`);
+};
+// لو المصغرة ناقصة نرجع للصورة الأصلية
+window.addEventListener("error", (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    if (img.hasAttribute("srcset")) return img.removeAttribute("srcset");
+    const src = img.getAttribute("src") || "";
+    if (src.startsWith("/img/thumb/")) img.src = src.replace("/img/thumb/", "/img/").replace(/\.webp$/, "");
+}, true);
+// تحميل مسبق: الكروت الجاية تتحمل قبل ما يوصلها الزائر، وصور الدول تنحفظ من أول دخول
+window.addEventListener("load", () => {
+    if (navigator.connection && navigator.connection.saveData) return;
+    if ("IntersectionObserver" in window) {
+        const ahead = new IntersectionObserver((es) => es.forEach((x) => {
+            if (!x.isIntersecting) return;
+            x.target.loading = "eager";
+            ahead.unobserve(x.target);
+        }), { rootMargin: "3000px 0px" });
+        document.querySelectorAll('img[loading="lazy"]').forEach((i) => ahead.observe(i));
+    }
+    const KEY = "sfr_warm_v1", at = location.pathname;
+    try { if (at === "/countries" || Date.now() - localStorage.getItem(KEY) < 864e5) return; } catch (_) { return; }
+    setTimeout(async () => {
+        try {
+            const res = await fetch("/countries");
+            if (!res.ok) return;
+            const urls = [...(await res.text()).matchAll(/\ssrcset="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
+            const next = () => {
+                const u = urls.shift();
+                if (!u) return;
+                const im = new Image();
+                im.fetchPriority = "low";
+                im.onload = im.onerror = next;
+                im.src = u;
+            };
+            for (let i = 0; i < 4; i++) next();
+            localStorage.setItem(KEY, Date.now());
+        } catch (_) {}
+    }, 2000);
+});
 // تطلع المصغرة فورًا (محملة أصلًا) وتتبدل بالكبيرة أول ما تجهز
 window.sfFullImg = (img, small, url) => {
     if (!img) return;
@@ -2271,7 +2315,7 @@ window.sfFullImg = (img, small, url) => {
 (function () {
     const KEY = "sfr_card_overrides_v1";
     const setData = (el, k, v) => { if (el && v != null && v !== "") el.setAttribute("data-" + k, v); };
-    const setImg = (img, v) => { if (img && v) img.src = v; };
+    const setImg = (img, v) => { if (img && v) { img.removeAttribute("srcset"); img.src = v; } };
     const setText = (el, v) => { if (el && v) el.textContent = v; };
     const shortName = (v) => (v || "").split("–")[0].trim();
 
@@ -2310,7 +2354,7 @@ window.sfFullImg = (img, small, url) => {
                 setData(cite, "name", f.name); setData(cite, "img", f.img); setData(cite, "desc", f.desc);
                 setData(cite, "historic", f.historic); setData(cite, "restaurants", f.restaurants);
                 setData(cite, "cafes", f.cafes); setData(cite, "events", f.events);
-                setImg(cite.querySelector(".cite-img"), f.img);
+                setImg(cite.querySelector(".cite-img"), f.img && sfThumb(f.img, 600));
                 setText(cite.querySelector(".name"), f.name);
             });
         }
@@ -2320,7 +2364,7 @@ window.sfFullImg = (img, small, url) => {
                 const m = (card.getAttribute("onclick") || "").match(/\/([^/'"?#]+?)(?:\.html)?['"?#]/);
                 const f = m && o.country[m[1]];
                 if (!f) return;
-                setImg(card.querySelector("img"), f.img);
+                setImg(card.querySelector("img"), f.img && sfThumb(f.img, 600));
                 setText(card.querySelector(".card-content-mag h1"), shortName(f.name));
                 if (f.link) card.setAttribute("onclick", `window.location.href='${f.link.replace(/'/g, "")}'`);
             });

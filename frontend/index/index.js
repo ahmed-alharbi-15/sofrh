@@ -227,7 +227,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const locked = it.type === "country" && !sfHome.isOpen(it.id);
         const sub = it.type === "country" ? (locked ? "قريباً على سفرة" : "دولة") : it.type === "city" ? `مدينة في ${it.country}` : it.country;
         return `<div role="option" id="sfFind${i}" data-i="${i}" aria-selected="false"${locked ? ' aria-disabled="true"' : ""}>
-            <span class="th">${locked ? esc(it.name[0]) : `<img src="${esc(it.img.startsWith("/") ? it.img : pic(it.img, "w_96,h_96,c_fill"))}" alt="" data-l="${esc(it.name[0])}">`}</span>
+            <span class="th">${locked ? esc(it.name[0]) : `<img src="${esc(it.img.startsWith("/") ? sfThumb(it.img, 96) : pic(it.img, "w_96,h_96,c_fill"))}" alt="" data-l="${esc(it.name[0])}">`}</span>
             <span class="tx"><b>${esc(it.name)}</b><small>${esc(sub)}</small></span></div>`;
     }
     function hide() { box.hidden = true; on = -1; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); }

@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'image_url.dart';
 
 class AppColors {
   static const Color bg = Color(0xFFFAF5EB);
@@ -149,26 +150,34 @@ class SfPhoto extends StatelessWidget {
   final String url;
   final Alignment alignment;
 
-  const SfPhoto({super.key, required this.url, this.alignment = Alignment.center});
+  /// مصغرة محفوظة تطلع لين تجهز الكبيرة
+  final String thumb;
+
+  const SfPhoto({super.key, required this.url, this.alignment = Alignment.center, this.thumb = ''});
 
   @override
   Widget build(BuildContext context) {
     final fallback = Container(color: AppColors.imagePlaceholder);
     if (url.isEmpty) return fallback;
+    final original = sfThumbOriginal(url);
     return CachedNetworkImage(
       imageUrl: url,
       fit: BoxFit.cover,
       alignment: alignment,
       width: double.infinity,
       height: double.infinity,
-      placeholder: (_, _) => fallback,
-      errorWidget: (_, _, _) => fallback,
+      // بدون تأثير ظهور: الصورة المحفوظة تطلع على طول
+      fadeInDuration: Duration.zero,
+      fadeOutDuration: Duration.zero,
+      placeholder: (_, _) => thumb.isEmpty ? fallback : SfPhoto(url: thumb, alignment: alignment),
+      errorWidget: (_, _, _) => original == null ? fallback : SfPhoto(url: original, alignment: alignment),
     );
   }
 }
 
 class SfPageHero extends StatelessWidget {
   final String image;
+  final String thumb;
   final String eyebrow;
   final String title;
   final String subtitle;
@@ -181,6 +190,7 @@ class SfPageHero extends StatelessWidget {
   const SfPageHero({
     super.key,
     required this.image,
+    this.thumb = '',
     required this.eyebrow,
     required this.title,
     this.subtitle = '',
@@ -198,7 +208,7 @@ class SfPageHero extends StatelessWidget {
 
     return Stack(
       children: [
-        Positioned.fill(child: SfPhoto(url: image)),
+        Positioned.fill(child: SfPhoto(url: sfThumb(image, 1200), thumb: thumb)),
         const Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(

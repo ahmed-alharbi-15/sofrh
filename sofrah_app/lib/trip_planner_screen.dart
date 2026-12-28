@@ -1370,7 +1370,7 @@ class _PassCard extends StatelessWidget {
             SizedBox(
               height: featured ? 190 : 150,
               child: Stack(fit: StackFit.expand, children: [
-                SfPhoto(url: c.img),
+                SfPhoto(url: sfThumb(c.img, 600)),
                 const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(

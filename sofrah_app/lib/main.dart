@@ -12,8 +12,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // الصور تنحفظ في الجوال بعد أول مرة (الأصل 200 صورة بس)
   CachedNetworkImageProvider.defaultCacheManager = CacheManager(
-    Config('sofrahImages', stalePeriod: const Duration(days: 60), maxNrOfCacheObjects: 1500),
+    Config('sofrahImages', stalePeriod: const Duration(days: 60), maxNrOfCacheObjects: 6000),
   );
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 250 << 20;
   await SfCurrency.restore();
   SfPush.start(); // ignore: discarded_futures, ما نوقف فتح التطبيق عشانها
   runApp(const MyApp());

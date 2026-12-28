@@ -145,7 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     if (picked.isNotEmpty) {
                       return _destGrid([
                         for (final c in picked)
-                          _DestCard(name: c.name, image: c.imageUrl, onTap: () => _openCountry(c)),
+                          _DestCard(name: c.name, image: sfThumb(c.imageUrl, 600), onTap: () => _openCountry(c)),
                       ]);
                     }
                     return _destGrid([
@@ -514,14 +514,7 @@ class _Photo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CachedNetworkImage(
-      imageUrl: url,
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-      placeholder: (_, _) => Container(color: AppColors.imagePlaceholder),
-      errorWidget: (_, _, _) => Container(color: AppColors.imagePlaceholder),
-    );
+    return SfPhoto(url: url);
   }
 }
 

@@ -15,6 +15,36 @@ import 'avatar_service.dart';
 import 'account_avatar.dart';
 import 'profile_screen.dart';
 import 'favorites_store.dart';
+import 'favorites_service.dart' show SiteContent;
+import 'image_url.dart';
+
+/// أول ما يفتح التطبيق ننزل صور الكروت كلها بالخلفية (المصغرات)، والمحفوظ منها ما ينزل مرة ثانية.
+/// نفس مقاسات الكروت بالضبط، عشان الصفحة تلاقي صورتها جاهزة.
+Future<void> _preloadPhotos() async {
+  await Future<void>.delayed(const Duration(seconds: 3));
+  final cache = CachedNetworkImageProvider.defaultCacheManager;
+  Future<void> all(Iterable<String> urls) async {
+    final left = urls.where((u) => u.isNotEmpty).toSet().iterator;
+    Future<void> worker() async {
+      while (left.moveNext()) {
+        try {
+          final url = left.current;
+          if (await cache.getFileFromCache(url) == null) await cache.downloadFile(url);
+        } catch (_) {}
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < 4; i++) worker()]);
+  }
+
+  try {
+    await all([for (final c in await cachedCountries()) if (c.isActive) sfThumb(c.imageUrl, 600)]);
+    for (final (type, width) in const [('recipe', 480), ('event', 320)]) {
+      final cards = await SiteContent.cards(type);
+      await all([for (final d in cards.values) sfThumb(resolveImageUrl(d['img'] ?? ''), width)]);
+    }
+  } catch (_) {} // بدون نت: الصور تتحمل وقت ما تنفتح الصفحة
+}
 
 class _Account {
   final String name;
@@ -242,6 +272,7 @@ class _MainNavigationState extends State<MainNavigation>
     UserSession.changes.addListener(_loadAccount);
     _loadAccount();
     _loadConfig();
+    _preloadPhotos();
     SfPush.opened.addListener(_openFromPush);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _openFromPush();

@@ -231,6 +231,7 @@ class CityDetailsScreen extends StatelessWidget {
           children: [
             SfPageHero(
               image: city.imageUrl,
+              thumb: sfThumb(city.imageUrl, 480),
               underNav: !SfHeroBar.isStandalone(context),
               leading: SfHeroBar(
                 trailing: FavoriteBookmark(

@@ -15,8 +15,19 @@ String resolveImageUrl(String raw) {
   return Uri.encodeFull('https://sofrh.vercel.app$path');
 }
 
-/// نسخة مصغّرة من صورة كلاودنري (مثل sfThumb في الموقع). أي رابط ثاني يرجع زي ما هو.
-String sfThumb(String url, int width) => url.replaceFirstMapped(
-      RegExp(r'^(https://res\.cloudinary\.com/[^/]+/image/upload/)(?:[a-z]+_[^/]*/)*'),
-      (m) => '${m[1]}f_webp,q_auto,c_limit,w_$width/',
-    );
+/// نسخة مصغّرة من الصورة (مثل sfThumb في الموقع): كلاودنري بالمقاس المطلوب، وصور الموقع من /img/thumb/.
+String sfThumb(String url, int width) {
+  const site = 'https://sofrh.vercel.app/img/';
+  if (width <= 600 && url.startsWith(site) && !url.startsWith('${site}thumb/')) {
+    return '${site}thumb/${url.substring(site.length)}.webp';
+  }
+  return url.replaceFirstMapped(
+    RegExp(r'^(https://res\.cloudinary\.com/[^/]+/image/upload/)(?:[a-z]+_[^/]*/)*'),
+    (m) => '${m[1]}f_webp,q_auto,c_limit,w_$width/',
+  );
+}
+
+/// أصل المصغرة لو ما لقيناها، أو null لو الرابط مو مصغرة.
+String? sfThumbOriginal(String url) => url.contains('/img/thumb/') && url.endsWith('.webp')
+    ? url.replaceFirst('/img/thumb/', '/img/').substring(0, url.length - 'thumb/'.length - '.webp'.length)
+    : null;

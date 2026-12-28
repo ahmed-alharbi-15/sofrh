@@ -399,6 +399,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
           children: [
             SfPageHero(
               image: e.imageUrl,
+              thumb: sfThumb(e.imageUrl, 320),
               underNav: !SfHeroBar.isStandalone(context),
               leading: SfHeroBar(
                 trailing: FavoriteBookmark(type: 'event', id: _ref, name: e.title, img: e.imageUrl),
