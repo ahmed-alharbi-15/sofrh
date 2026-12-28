@@ -1428,7 +1428,6 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "id": "comoros",
                                 
                                 "nameAr": "جزر القمر",
-                                "ready": false,
                                 "nameEn": "Comoros",
                                 "continent": "africa",
                                 "img": "https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/comoros-logo.jpg",
@@ -3599,7 +3598,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 "id": "venezuela",                                "nameAr": "فنزويلا",
                                 "nameEn": "Venezuela",
                                 "continent": "south_america",
-                                "img": "https://res.cloudinary.com/dqe6mmkzz/image/upload/f_webp,q_auto/soon.png",
+                                "img": "/img/venezuela-angel-falls.jpg",
                                 "dailyCost": 150,
                                 "durationMin": 6,
                                 "durationMax": 10,
