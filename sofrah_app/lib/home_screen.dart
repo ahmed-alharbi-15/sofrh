@@ -288,11 +288,18 @@ class _Hero extends StatelessWidget {
               const SizedBox(height: 14),
               _GlassSearch(onSubmit: onSearch),
               const SizedBox(height: 14),
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   _PillButton(label: 'خطط رحلتك', filled: true, onTap: onPlan),
-                  const SizedBox(width: 10),
                   _PillButton(label: 'تصفح الدول', filled: false, onTap: onCountries),
+                  _PillButton(
+                    label: 'برج',
+                    filled: false,
+                    icon: 'assets/partners/burj.png',
+                    onTap: () => launchUrl(Uri.parse('https://useburj.com/get'), mode: LaunchMode.externalApplication),
+                  ),
                 ],
               ),
             ],
@@ -361,11 +368,13 @@ class _GlassSearch extends StatelessWidget {
 class _PillButton extends StatelessWidget {
   final String label;
   final bool filled;
+  final String? icon;
   final VoidCallback onTap;
 
   const _PillButton({
     required this.label,
     required this.filled,
+    this.icon,
     required this.onTap,
   });
 
@@ -384,11 +393,17 @@ class _PillButton extends StatelessWidget {
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: AppText.button(filled ? AppColors.ink : Colors.white),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[Image.asset(icon!, width: 24, height: 22), const SizedBox(width: 6)],
+              Text(
+                label,
+                style: AppText.button(filled ? AppColors.ink : Colors.white),
+              ),
+            ],
           ),
         ),
       ),

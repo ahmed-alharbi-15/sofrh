@@ -782,10 +782,16 @@ class _MainNavigationState extends State<MainNavigation>
                   children: [
                     GestureDetector(
                       onTap: () => _goTo(0),
-                      // اللوقو أبيض: في الوضع النهاري (بعد ما ينزل الشريط عن الصورة) نلوّنه بنفسجي عشان يبان
+                      // اللوقو أبيض: في الوضع النهاري (بعد ما ينزل الشريط عن الصورة) نقلب أبيضه بنفسجي
+                      // وبنفسجيه أبيض، والبرتقالي يبقى زي ما هو
                       child: (!isDark && !overHero)
                           ? ColorFiltered(
-                              colorFilter: ColorFilter.mode(pal.brand, BlendMode.srcIn),
+                              colorFilter: const ColorFilter.matrix([
+                                0.0081, -0.567, -0.4965, 0, 319.1352, //
+                                -0.3449, -0.6417, -0.1082, 0, 297.1941, //
+                                -0.6705, -0.4342, 0.7118, 0, 222.196, //
+                                0, 0, 0, 1, 0,
+                              ]),
                               child: Image(image: CachedNetworkImageProvider(kLogoUrl), height: 40),
                             )
                           : Image(image: CachedNetworkImageProvider(kLogoUrl), height: 40),

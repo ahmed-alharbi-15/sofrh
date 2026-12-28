@@ -93,6 +93,8 @@ html[data-theme="dark"] .sf-hchip{color:#F2EDFB}
 .sf-burj{position:relative;flex:1 1 360px;min-width:0;background:rgba(6,6,6,.78);border:1px solid rgba(169,255,2,.28);border-radius:22px;padding:26px;display:flex;flex-direction:column;gap:18px;box-shadow:0 30px 60px -30px rgba(0,0,0,.7)}
 .sf-burj-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .sf-burj-head>div{display:flex;flex-direction:column;gap:2px}
+.sf-btn-burj img{width:24px;height:22px;flex:none}
+@media(max-width:480px){.sf-hero-btns .sf-btn{padding:12px 16px}}
 .sf-burj-head img{width:56px;height:52px;flex:none}
 .sf-burj-k{font-size:12px;font-weight:600;color:#a9ff02}
 html.user-logged-in .sf-cta-signup{display:none}
