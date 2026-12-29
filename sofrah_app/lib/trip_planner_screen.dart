@@ -180,9 +180,9 @@ const _continentNames = {
 };
 
 const _tripTypes = [
-  ['youth', '🎉', 'شبابية', 'YOUTH'],
-  ['family', '👨‍👩‍👧‍👦', 'عائلية', 'FAMILY'],
-  ['honeymoon', '💍', 'شهر عسل', 'HONEYMOON'],
+  ['youth', 'شبابية', 'YOUTH'],
+  ['family', 'عائلية', 'FAMILY'],
+  ['honeymoon', 'شهر عسل', 'HONEYMOON'],
 ];
 
 const _hotels = [
@@ -191,14 +191,14 @@ const _hotels = [
 ];
 
 const _activities = [
-  ['beaches', '🏖️', 'شواطئ', 'استرخاء وشمس'],
-  ['sea', '🌊', 'بحر', 'غطس ورياضات مائية'],
-  ['safari', '🦁', 'سفاري', 'مغامرات طبيعية'],
-  ['mountains', '⛰️', 'جبال', 'هواء نقي ومناظر'],
-  ['amusement', '🎡', 'ملاهي', 'مرح وترفيه'],
-  ['resorts', '🏨', 'منتجعات', 'راحة ورفاهية'],
-  ['museums', '🏛️', 'متاحف', 'تاريخ وثقافة'],
-  ['landmarks', '📍', 'معالم', 'سياحة وذكريات'],
+  ['beaches', 'شواطئ', 'استرخاء وشمس'],
+  ['sea', 'بحر', 'غطس ورياضات مائية'],
+  ['safari', 'سفاري', 'مغامرات طبيعية'],
+  ['mountains', 'جبال', 'هواء نقي ومناظر'],
+  ['amusement', 'ملاهي', 'مرح وترفيه'],
+  ['resorts', 'منتجعات', 'راحة ورفاهية'],
+  ['museums', 'متاحف', 'تاريخ وثقافة'],
+  ['landmarks', 'معالم', 'سياحة وذكريات'],
 ];
 
 const _stepsMeta = [
@@ -750,10 +750,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       }
                     }),
                     child: Column(children: [
-                      Text(t[1], style: const TextStyle(fontSize: 28)),
-                      const SizedBox(height: 6),
-                      Text(t[2], style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink)),
-                      Text(t[3], style: AppText.mono(size: 10, color: pal.ink3)),
+                      SfIcon(t[0], size: 38),
+                      const SizedBox(height: 8),
+                      Text(t[1], style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink)),
+                      Text(t[2], style: AppText.mono(size: 10, color: pal.ink3)),
                     ]),
                   ),
                 ),
@@ -852,7 +852,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             selected: _isRandom,
             onTap: () => setState(() => _isRandom = !_isRandom),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              const Text('🎲', style: TextStyle(fontSize: 20)),
+              const SfIcon('random', size: 28),
               const SizedBox(width: 8),
               Flexible(
                 child: Text('فاجئني — اختيار عشوائي حسب ميزانيتي',
@@ -888,10 +888,14 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       _acts.addAll(_activities.map((a) => a[0]));
                     }
                   }),
-                  child: Center(
-                    child: Text('✨ جميع ما سبق',
-                        style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink)),
-                  ),
+                  child: Row(children: [
+                    const SfIcon('all'),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text('جميع ما سبق',
+                          style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink)),
+                    ),
+                  ]),
                 );
               }
               final a = _activities[i];
@@ -900,15 +904,15 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                 selected: _acts.contains(a[0]),
                 onTap: () => setState(() => _acts.contains(a[0]) ? _acts.remove(a[0]) : _acts.add(a[0])),
                 child: Row(children: [
-                  Text(a[1], style: const TextStyle(fontSize: 22)),
-                  const SizedBox(width: 8),
+                  SfIcon(a[0]),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(a[2], style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink)),
-                        Text(a[3], maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.small(pal.ink3)),
+                        Text(a[1], style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink)),
+                        Text(a[2], maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.small(pal.ink3)),
                       ],
                     ),
                   ),
@@ -1327,9 +1331,9 @@ class _MiniPlanSheetState extends State<_MiniPlanSheet> {
                       _a.people = t[0] == 'honeymoon' ? 2 : max(_typeMinPeople[t[0]] ?? 1, _a.people);
                     }),
                     child: Column(children: [
-                      Text(t[1], style: const TextStyle(fontSize: 26)),
-                      const SizedBox(height: 6),
-                      Text(t[2], style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink)),
+                      SfIcon(t[0], size: 36),
+                      const SizedBox(height: 8),
+                      Text(t[1], style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink)),
                     ]),
                   ),
                 ),
@@ -1414,9 +1418,9 @@ class _MiniPlanSheetState extends State<_MiniPlanSheet> {
                 selected: _a.acts.contains(x[0]),
                 onTap: () => setState(() => _a.acts.contains(x[0]) ? _a.acts.remove(x[0]) : _a.acts.add(x[0])),
                 child: Row(children: [
-                  Text(x[1], style: const TextStyle(fontSize: 20)),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(x[2], style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink))),
+                  SfIcon(x[0], size: 28),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(x[1], style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink))),
                 ]),
               ),
             if (_acts.length > 1)
@@ -1425,8 +1429,8 @@ class _MiniPlanSheetState extends State<_MiniPlanSheet> {
                 selected: allOn,
                 onTap: () => setState(() => allOn ? _a.acts.clear() : _a.acts.addAll(_acts.map((x) => x[0]))),
                 child: Row(children: [
-                  const Text('✨', style: TextStyle(fontSize: 20)),
-                  const SizedBox(width: 8),
+                  const SfIcon('all', size: 28),
+                  const SizedBox(width: 10),
                   Expanded(
                       child: Text('جميع ما سبق', style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink))),
                 ]),
