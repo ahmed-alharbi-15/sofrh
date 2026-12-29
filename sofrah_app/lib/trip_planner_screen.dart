@@ -480,8 +480,33 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     _snack(err ?? 'انحفظت الخطة في ملفك', type: err == null ? SfToastType.success : SfToastType.error);
   }
 
+  // إجابات الكرت المصغر: منفصلة عن أسئلة المعالج، وتبقى لو فتح دولة ثانية
+  final _MiniAnswers _mini = _MiniAnswers();
+
+  // في «كل دول العالم» ما جاوب على الأسئلة، فنسأله عن هذي الدولة بس (openMiniPlan في plan.js)
+  Future<void> _askMini(PlanCountry c) async {
+    if (!await UserSession.isLoggedIn()) {
+      _snack('سجّل دخولك أول عشان نسوي لك خطة بالذكاء الاصطناعي', type: SfToastType.error);
+      return;
+    }
+    if (!mounted) return;
+    final go = await showModalBottomSheet<bool>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: _MiniPlanSheet(host: this, country: c, answers: _mini),
+      ),
+    );
+    if (go == true) await _aiPlan(c, _mini);
+  }
+
   // ✨ خطة بالذكاء الاصطناعي — نفس /api/plan اللي يستخدمه الموقع
-  Future<void> _aiPlan(PlanCountry c) async {
+  // a = إجابات الكرت المصغر، وبدونها ناخذ إجابات المعالج
+  Future<void> _aiPlan(PlanCountry c, [_MiniAnswers? a]) async {
     if (!await UserSession.isLoggedIn()) {
       _snack('سجّل دخولك أول عشان نسوي لك خطة بالذكاء الاصطناعي', type: SfToastType.error);
       return;
@@ -496,13 +521,13 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           countryName: c.nameAr,
           countryEn: c.nameEn,
           img: c.img,
-          budget: _budget,
-          people: _people,
-          duration: _duration,
-          tripType: _tripType,
-          hotelStars: _hotelStars,
-          activities: _acts.where((a) => a != 'all').toList(),
-          estimatedCost: _cost(c),
+          budget: a?.budget ?? _budget,
+          people: a?.people ?? _people,
+          duration: a?.duration ?? _duration,
+          tripType: a == null ? _tripType : a.tripType,
+          hotelStars: a == null ? _hotelStars : a.hotelStars,
+          activities: (a?.acts ?? _acts).where((x) => x != 'all').toList(),
+          estimatedCost: a?.cost(c) ?? _cost(c),
         ),
       ),
     );
@@ -1166,9 +1191,355 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               cost: _cost(list[i]),
               onOpen: () => _openCountry(list[i]),
               onSave: skip ? null : () => _savePlan(list[i]),
-              onAi: skip ? null : () => _aiPlan(list[i]),
+              onAi: () => skip ? _askMini(list[i]) : _aiPlan(list[i]),
             ),
       ],
+    );
+  }
+}
+
+// ── الكرت المصغر: نفس أسئلة المعالج (بدون سؤال الوجهة) لدولة وحدة ────────
+class _MiniAnswers {
+  String? tripType;
+  int budget = 3000;
+  int people = 1;
+  int duration = 5;
+  int? hotelStars;
+  final Set<String> acts = {};
+
+  int get minBudget => _typeMinBudget[tripType] ?? 3000;
+  int cost(PlanCountry c) => _tripCost(c, people: people, duration: duration, stars: hotelStars);
+}
+
+class _MiniPlanSheet extends StatefulWidget {
+  final _TripPlannerScreenState host; // نستخدم نفس أزرار وعدادات المعالج
+  final PlanCountry country;
+  final _MiniAnswers answers;
+
+  const _MiniPlanSheet({required this.host, required this.country, required this.answers});
+
+  @override
+  State<_MiniPlanSheet> createState() => _MiniPlanSheetState();
+}
+
+class _MiniPlanSheetState extends State<_MiniPlanSheet> {
+  static const _steps = 5;
+  int _step = 1;
+
+  _MiniAnswers get _a => widget.answers;
+
+  // الفعاليات الموجودة في هذي الدولة بس
+  late final List<List<String>> _acts = [
+    for (final x in _activities)
+      if (widget.country.strength.isEmpty
+          ? widget.country.activities.contains(x[0])
+          : (widget.country.strength[x[0]] ?? 0) > 0)
+        x
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final ids = _acts.map((x) => x[0]).toSet();
+    _a.acts.retainAll(ids);
+    if (ids.length == 1) _a.acts.addAll(ids);
+  }
+
+  Widget _q(AppPalette pal, String title, [String? hint]) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: AppText.sans(size: 20, weight: FontWeight.w600, color: pal.ink)),
+          if (hint != null) Text(hint, style: AppText.small(pal.ink3)),
+        ]),
+      );
+
+  // صفوف من خانتين بنفس الارتفاع
+  Widget _pairs(List<Widget> items) => Column(children: [
+        for (var i = 0; i < items.length; i += 2)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: items[i]),
+                const SizedBox(width: 8),
+                Expanded(child: i + 1 < items.length ? items[i + 1] : const SizedBox()),
+              ]),
+            ),
+          ),
+      ]);
+
+  Widget _body(AppPalette pal) {
+    final h = widget.host;
+    switch (_step) {
+      case 1:
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _q(pal, 'وش نوع رحلتك؟'),
+          Row(children: [
+            for (final t in _tripTypes)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: h._choice(
+                    pal,
+                    selected: _a.tripType == t[0],
+                    onTap: () => setState(() {
+                      _a.tripType = t[0];
+                      _a.budget = max(_a.minBudget, _a.budget);
+                      _a.people = t[0] == 'honeymoon' ? 2 : max(_typeMinPeople[t[0]] ?? 1, _a.people);
+                    }),
+                    child: Column(children: [
+                      Text(t[1], style: const TextStyle(fontSize: 26)),
+                      const SizedBox(height: 6),
+                      Text(t[2], style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink)),
+                    ]),
+                  ),
+                ),
+              ),
+          ]),
+        ]);
+
+      case 2:
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _q(pal, 'كم ميزانية سفرتك؟', 'للرحلة كاملة ولكل المسافرين، بدون تذاكر الطيران'),
+          Text(sfMoney(context, '${_fmt(_a.budget)} ريال'),
+              textAlign: TextAlign.center, style: AppText.sans(size: 32, weight: FontWeight.w700, color: pal.brand)),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: AppColors.accent,
+              inactiveTrackColor: pal.soft,
+              thumbColor: AppColors.accent,
+              overlayColor: AppColors.accent.withValues(alpha: 0.15),
+            ),
+            child: Slider(
+              min: _a.minBudget.toDouble(),
+              max: _maxBudget.toDouble(),
+              divisions: (_maxBudget - _a.minBudget) ~/ 500,
+              value: _a.budget.toDouble().clamp(_a.minBudget.toDouble(), _maxBudget.toDouble()),
+              onChanged: (v) => setState(() => _a.budget = (v / 500).round() * 500),
+            ),
+          ),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text(_ar(_fmt(_a.minBudget)), style: AppText.mono(size: 12, color: pal.ink3)),
+            Text('${_ar(_fmt(_maxBudget))}+', style: AppText.mono(size: 12, color: pal.ink3)),
+          ]),
+        ]);
+
+      case 3:
+        final honeymoon = _a.tripType == 'honeymoon';
+        final minP = _typeMinPeople[_a.tripType] ?? 1;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _q(pal, 'كم مسافر، وكم يوم؟'),
+          h._counter(pal, 'عدد المسافرين', 'PAX', _a.people,
+              dec: _a.people > minP ? () => setState(() => _a.people--) : null,
+              inc: !honeymoon && _a.people < 20 ? () => setState(() => _a.people++) : null,
+              min: minP,
+              max: honeymoon ? 2 : 20,
+              unit: 'مسافر',
+              onTyped: honeymoon ? null : (n) => setState(() => _a.people = n)),
+          const SizedBox(height: 10),
+          h._counter(pal, 'مدة الإقامة', 'NIGHTS', _a.duration,
+              dec: _a.duration > 1 ? () => setState(() => _a.duration--) : null,
+              inc: _a.duration < 30 ? () => setState(() => _a.duration++) : null,
+              min: 1,
+              max: 30,
+              unit: 'يوم',
+              onTyped: (n) => setState(() => _a.duration = n)),
+        ]);
+
+      case 4:
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _q(pal, 'كم نجمة تبغاها للفندق؟', 'اختياري، تقدر تتخطاه'),
+          _pairs([
+            for (final x in _hotels)
+              h._choice(
+                pal,
+                selected: _a.hotelStars == x[0],
+                onTap: () => setState(() => _a.hotelStars = _a.hotelStars == x[0] ? null : x[0] as int),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(x[1] as String, style: const TextStyle(fontSize: 15, color: AppColors.accent)),
+                  Text(x[2] as String, style: AppText.sans(size: 15, weight: FontWeight.w700, color: pal.ink)),
+                  Text(sfMoney(context, x[3] as String), style: AppText.small(pal.ink3)),
+                ]),
+              ),
+          ]),
+        ]);
+
+      default:
+        final allOn = _acts.every((x) => _a.acts.contains(x[0]));
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _q(pal, 'وش تحب تسوي في ${widget.country.nameAr}؟', 'هذي الفعاليات الموجودة فيها، اختر وحدة على الأقل'),
+          _pairs([
+            for (final x in _acts)
+              h._choice(
+                pal,
+                selected: _a.acts.contains(x[0]),
+                onTap: () => setState(() => _a.acts.contains(x[0]) ? _a.acts.remove(x[0]) : _a.acts.add(x[0])),
+                child: Row(children: [
+                  Text(x[1], style: const TextStyle(fontSize: 20)),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(x[2], style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink))),
+                ]),
+              ),
+            if (_acts.length > 1)
+              h._choice(
+                pal,
+                selected: allOn,
+                onTap: () => setState(() => allOn ? _a.acts.clear() : _a.acts.addAll(_acts.map((x) => x[0]))),
+                child: Row(children: [
+                  const Text('✨', style: TextStyle(fontSize: 20)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                      child: Text('جميع ما سبق', style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink))),
+                ]),
+              ),
+          ]),
+        ]);
+    }
+  }
+
+  // الميزانية تكفي هذي الدولة؟ (من سؤال المسافرين والأيام وطالع)
+  Widget _note(AppPalette pal, int cost) {
+    final short = cost > _a.budget;
+    final need = (cost / 500).ceil() * 500;
+    final text = !short
+        ? 'التكلفة التقريبية ${_fmt(cost)} ريال، وميزانيتك تكفي'
+        : need <= _maxBudget
+            ? 'تحتاج تقريباً ${_fmt(cost)} ريال، وميزانيتك ${_fmt(_a.budget)} ريال'
+            : 'تحتاج تقريباً ${_fmt(cost)} ريال. قلل الأيام أو المسافرين';
+    return Container(
+      margin: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: short ? const Color(0x29F28500) : const Color(0x242E9E5B),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(sfMoney(context, text), style: AppText.sans(size: 13, color: pal.ink)),
+        if (short && need <= _maxBudget) ...[
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: () => setState(() => _a.budget = need),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: pal.ink,
+              side: const BorderSide(color: AppColors.accent, width: 1.5),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: Text(sfMoney(context, 'ارفعها إلى ${_fmt(need)} ريال'),
+                style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.ink)),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = AppPalette.of(context);
+    final c = widget.country;
+    final cost = _a.cost(c);
+    final last = _step == _steps;
+    final ok = _step == 1 ? _a.tripType != null : !last || (_a.acts.isNotEmpty && cost <= _a.budget);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: Material(
+          color: pal.surface,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(
+              height: 100,
+              child: Stack(fit: StackFit.expand, children: [
+                SfPhoto(url: sfThumb(c.img, 600)),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [Color(0xE0110A22), Color(0x26110A22)],
+                    ),
+                  ),
+                ),
+                PositionedDirectional(
+                  bottom: 10,
+                  start: 18,
+                  end: 70,
+                  child: Text(c.nameAr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.h2(Colors.white)),
+                ),
+                PositionedDirectional(
+                  top: 8,
+                  end: 8,
+                  child: IconButton(
+                    tooltip: 'إغلاق',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, color: Colors.white, size: 20),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0x99110A22),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+              child: Row(children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: _step / _steps,
+                      minHeight: 5,
+                      backgroundColor: pal.soft,
+                      valueColor: const AlwaysStoppedAnimation(AppColors.accent),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text('$_step/$_steps',
+                    textDirection: TextDirection.ltr,
+                    style: AppText.mono(size: 12, weight: FontWeight.w600, color: pal.accentInk)),
+              ]),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                key: ValueKey(_step),
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+                child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 190), child: _body(pal)),
+              ),
+            ),
+            if (_step >= 3) _note(pal, cost),
+            Divider(height: 1, color: pal.line),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
+                child: Row(children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _step == 1 ? null : () => setState(() => _step--),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: pal.brand,
+                        side: BorderSide(color: pal.line),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: Text('السابق', style: AppText.button(pal.brand)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: SfPrimaryButton(
+                      label: last ? 'جهّز خطتي ✨' : 'التالي',
+                      onPressed: !ok ? null : () => last ? Navigator.pop(context, true) : setState(() => _step++),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }
