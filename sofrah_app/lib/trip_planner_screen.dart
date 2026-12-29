@@ -1198,6 +1198,45 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   }
 }
 
+// ── تنبيه السفر: سببه ورابط وزارة الخارجية (نفس الموقع) ─────────────────
+void _openMofa() => launchUrl(Uri.parse('https://www.mofa.gov.sa'), mode: LaunchMode.externalApplication);
+
+Future<void> _showAdvisory(BuildContext context, String name) => showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        final pal = AppPalette.of(ctx);
+        final body = AppText.sans(size: 15, color: pal.ink2);
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            backgroundColor: pal.surface,
+            title: Text('⚠️ قبل ما تسافر إلى $name',
+                style: AppText.sans(size: 19, weight: FontWeight.w600, color: pal.brand)),
+            content: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(
+                    'وضعها الأمني أو السياسي حساس. ممكن يكون السفر لها ممنوع أو يحتاج إذن، والتعليمات تتغير، فتأكد من وزارة الخارجية قبل ما تحجز أي شي.',
+                    style: body),
+                const SizedBox(height: 10),
+                Text('وجودها في سفرة عشان تتعرف عليها وعلى أكلها، مو توصية بالسفر لها.', style: body),
+              ]),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text('فهمت', style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.brand)),
+              ),
+              TextButton(
+                onPressed: _openMofa,
+                child: Text('موقع وزارة الخارجية',
+                    style: AppText.sans(size: 14, weight: FontWeight.w700, color: pal.accentInk)),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
 // ── الكرت المصغر: نفس أسئلة المعالج (بدون سؤال الوجهة) لدولة وحدة ────────
 class _MiniAnswers {
   String? tripType;
@@ -1507,6 +1546,24 @@ class _MiniPlanSheetState extends State<_MiniPlanSheet> {
                 child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 190), child: _body(pal)),
               ),
             ),
+            // التنبيه بأول سؤال وآخر سؤال (قبل «جهّز خطتي»)
+            if (c.advisory && (_step == 1 || last))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+                child: Material(
+                  color: const Color(0xFFFFF1EC),
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: _openMofa,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      child: Text('⚠️ وضع ${c.nameAr} حساس، تأكد من تعليمات السفر قبل ما تحجز. موقع وزارة الخارجية ←',
+                          style: AppText.sans(size: 13, weight: FontWeight.w600, color: const Color(0xFF8F2E08))),
+                    ),
+                  ),
+                ),
+              ),
             if (_step >= 3) _note(pal, cost),
             Divider(height: 1, color: pal.line),
             SafeArea(
@@ -1754,8 +1811,21 @@ class _PassCard extends StatelessWidget {
                 PositionedDirectional(
                   top: 12,
                   start: 12,
-                  child: _badge(c.isActive ? '✅ متاح' : '🚧 قريباً',
-                      c.isActive ? const Color(0xE62E9E5B) : const Color(0xE6F28500)),
+                  // «متاح» = صفحة الدولة جاهزة. ما نعرضها مع التنبيه عشان ما تنفهم إن السفر لها متاح
+                  child: c.isActive && c.advisory
+                      ? Semantics(
+                          button: true,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _showAdvisory(context, c.nameAr),
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 10, bottom: 12),
+                              child: _badge('⚠️ راجع تنبيهات السفر', const Color(0xE6B23A0A)),
+                            ),
+                          ),
+                        )
+                      : _badge(c.isActive ? '✅ متاح' : '🚧 قريباً',
+                          c.isActive ? const Color(0xE62E9E5B) : const Color(0xE6F28500)),
                 ),
                 if (tag != null)
                   PositionedDirectional(top: 12, end: 12, child: _badge(tag!, const Color(0xE632127A))),
@@ -1792,10 +1862,6 @@ class _PassCard extends StatelessWidget {
                       ]),
                     ),
                 ]),
-                if (c.advisory) ...[
-                  const SizedBox(height: 10),
-                  Text('⚠️ راجع تنبيهات السفر', style: AppText.small(AppColors.danger)),
-                ],
                 if (note != null) note,
                 if (onAi != null && c.isActive) ...[
                   const SizedBox(height: 10),

@@ -4567,11 +4567,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     <button type="button" class="bp-burj-copy">نسخ</button>
                 </div>`;
                 const advisoryBadge = country.advisory
-                        ? '<span class="bp-advisory">⚠️ راجع تنبيهات السفر</span>'
+                        ? `<button type="button" class="bp-advisory" data-id="${country.id}" aria-haspopup="dialog">⚠️ راجع تنبيهات السفر</button>`
                         : "";
                 const readyBadge = !isActive(country)
                         ? '<span class="bp-not-ready">🚧 قريباً</span>'
-                        : '<span class="bp-ready">✅ متاح</span>';
+                        // «متاح» = صفحة الدولة جاهزة. ما نعرضها مع التنبيه عشان ما تنفهم إن السفر لها متاح
+                        : country.advisory ? "" : '<span class="bp-ready">✅ متاح</span>';
 
                 // زر حفظ الخطة — يظهر فقط في نتائج الخطة الحقيقية (مو في وضع تصفح كل الدول)
                 const saveBtnHtml = skipMode
@@ -4795,6 +4796,31 @@ document.addEventListener("DOMContentLoaded", () => {
                 else aiMakePlan(btn, aiRequest(ctry, state), 1);
         });
 
+        // ===== تنبيه السفر: سببه ورابط وزارة الخارجية =====
+        const MOFA_URL = "https://www.mofa.gov.sa";
+        const mofaLink = `<a href="${MOFA_URL}" target="_blank" rel="noopener">موقع وزارة الخارجية ←</a>`;
+
+        resultsGrid?.addEventListener("click", (e) => {
+                const badge = e.target.closest(".bp-advisory");
+                const ctry = badge && countries.find((x) => x.id === badge.dataset.id);
+                if (!ctry) return;
+                const dlg = document.createElement("dialog");
+                dlg.className = "mini-plan mini-advisory";
+                dlg.setAttribute("aria-label", `تنبيه السفر إلى ${ctry.nameAr}`);
+                dlg.innerHTML = `
+                    <h3>⚠️ قبل ما تسافر إلى ${escHtml(ctry.nameAr)}</h3>
+                    <p>وضعها الأمني أو السياسي حساس. ممكن يكون السفر لها ممنوع أو يحتاج إذن، والتعليمات تتغير، فتأكد من وزارة الخارجية قبل ما تحجز أي شي.</p>
+                    <p>وجودها في سفرة عشان تتعرف عليها وعلى أكلها، مو توصية بالسفر لها.</p>
+                    <div class="mini-advisory-btns">
+                        <a class="ticket-btn solid" href="${MOFA_URL}" target="_blank" rel="noopener">افتح موقع وزارة الخارجية</a>
+                        <button type="button" class="ticket-btn ghost">فهمت</button>
+                    </div>`;
+                dlg.addEventListener("click", (ev) => { if (ev.target === dlg || ev.target.closest("button")) dlg.close(); });
+                dlg.addEventListener("close", () => dlg.remove());
+                document.body.appendChild(dlg);
+                dlg.showModal();
+        });
+
         // ===== الكرت المصغر: نفس الأسئلة (بدون سؤال الوجهة) لدولة وحدة =====
         // إجاباته منفصلة عن state، وتبقى لو فتح دولة ثانية عشان ما يعيدها من أول
         const miniState = { tripType: null, budget: 3000, people: 1, duration: 5, hotelStars: null, activities: [] };
@@ -4848,6 +4874,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     </div>
                     <div class="mini-progress"><span class="ticket-steps-rule"><span class="ticket-steps-fill"></span></span><b dir="ltr"></b></div>
                     <div class="mini-body"></div>
+                    ${ctry.advisory ? `<div class="mini-warn">⚠️ <span>وضع ${escHtml(ctry.nameAr)} حساس، تأكد من تعليمات السفر قبل ما تحجز. ${mofaLink}</span></div>` : ""}
                     <div class="mini-note" role="status" hidden></div>
                     <div class="mini-nav">
                         <button type="button" class="ticket-btn ghost" data-go="-1">السابق</button>
@@ -4900,6 +4927,8 @@ document.addEventListener("DOMContentLoaded", () => {
                         const note = $(".mini-note");
                         const need = Math.ceil(cost / 500) * 500;
                         note.hidden = step < 3;
+                        // التنبيه بأول سؤال وآخر سؤال (قبل «جهّز خطتي»)
+                        if (ctry.advisory) $(".mini-warn").hidden = step !== 1 && step !== MINI_STEPS;
                         note.classList.toggle("is-short", short);
                         note.innerHTML = !short
                                 ? `<span>التكلفة التقريبية ${formatNumber(cost)} ريال، وميزانيتك تكفي</span>`
