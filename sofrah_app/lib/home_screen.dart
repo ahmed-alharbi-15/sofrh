@@ -189,8 +189,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 36),
                 _AiShowcase(onPlan: () => _go(4)),
                 const SizedBox(height: 36),
-                _PlanTeaser(onTap: () => _go(4)),
-                const SizedBox(height: 36),
                 _CtaBand(onPlan: () => _go(4)),
                 const SizedBox(height: 28),
                 const _Partners(),
@@ -633,57 +631,6 @@ class _Feature extends StatelessWidget {
   }
 }
 
-class _PlanTeaser extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _PlanTeaser({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final pal = AppPalette.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('04 — خطتي', style: AppText.eyebrow(pal.accentInk)),
-        const SizedBox(height: 10),
-        Text.rich(
-          TextSpan(
-            children: [
-              const TextSpan(text: '5 أسئلة،\n'),
-              TextSpan(text: 'وتطلع لك بطاقة صعود', style: TextStyle(color: pal.ink3)),
-            ],
-          ),
-          style: AppText.h2(pal.brand),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'حدد ميزانيتك ونوع رحلتك وعدد المسافرين والمدة، وخطتي تقترح لك أفضل الوجهات اللي تناسبك.',
-          style: AppText.body(pal.ink3),
-        ),
-        const SizedBox(height: 16),
-        GestureDetector(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              gradient: const RadialGradient(
-                center: Alignment(-0.6, -0.8),
-                radius: 1.3,
-                colors: [Color(0xFF5A2BC4), Color(0xFF32127A), Color(0xFF1A0846)],
-                stops: [0, 0.45, 1],
-              ),
-            ),
-            child: const _BoardingPass(),
-          ),
-        ),
-        const SizedBox(height: 16),
-        SfTakeoffButton(label: 'ابدأ خطتك', onTap: onTap),
-      ],
-    );
-  }
-}
-
 class _BoardingPass extends StatefulWidget {
   const _BoardingPass();
 
@@ -832,13 +779,26 @@ class _CtaBand extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            'سجّل واحفظ دولك ووصفاتك وفعالياتك، وخل خطتك جاهزة قبل التذكرة.',
+            'خمس أسئلة، وخطتي تطلع لك الوجهة اللي تناسبك.',
             textAlign: TextAlign.center,
             style: AppText.body(const Color(0xCCFAF5EB)),
           ),
           const SizedBox(height: 18),
-          _PillButton(label: 'خطط رحلتك', filled: true, onTap: onPlan),
-          const SizedBox(height: 32),
+          SfTakeoffButton(label: 'ابدأ خطتك', onTap: onPlan),
+          const SizedBox(height: 34),
+          // البطاقة مايلة شوي بين بنفسجي سفرة وأسود Burj، والضغط عليها يفتح خطتي
+          Transform.rotate(
+            angle: -0.07,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 440),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 40, spreadRadius: -14, offset: Offset(0, 22))],
+              ),
+              child: GestureDetector(onTap: onPlan, child: const _BoardingPass()),
+            ),
+          ),
+          const SizedBox(height: 34),
           const _BurjCard(),
         ],
       ),
