@@ -83,6 +83,26 @@ function sfSessionExpired() {
     }
 })();
 
+// --- الصورة الافتراضية: لأي مستخدم ما عنده صورة، أو رابط صورته ما عاد يشتغل ---
+const SF_DEFAULT_AVATAR = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">' +
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7A55D6"/><stop offset="1" stop-color="#41209A"/></linearGradient></defs>' +
+    '<path fill="url(#g)" d="M0 0h96v96H0z"/>' +
+    '<circle cx="48" cy="37" r="16.5" fill="#fff"/>' +
+    '<path fill="#fff" d="M48 59c-18.5 0-30 11.5-31.5 37h63C78 70.5 66.5 59 48 59z"/>' +
+    '<path fill="#F28500" d="m48 66 7.5 7.5L48 81l-7.5-7.5z"/></svg>');
+
+(function defaultAvatar() {
+    ['userAvatar', 'profileAvatar'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const useDefault = () => { if (el.src !== SF_DEFAULT_AVATAR) el.src = SF_DEFAULT_AVATAR; };
+        el.addEventListener('error', useDefault);
+        // بدون صورة أصلاً، أو صورة فشلت قبل ما يشتغل هذا الملف
+        if (!el.getAttribute('src') || (el.complete && !el.naturalWidth)) useDefault();
+    });
+})();
+
 // --- مزامنة الاسم وصورة البروفايل مع السيرفر (لو تغيّرت من التطبيق) ---
 (async function syncAvatar() {
     try {
