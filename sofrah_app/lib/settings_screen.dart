@@ -7,6 +7,7 @@ import 'app_colors.dart';
 import 'user_session.dart';
 import 'avatar_service.dart';
 import 'account_avatar.dart';
+import 'login_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -202,6 +203,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  // نسي كلمة المرور الحالية، أو مسجل بقوقل وما عنده وحدة: رمز على إيميله ثم كلمة جديدة
+  Future<void> _forgotPassword() async {
+    final done = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => ForgotPasswordScreen(initialEmail: _email, signedIn: true)),
+    );
+    if (done == null || !mounted) return;
+    final stillIn = await UserSession.isLoggedIn();
+    if (!mounted) return;
+    _currentPasswordController.clear();
+    _newPasswordController.clear();
+    _confirmPasswordController.clear();
+    _showMessage(
+      stillIn ? 'تم تغيير كلمة المرور' : 'تم تغيير كلمة المرور، سجّل دخولك بالكلمة الجديدة',
+      type: SfToastType.success,
+    );
+    if (!stillIn) Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
   Widget _field({
     required TextEditingController controller,
     required String label,
@@ -393,6 +413,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         SizedBox(width: 8),
                         Text('تغيير كلمة المرور'),
                       ]),
+              ),
+              const SizedBox(height: 4),
+              Center(
+                child: TextButton(
+                  onPressed: _changingPassword || _email.isEmpty ? null : _forgotPassword,
+                  child: const Text('نسيت كلمة المرور؟',
+                      style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700)),
+                ),
               ),
               const SizedBox(height: 24),
               Center(
