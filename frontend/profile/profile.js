@@ -264,6 +264,12 @@ async function renderFavorites() {
         grid.innerHTML = "";
         if (items.length === 0) { empty.style.display = "block"; return; }
         empty.style.display = "none";
+        // أيقونات سفرة (نفس اللي في profile.html)
+        const IC = {
+            money: '<svg class="sf-ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M8.5 10.5H39.5C42.5 10.5 45 13 45 16V32C45 35 42.5 37.5 39.5 37.5H8.5C5.5 37.5 3 35 3 32V16C3 13 5.5 10.5 8.5 10.5ZM24 14.6 14.6 24 24 33.4 33.4 24ZM8.4 24C8.4 25.2 9.4 26.2 10.6 26.2C11.8 26.2 12.8 25.2 12.8 24C12.8 22.8 11.8 21.8 10.6 21.8C9.4 21.8 8.4 22.8 8.4 24ZM35.2 24C35.2 25.2 36.2 26.2 37.4 26.2C38.6 26.2 39.6 25.2 39.6 24C39.6 22.8 38.6 21.8 37.4 21.8C36.2 21.8 35.2 22.8 35.2 24Z"/><path class="dot" d="M24 18 30 24 24 30 18 24 24 18Z"/></svg>',
+            days: '<svg class="sf-ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M42 20.7V38C42 41.3 39.3 44 36 44H12C8.7 44 6 41.3 6 38V20.7ZM12 9H13.5V5.5Q13.5 5.1 13.7 4.7Q13.8 4.4 14.1 4.1Q14.4 3.8 14.7 3.7Q15.1 3.5 15.5 3.5Q15.9 3.5 16.3 3.7Q16.6 3.8 16.9 4.1Q17.2 4.4 17.3 4.7Q17.5 5.1 17.5 5.5V9H30.5V5.5Q30.5 5.1 30.7 4.7Q30.8 4.4 31.1 4.1Q31.4 3.8 31.7 3.7Q32.1 3.5 32.5 3.5Q32.9 3.5 33.3 3.7Q33.6 3.8 33.9 4.1Q34.2 4.4 34.3 4.7Q34.5 5.1 34.5 5.5V9H36C39.3 9 42 11.7 42 15V18.1H6V15C6 11.7 8.7 9 12 9ZM24 23.2 15.6 31.6 24 40 32.4 31.6Z"/><path class="dot" d="M24 26.2 29.4 31.6 24 37 18.6 31.6 24 26.2Z"/></svg>',
+            trash: '<svg class="sf-ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M10 17.5H38L36 40C35.8 42.3 33.9 44 31.6 44H16.4C14.1 44 12.2 42.3 12 40ZM8.8 10.4H39.2C40.5 10.4 41.5 11.4 41.5 12.7C41.5 14 40.5 15 39.2 15H8.8C7.5 15 6.5 14 6.5 12.7C6.5 11.4 7.5 10.4 8.8 10.4ZM21 24Q21 23.7 20.9 23.5Q20.8 23.2 20.6 23Q20.4 22.8 20.1 22.7Q19.9 22.6 19.6 22.6Q19.3 22.6 19.1 22.7Q18.8 22.8 18.6 23Q18.4 23.2 18.3 23.5Q18.2 23.7 18.2 24V37Q18.2 37.3 18.3 37.5Q18.4 37.8 18.6 38Q18.8 38.2 19.1 38.3Q19.3 38.4 19.6 38.4Q19.9 38.4 20.1 38.3Q20.4 38.2 20.6 38Q20.8 37.8 20.9 37.5Q21 37.3 21 37ZM29.8 24Q29.8 23.7 29.7 23.5Q29.6 23.2 29.4 23Q29.2 22.8 28.9 22.7Q28.7 22.6 28.4 22.6Q28.1 22.6 27.9 22.7Q27.6 22.8 27.4 23Q27.2 23.2 27.1 23.5Q27 23.7 27 24V37Q27 37.3 27.1 37.5Q27.2 37.8 27.4 38Q27.6 38.2 27.9 38.3Q28.1 38.4 28.4 38.4Q28.7 38.4 28.9 38.3Q29.2 38.2 29.4 38Q29.6 37.8 29.7 37.5Q29.8 37.3 29.8 37Z"/><path class="dot" d="M24 2.4 27.6 6 24 9.6 20.4 6 24 2.4Z"/></svg>',
+        };
         items.forEach(item => {
             const hidden = isHiddenItem(key, item);
             const card = document.createElement("div");
@@ -277,8 +283,8 @@ async function renderFavorites() {
                 if (ai && countryName) countryName = countryName.replace(/^[\s✨]+/, "");
                 infoHtml = `
                     <span class="plan-country">${countryName || item.name}</span>
-                    ${budget ? `<span class="plan-meta">💰 ${budget}</span>` : ""}
-                    ${days ? `<span class="plan-meta">📅 ${days}</span>` : ""}`;
+                    ${budget ? `<span class="plan-meta">${IC.money}${budget}</span>` : ""}
+                    ${days ? `<span class="plan-meta">${IC.days}${days}</span>` : ""}`;
             } else if (hidden) {
                 infoHtml = `<span>${item.name}</span><span style="font-size:0.65rem;background:#d2a673;color:#fff;padding:2px 6px;border-radius:8px;margin-inline-start:6px">قريباً</span>`;
             }
@@ -287,7 +293,7 @@ async function renderFavorites() {
                 <img src="${item.img}" alt="${item.name}">
                 <div class="fav-card-info">
                     <div class="fav-card-text">${infoHtml}</div>
-                    <button class="fav-remove" data-type="${key}" data-id="${item.id}" title="حذف">🗑️</button>
+                    <button class="fav-remove" data-type="${key}" data-id="${item.id}" title="حذف" aria-label="حذف">${IC.trash}</button>
                 </div>
             `;
             card.addEventListener("click", (e) => {
