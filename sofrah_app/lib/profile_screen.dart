@@ -15,7 +15,7 @@ import 'image_url.dart';
 class _FavTab {
   final String label;
   final String type;
-  final IconData icon;
+  final String icon; // اسم أيقونة سفرة (SfIcon)
   final String emptyText;
   final bool ai; // خطط الذكاء الاصطناعي (ai-<رقم>) لها تبويبها الخاص
 
@@ -27,12 +27,12 @@ class _FavTab {
 }
 
 const List<_FavTab> _favTabs = [
-  _FavTab('خططي', 'plan', Icons.map_outlined, 'ما عندك خطط محفوظة'),
-  _FavTab('خطتي Ai', 'plan', Icons.auto_awesome_outlined, 'ما حفظت خطة من الذكاء الاصطناعي بعد، جرّبها من صفحة خطتي', ai: true),
-  _FavTab('الدول', 'country', Icons.public, 'ما عندك دول محفوظة'),
-  _FavTab('المدن', 'city', Icons.location_city, 'ما عندك مدن محفوظة'),
-  _FavTab('الفعاليات', 'event', Icons.event, 'ما عندك فعاليات محفوظة'),
-  _FavTab('الوصفات', 'recipe', Icons.restaurant_menu, 'ما عندك وصفات محفوظة'),
+  _FavTab('خططي', 'plan', 'plans', 'ما عندك خطط محفوظة'),
+  _FavTab('خطتي Ai', 'plan', 'aiplans', 'ما حفظت خطة من الذكاء الاصطناعي بعد، جرّبها من صفحة خطتي', ai: true),
+  _FavTab('الدول', 'country', 'countries', 'ما عندك دول محفوظة'),
+  _FavTab('المدن', 'city', 'cities', 'ما عندك مدن محفوظة'),
+  _FavTab('الفعاليات', 'event', 'events', 'ما عندك فعاليات محفوظة'),
+  _FavTab('الوصفات', 'recipe', 'recipes', 'ما عندك وصفات محفوظة'),
 ];
 
 class ProfileScreen extends StatefulWidget {
@@ -216,9 +216,27 @@ class _ProfileScreenState extends State<ProfileScreen>
     final placeholder = Container(
       width: 84,
       height: 84,
+      alignment: Alignment.center,
       color: AppColors.primary.withValues(alpha: 0.15),
-      child: Icon(tab.icon, color: AppColors.primary),
+      child: SfIcon(tab.icon, size: 36),
     );
+
+    // الخطة محفوظة كذا: الدولة – الميزانية – الأيام، ونعرضها بأيقوناتها مثل الموقع
+    final parts = item.name.replaceFirst('✨', '').trim().split(' – ');
+    final isPlan = tab.type == 'plan';
+    Widget meta(String icon, String text) => Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Row(children: [
+            SfIcon(icon, size: 17, color: textColor.withValues(alpha: 0.75)),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: textColor.withValues(alpha: 0.75), fontSize: 13)),
+            ),
+          ]),
+        );
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -259,24 +277,30 @@ class _ProfileScreenState extends State<ProfileScreen>
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  item.name.replaceFirst('✨', '').trim(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      isPlan ? parts.first : parts.join(' – '),
+                      maxLines: isPlan ? 1 : 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (isPlan && parts.length > 1) meta('money', sfMoney(context, parts[1])),
+                    if (isPlan && parts.length > 2) meta('days', parts[2]),
+                  ],
                 ),
               ),
             ),
-            if (tab.ai)
-              const Icon(Icons.auto_awesome, color: AppColors.accent, size: 20),
             IconButton(
               tooltip: 'إزالة من المفضلة',
               onPressed: () => _removeFavorite(tab.type, item),
-              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              icon: SfIcon('trash', size: 22, color: textColor.withValues(alpha: 0.8)),
             ),
           ],
         ),
@@ -292,12 +316,12 @@ class _ProfileScreenState extends State<ProfileScreen>
       return const Center(child: CircularProgressIndicator());
     }
 
-    Widget message(IconData icon, String text) {
+    Widget message(Widget icon, String text) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           const SizedBox(height: 60),
-          Icon(icon, size: 48, color: textColor.withValues(alpha: 0.4)),
+          Center(child: icon),
           const SizedBox(height: 12),
           Text(
             text,
@@ -317,9 +341,9 @@ class _ProfileScreenState extends State<ProfileScreen>
 
     Widget body;
     if (_favoritesFailed && _favorites.isEmpty) {
-      body = message(Icons.cloud_off_outlined, 'تعذر تحميل المفضلة');
+      body = message(Icon(Icons.cloud_off_outlined, size: 48, color: textColor.withValues(alpha: 0.4)), 'تعذر تحميل المفضلة');
     } else if (items.isEmpty) {
-      body = message(tab.icon, tab.emptyText);
+      body = message(SfIcon(tab.icon, size: 60, color: textColor.withValues(alpha: 0.55)), tab.emptyText);
     } else {
       body = ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -384,7 +408,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                               if (!mounted) return;
                               _loadUser();
                             },
-                            icon: const Icon(Icons.settings, color: Colors.white),
+                            icon: const SfIcon('settings', size: 26, color: Colors.white),
                           ),
                         ],
                       ),
@@ -431,7 +455,13 @@ class _ProfileScreenState extends State<ProfileScreen>
               unselectedLabelStyle: AppText.sans(size: 14, weight: FontWeight.w500),
               tabs: _favTabs.map((t) {
                 final count = (_favorites[t.type] ?? []).where(t.shows).length;
-                return Tab(text: count > 0 ? '${t.label} ($count)' : t.label);
+                return Tab(
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    SfIcon(t.icon, size: 22, color: textColor),
+                    const SizedBox(width: 7),
+                    Text(count > 0 ? '${t.label} ($count)' : t.label),
+                  ]),
+                );
               }).toList(),
             ),
             Expanded(

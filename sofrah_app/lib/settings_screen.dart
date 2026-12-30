@@ -286,7 +286,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         width: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.photo_camera_outlined),
+                    : const SfIcon('edit', size: 20, color: AppColors.accent),
                 label: const Text('تغيير الصورة'),
                 style: TextButton.styleFrom(foregroundColor: AppColors.accent),
               ),
@@ -318,7 +318,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ElevatedButton(
                 onPressed: _savingProfile ? null : _saveProfile,
                 style: _buttonStyle(),
-                child: _savingProfile ? _spinner() : const Text('حفظ التغييرات'),
+                child: _savingProfile ? _spinner() : Row(mainAxisSize: MainAxisSize.min, children: const [
+                        SfIcon('save', size: 20, color: AppColors.textOnPrimary),
+                        SizedBox(width: 8),
+                        Text('حفظ التغييرات'),
+                      ]),
               ),
               const SfPushSwitch(),
               const SizedBox(height: 32),
@@ -384,7 +388,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: _buttonStyle(),
                 child: _changingPassword
                     ? _spinner()
-                    : const Text('تغيير كلمة المرور'),
+                    : Row(mainAxisSize: MainAxisSize.min, children: const [
+                        SfIcon('lock', size: 20, color: AppColors.textOnPrimary),
+                        SizedBox(width: 8),
+                        Text('تغيير كلمة المرور'),
+                      ]),
               ),
               const SizedBox(height: 24),
               Center(
