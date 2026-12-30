@@ -83,7 +83,7 @@ html[data-theme="dark"] .sf-nav.scrolled{background:rgba(17,10,34,.9)}
 .auth-buttons .signup{background:#F28500;color:#1F1238;font-weight:700}
 .auth-buttons .signup:hover{background:#FF9A1F}
 .user-menu{display:none;align-items:center;gap:8px;min-height:44px;padding:4px 14px 4px 6px;border-radius:12px;cursor:pointer;position:relative;background:var(--glass);border:1px solid var(--glass-bd);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff}
-.user-menu #userAvatar{flex:none;width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid #F28500;background:#F28500}
+.user-menu #userAvatar{flex:none;width:34px;height:34px;border-radius:50%;object-fit:cover;background:rgba(255,255,255,.12)}
 .user-menu .user-name{font-weight:600;font-size:14px;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
 .user-dropdown{display:none;position:absolute;top:calc(100% + 8px);right:0;min-width:190px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 24px 48px -20px var(--shadow);z-index:20}
 .user-menu::after{content:"";position:absolute;left:0;right:0;top:100%;height:10px}

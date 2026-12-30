@@ -385,6 +385,7 @@ if (changePasswordBtn) {
         const newPassword = document.getElementById("newPassword").value;
         const confirmPassword = document.getElementById("confirmPassword").value;
         const user = JSON.parse(localStorage.getItem("safraUser"));
+        if (passByCode) { savePasswordByCode(newPassword, confirmPassword); return; }
         if (newPassword !== confirmPassword) { showToast("كلمة المرور الجديدة مو متطابقة!", "error"); return; }
         try {
             const response = await fetch("https://sofrh-1.onrender.com/change-password", {
@@ -403,6 +404,88 @@ if (changePasswordBtn) {
         } catch (err) { showToast("السيرفر طافي!", "error"); }
     });
 }
+
+// كلمة المرور برمز على الإيميل: لحسابات قوقل (ما عندهم كلمة مرور أصلاً) ولمن نسيها
+var passByCode = false;
+var passCodeTimer = null;
+const passByCodeBtn = document.getElementById("passByCodeBtn");
+const accountEmail = () => (JSON.parse(localStorage.getItem("safraUser") || "null") || {}).email || "";
+
+function setPassMode(byCode) {
+    passByCode = byCode;
+    document.getElementById("passCodeGroup").hidden = !byCode;
+    document.getElementById("currentPassGroup").hidden = byCode;
+    document.getElementById("passCode").value = "";
+    if (byCode) return;
+    clearInterval(passCodeTimer);
+    passByCodeBtn.disabled = false;
+    passByCodeBtn.textContent = "سجلت بقوقل أو نسيت كلمة المرور؟ أرسل لي رمز";
+}
+
+function passCodeWait(sec) {
+    clearInterval(passCodeTimer);
+    const tick = () => {
+        passByCodeBtn.disabled = sec > 0;
+        passByCodeBtn.textContent = sec > 0 ? `أرسل رمز جديد بعد ${sec} ثانية` : "ما وصلك؟ أرسل رمز جديد";
+        if (sec-- <= 0) clearInterval(passCodeTimer);
+    };
+    tick();
+    passCodeTimer = setInterval(tick, 1000);
+}
+
+async function sendPassCode() {
+    const email = accountEmail();
+    if (!email) { showToast("سجّل دخولك أول", "error"); return; }
+    const old = passByCodeBtn.textContent;
+    passByCodeBtn.disabled = true;
+    passByCodeBtn.textContent = "جاري الإرسال…";
+    try {
+        const r = await sfPost("/api/send-otp", { email, purpose: "reset" });
+        if (!r.ok) throw new Error(r.data.detail || "ما قدرنا نرسل الرمز");
+        setPassMode(true);
+        document.getElementById("passCodeNote").textContent = `أرسلنا رمز من 6 أرقام على ${email}، وشيّك على البريد غير المرغوب`;
+        passCodeWait(r.data.resend_after || 60);
+        document.getElementById("passCode").focus();
+    } catch (err) {
+        passByCodeBtn.disabled = false;
+        passByCodeBtn.textContent = old;
+        showToast(err instanceof TypeError ? "فشل الاتصال بالسيرفر" : err.message, "error");
+    }
+}
+
+async function savePasswordByCode(pw, pw2) {
+    const email = accountEmail();
+    const code = document.getElementById("passCode").value.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim();
+    if (!/^\d{6}$/.test(code)) { showToast("اكتب الرمز، 6 أرقام", "error"); return; }
+    if (!Object.values(passRulesOk(pw)).every(Boolean)) { showToast("كلمة المرور لازم 8 خانات وفيها حرف كبير وصغير ورقم", "error"); return; }
+    if (pw !== pw2) { showToast("كلمة المرور الجديدة مو متطابقة!", "error"); return; }
+    changePasswordBtn.disabled = true;
+    try {
+        for (const [path, body] of [
+            ["/api/verify-otp", { email, code, purpose: "reset" }],
+            ["/reset-password", { email, new_password: pw }],
+        ]) {
+            const r = await sfPost(path, body);
+            if (!r.ok) throw new Error(r.data.detail || "صار خطأ، حاول مرة ثانية");
+        }
+        // تغيّرت كلمة المرور → التوكن القديم بطل، ناخذ واحد جديد عشان ما يطلع من حسابه
+        const login = await sfPost("/login", { email, password: pw }).catch(() => ({}));
+        if (login.ok) sfSetToken(login.data.token);
+        ["currentPassword", "newPassword", "confirmPassword"].forEach(id => { document.getElementById(id).value = ""; });
+        setPassMode(false);
+        showToast("تم حفظ كلمة المرور", "success");
+    } catch (err) {
+        showToast(err instanceof TypeError ? "فشل الاتصال بالسيرفر" : err.message, "error");
+    } finally {
+        changePasswordBtn.disabled = false;
+    }
+}
+
+if (passByCodeBtn) passByCodeBtn.addEventListener("click", sendPassCode);
+document.getElementById("deleteNeedsPassBtn")?.addEventListener("click", () => {
+    document.getElementById("passByCodeBtn").closest(".settings-group").scrollIntoView({ behavior: "smooth", block: "center" });
+    if (!passByCode && !passByCodeBtn.disabled) sendPassCode();
+});
 
 // حذف الحساب
 const deleteAccountBtn = document.getElementById("deleteAccountBtn");
