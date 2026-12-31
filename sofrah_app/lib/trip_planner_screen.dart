@@ -3492,7 +3492,7 @@ class _AgentSheetState extends State<AgentSheet> {
 
   // بلاغ عن رد مسيء أو غلط: يفتح إيميل الدعم والرد مكتوب فيه، ولو ما فيه تطبيق بريد ننسخ الإيميل
   Future<void> _report(String reply) async {
-    const email = 'sofrh.support@gmail.com';
+    const email = 'support@sofraah.com';
     final subject = Uri.encodeComponent('بلاغ عن رد ${agent.name}');
     final body = Uri.encodeComponent('وش المشكلة في الرد؟\n\n\n--- الرد ---\n$reply');
     var opened = false;

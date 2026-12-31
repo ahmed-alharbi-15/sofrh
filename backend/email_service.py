@@ -6,7 +6,7 @@ RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
 resend.api_key = RESEND_API_KEY
 
 EMAIL_FROM = os.getenv("EMAIL_FROM", "سفرة <no-reply@sofraah.com>")
-SUPPORT_EMAIL = os.getenv("SUPPORT_EMAIL", "sofrh.support@gmail.com")
+SUPPORT_EMAIL = os.getenv("SUPPORT_EMAIL", "support@sofraah.com")
 
 TEXTS = {
     "signup": {
