@@ -7,6 +7,7 @@ import 'app_colors.dart';
 import 'user_session.dart';
 import 'avatar_service.dart';
 import 'account_avatar.dart';
+import 'login_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -202,6 +203,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  // نسي كلمة المرور الحالية، أو مسجل بقوقل وما عنده وحدة: رمز على إيميله ثم كلمة جديدة
+  Future<void> _forgotPassword() async {
+    final done = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => ForgotPasswordScreen(initialEmail: _email, signedIn: true)),
+    );
+    if (done == null || !mounted) return;
+    final stillIn = await UserSession.isLoggedIn();
+    if (!mounted) return;
+    _currentPasswordController.clear();
+    _newPasswordController.clear();
+    _confirmPasswordController.clear();
+    _showMessage(
+      stillIn ? 'تم تغيير كلمة المرور' : 'تم تغيير كلمة المرور، سجّل دخولك بالكلمة الجديدة',
+      type: SfToastType.success,
+    );
+    if (!stillIn) Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
   Widget _field({
     required TextEditingController controller,
     required String label,
@@ -286,7 +306,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         width: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.photo_camera_outlined),
+                    : const SfIcon('edit', size: 20, color: AppColors.accent),
                 label: const Text('تغيير الصورة'),
                 style: TextButton.styleFrom(foregroundColor: AppColors.accent),
               ),
@@ -318,7 +338,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ElevatedButton(
                 onPressed: _savingProfile ? null : _saveProfile,
                 style: _buttonStyle(),
-                child: _savingProfile ? _spinner() : const Text('حفظ التغييرات'),
+                child: _savingProfile ? _spinner() : Row(mainAxisSize: MainAxisSize.min, children: const [
+                        SfIcon('save', size: 20, color: AppColors.textOnPrimary),
+                        SizedBox(width: 8),
+                        Text('حفظ التغييرات'),
+                      ]),
               ),
               const SfPushSwitch(),
               const SizedBox(height: 32),
@@ -384,7 +408,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: _buttonStyle(),
                 child: _changingPassword
                     ? _spinner()
-                    : const Text('تغيير كلمة المرور'),
+                    : Row(mainAxisSize: MainAxisSize.min, children: const [
+                        SfIcon('lock', size: 20, color: AppColors.textOnPrimary),
+                        SizedBox(width: 8),
+                        Text('تغيير كلمة المرور'),
+                      ]),
+              ),
+              const SizedBox(height: 4),
+              Center(
+                child: TextButton(
+                  onPressed: _changingPassword || _email.isEmpty ? null : _forgotPassword,
+                  child: const Text('نسيت كلمة المرور؟',
+                      style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700)),
+                ),
               ),
               const SizedBox(height: 24),
               Center(

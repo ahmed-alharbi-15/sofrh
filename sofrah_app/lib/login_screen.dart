@@ -234,8 +234,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
 /// نسيت كلمة المرور: الإيميل ← رمز التحقق ← كلمة مرور جديدة
 class ForgotPasswordScreen extends StatefulWidget {
-  const ForgotPasswordScreen({super.key, this.initialEmail = ''});
+  const ForgotPasswordScreen({super.key, this.initialEmail = '', this.signedIn = false});
   final String initialEmail;
+
+  /// مفتوحة من الإعدادات: الإيميل ثابت (إيميل الحساب)، ويبقى المستخدم داخل حسابه بعد التغيير
+  final bool signedIn;
 
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
@@ -331,6 +334,19 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
   }
 
+  // تغيّرت كلمة المرور → السيرفر يبطل التوكن القديم، فنجيب واحد جديد بالكلمة الجديدة
+  Future<void> _renewSession() async {
+    try {
+      final r = await _post('/login', {'email': _email, 'password': _passController.text});
+      if (r['_ok'] == true && r['token'] != null) {
+        await UserSession.saveToken(r['token'].toString());
+        return;
+      }
+    } catch (_) {}
+    await UserSession.clearUser();
+    UserSession.changes.value++;
+  }
+
   Future<void> _save() async {
     if (_rules.values.contains(false)) {
       _msg('كلمة المرور ما تطابق الشروط');
@@ -344,6 +360,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     setState(() => _loading = true);
     try {
       final r = await _post('/reset-password', {'email': _email, 'new_password': _passController.text});
+      if (r['_ok'] == true && widget.signedIn) await _renewSession();
       if (!mounted) return;
       setState(() => _loading = false);
       if (r['_ok'] == true) {
@@ -403,20 +420,27 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 : [
                     Text('نسيت كلمة المرور؟', style: AppText.h2(pal.brand)),
                     const SizedBox(height: 4),
-                    Text('اكتب بريدك المسجّل وبنرسل لك رمز تحقق', style: AppText.small(pal.ink3)),
+                    Text(widget.signedIn ? 'بنرسل رمز تحقق على إيميل حسابك' : 'اكتب بريدك المسجّل وبنرسل لك رمز تحقق',
+                        style: AppText.small(pal.ink3)),
                     const SizedBox(height: 20),
-                    SfField(
-                      label: 'البريد الإلكتروني',
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      hint: 'name@email.com',
-                    ),
+                    if (widget.signedIn)
+                      Text(widget.initialEmail,
+                          textDirection: TextDirection.ltr,
+                          textAlign: TextAlign.center,
+                          style: AppText.sans(size: 16, weight: FontWeight.w700, color: pal.ink))
+                    else
+                      SfField(
+                        label: 'البريد الإلكتروني',
+                        controller: _emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        hint: 'name@email.com',
+                      ),
                     const SizedBox(height: 22),
                     SfPrimaryButton(label: 'إرسال الرمز', onPressed: _loading ? null : _sendCode),
                     const SizedBox(height: 8),
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: Text('رجوع لتسجيل الدخول', style: TextStyle(color: pal.ink3)),
+                      child: Text(widget.signedIn ? 'رجوع للإعدادات' : 'رجوع لتسجيل الدخول', style: TextStyle(color: pal.ink3)),
                     ),
                   ],
           ),

@@ -4136,10 +4136,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const TYPE_MIN_PEOPLE = { youth: 1, family: 2, honeymoon: 2 };
         const HOTEL_FACTOR = { 3: 1, 4: 1.35, 5: 1.9 };
 
-        function tripCost(country) {
-                const hotel = state.hotelStars ? HOTEL_FACTOR[state.hotelStars] : 1;
-                const people = 1 + 0.7 * (state.people - 1);
-                return Math.round(country.dailyCost * hotel * people * state.duration);
+        function tripCost(country, s = state) {
+                const hotel = s.hotelStars ? HOTEL_FACTOR[s.hotelStars] : 1;
+                const people = 1 + 0.7 * (s.people - 1);
+                return Math.round(country.dailyCost * hotel * people * s.duration);
         }
 
         // الدول المناسبة لنوع الرحلة (شهر العسل: الدول المهيأة له فقط)
@@ -4521,7 +4521,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // رسالة لطيفة لما تكون الاختيارات أكبر من الميزانية
         function impossibleHtml(pool) {
-                const costs = pool.map(tripCost);
+                const costs = pool.map((c) => tripCost(c));
                 const need = costs.length ? Math.ceil(Math.min(...costs) / 500) * 500 : 0;
                 return `
             <div class="no-results plan-impossible">
@@ -4567,11 +4567,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     <button type="button" class="bp-burj-copy">نسخ</button>
                 </div>`;
                 const advisoryBadge = country.advisory
-                        ? '<span class="bp-advisory">⚠️ راجع تنبيهات السفر</span>'
+                        ? `<button type="button" class="bp-advisory" data-id="${country.id}" aria-haspopup="dialog">⚠️ راجع تنبيهات السفر</button>`
                         : "";
                 const readyBadge = !isActive(country)
                         ? '<span class="bp-not-ready">🚧 قريباً</span>'
-                        : '<span class="bp-ready">✅ متاح</span>';
+                        // «متاح» = صفحة الدولة جاهزة. ما نعرضها مع التنبيه عشان ما تنفهم إن السفر لها متاح
+                        : country.advisory ? "" : '<span class="bp-ready">✅ متاح</span>';
 
                 // زر حفظ الخطة — يظهر فقط في نتائج الخطة الحقيقية (مو في وضع تصفح كل الدول)
                 const saveBtnHtml = skipMode
@@ -4581,7 +4582,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         data-id="${country.id}"
                         data-name="${country.nameAr}"
                         data-img="${country.img}">💾 احفظ هذه الخطة</button>`;
-                const aiBtnHtml = (skipMode || !isActive(country))
+                const aiBtnHtml = !isActive(country)
                         ? ""
                         : `
                 <button type="button" class="bp-ai-plan"
@@ -4766,26 +4767,246 @@ document.addEventListener("DOMContentLoaded", () => {
                 aiShow(plan);
         }
 
+        // s = الاختيارات: من الأسئلة الكاملة (state) أو من الكرت المصغر (miniState)
+        function aiRequest(ctry, s) {
+                return {
+                        ctry,
+                        page: null,
+                        body: {
+                                country_id: ctry.id,
+                                country_name: ctry.nameAr,
+                                budget: s.budget,
+                                people: s.people,
+                                duration: s.duration,
+                                trip_type: s.tripType,
+                                hotel_stars: s.hotelStars ? Number(s.hotelStars) : null,
+                                activities: s.activities.filter((a) => a !== "all"),
+                                estimated_cost: tripCost(ctry, s),
+                        },
+                };
+        }
+
         resultsGrid?.addEventListener("click", (e) => {
                 const btn = e.target.closest(".bp-ai-plan");
                 if (!btn || btn.disabled) return;
                 const ctry = countries.find((x) => x.id === btn.dataset.id);
-                aiMakePlan(btn, {
-                        ctry,
-                        page: null,
-                        body: {
-                                country_id: btn.dataset.id,
-                                country_name: btn.dataset.name,
-                                budget: state.budget,
-                                people: state.people,
-                                duration: state.duration,
-                                trip_type: state.tripType,
-                                hotel_stars: state.hotelStars ? Number(state.hotelStars) : null,
-                                activities: state.activities.filter((a) => a !== "all"),
-                                estimated_cost: ctry ? tripCost(ctry) : 0,
-                        },
-                }, 1);
+                if (!ctry) return;
+                // في «كل دول العالم» ما جاوب على الأسئلة، فنسأله عن هذي الدولة بس
+                if (currentResultsSkipMode) openMiniPlan(ctry, btn);
+                else aiMakePlan(btn, aiRequest(ctry, state), 1);
         });
+
+        // ===== تنبيه السفر: سببه ورابط وزارة الخارجية =====
+        const MOFA_URL = "https://www.mofa.gov.sa";
+        const mofaLink = `<a href="${MOFA_URL}" target="_blank" rel="noopener">موقع وزارة الخارجية ←</a>`;
+
+        resultsGrid?.addEventListener("click", (e) => {
+                const badge = e.target.closest(".bp-advisory");
+                const ctry = badge && countries.find((x) => x.id === badge.dataset.id);
+                if (!ctry) return;
+                const dlg = document.createElement("dialog");
+                dlg.className = "mini-plan mini-advisory";
+                dlg.setAttribute("aria-label", `تنبيه السفر إلى ${ctry.nameAr}`);
+                dlg.innerHTML = `
+                    <h3>⚠️ قبل ما تسافر إلى ${escHtml(ctry.nameAr)}</h3>
+                    <p>وضعها الأمني أو السياسي حساس. ممكن يكون السفر لها ممنوع أو يحتاج إذن، والتعليمات تتغير، فتأكد من وزارة الخارجية قبل ما تحجز أي شي.</p>
+                    <p>وجودها في سفرة عشان تتعرف عليها وعلى أكلها، مو توصية بالسفر لها.</p>
+                    <div class="mini-advisory-btns">
+                        <a class="ticket-btn solid" href="${MOFA_URL}" target="_blank" rel="noopener">افتح موقع وزارة الخارجية</a>
+                        <button type="button" class="ticket-btn ghost">فهمت</button>
+                    </div>`;
+                dlg.addEventListener("click", (ev) => { if (ev.target === dlg || ev.target.closest("button")) dlg.close(); });
+                dlg.addEventListener("close", () => dlg.remove());
+                document.body.appendChild(dlg);
+                dlg.showModal();
+        });
+
+        // ===== الكرت المصغر: نفس الأسئلة (بدون سؤال الوجهة) لدولة وحدة =====
+        // إجاباته منفصلة عن state، وتبقى لو فتح دولة ثانية عشان ما يعيدها من أول
+        const miniState = { tripType: null, budget: 3000, people: 1, duration: 5, hotelStars: null, activities: [] };
+        const MINI_STEPS = 5;
+        const MINI_MAX_BUDGET = 100000;
+
+        function openMiniPlan(ctry, btn) {
+                const s = miniState;
+                // الفعاليات الموجودة في هذي الدولة بس
+                const acts = ALL_ACTIVITIES.filter((a) => ctry.meta ? ctry.meta.strength[a] > 0 : ctry.activities.includes(a));
+                s.activities = acts.length === 1 ? [...acts] : s.activities.filter((a) => acts.includes(a));
+                let step = 1;
+
+                // الخيارات نفسها منسوخة من الأسئلة الكاملة، فأي تعديل عليها هناك يوصل هنا
+                const copy = (sel) => [...document.querySelectorAll(`#wizard ${sel}`)].map((el) => {
+                        const c = el.cloneNode(true);
+                        c.classList.remove("active");
+                        return c.outerHTML;
+                }).join("");
+                const counter = (key, label, code) => `
+                    <div class="counter-block">
+                        <span class="counter-block-label">${label}<small>${code}</small></span>
+                        <div class="counter-box">
+                            <button type="button" class="counter-btn" data-dec="${key}" aria-label="تقليل ${label}">−</button>
+                            <input type="text" class="counter-display" data-num="${key}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="${label}، اكتب الرقم">
+                            <button type="button" class="counter-btn" data-inc="${key}" aria-label="زيادة ${label}">+</button>
+                        </div>
+                    </div>`;
+                const views = [
+                        () => `<h3>وش نوع رحلتك؟</h3><div class="trip-type-grid">${copy(".trip-card")}</div>`,
+                        () => `<h3>كم ميزانية سفرتك؟</h3>
+                            <p class="mini-hint">للرحلة كاملة ولكل المسافرين، بدون تذاكر الطيران</p>
+                            <div class="mini-budget"></div>
+                            <input type="range" class="mini-range" max="${MINI_MAX_BUDGET}" step="500" aria-label="الميزانية بالريال">
+                            <div class="range-labels"><span class="mini-min"></span><span>١٠٠٬٠٠٠+ ريال</span></div>`,
+                        () => `<h3>كم مسافر، وكم يوم؟</h3>${counter("people", "عدد المسافرين", "PAX")}${counter("duration", "مدة الإقامة", "NIGHTS")}`,
+                        () => `<h3>كم نجمة تبغاها للفندق؟</h3><p class="mini-hint">اختياري، تقدر تتخطاه</p><div class="hotel-grid">${copy(".hotel-chip")}</div>`,
+                        () => `<h3>وش تحب تسوي في ${escHtml(ctry.nameAr)}؟</h3>
+                            <p class="mini-hint">هذي الفعاليات الموجودة فيها، اختر وحدة على الأقل</p>
+                            <div class="activities-grid">${acts.map((a) => copy(`.activity-chip[data-activity="${a}"]`)).join("")}${acts.length > 1 ? copy('.activity-chip[data-activity="all"]') : ""}</div>`,
+                ];
+
+                const dlg = document.createElement("dialog");
+                dlg.className = "mini-plan";
+                dlg.setAttribute("aria-label", `خطط رحلتك إلى ${ctry.nameAr}`);
+                dlg.innerHTML = `
+                    <div class="mini-head">
+                        <img src="${escHtml(ctry.img)}" alt="">
+                        <div><span dir="ltr">RUH ✈ ${airportCode(ctry.nameEn)}</span><strong>${escHtml(ctry.nameAr)}</strong></div>
+                        <button type="button" class="mini-close" aria-label="إغلاق">✕</button>
+                    </div>
+                    <div class="mini-progress"><span class="ticket-steps-rule"><span class="ticket-steps-fill"></span></span><b dir="ltr"></b></div>
+                    <div class="mini-body"></div>
+                    ${ctry.advisory ? `<div class="mini-warn">⚠️ <span>وضع ${escHtml(ctry.nameAr)} حساس، تأكد من تعليمات السفر قبل ما تحجز. ${mofaLink}</span></div>` : ""}
+                    <div class="mini-note" role="status" hidden></div>
+                    <div class="mini-nav">
+                        <button type="button" class="ticket-btn ghost" data-go="-1">السابق</button>
+                        <button type="button" class="ticket-btn solid" data-go="1"></button>
+                    </div>`;
+                const $ = (q) => dlg.querySelector(q);
+                const mark = (sel, on) => dlg.querySelectorAll(sel).forEach((el) => {
+                        const v = on(el);
+                        el.classList.toggle("active", v);
+                        el.setAttribute("aria-pressed", v);
+                });
+
+                const minBudget = () => TYPE_MIN_BUDGET[s.tripType] || 3000;
+                const limits = (key) => key === "duration" ? [1, 30]
+                        : s.tripType === "honeymoon" ? [2, 2]
+                        : [TYPE_MIN_PEOPLE[s.tripType] || 1, 20];
+                const setNum = (key, n) => {
+                        const [min, max] = limits(key);
+                        s[key] = Math.min(max, Math.max(min, n));
+                };
+
+                // يحدّث الظاهر من غير ما يعيد رسم السؤال (عشان التركيز ما يضيع)
+                function sync() {
+                        mark(".trip-card", (el) => el.dataset.type === s.tripType);
+                        mark(".hotel-chip", (el) => Number(el.dataset.stars) === s.hotelStars);
+                        mark(".activity-chip", (el) => el.dataset.activity === "all"
+                                ? acts.every((a) => s.activities.includes(a))
+                                : s.activities.includes(el.dataset.activity));
+                        dlg.querySelectorAll("[data-num]").forEach((el) => {
+                                const [min, max] = limits(el.dataset.num);
+                                el.value = s[el.dataset.num];
+                                el.readOnly = min === max;
+                                $(`[data-dec="${el.dataset.num}"]`).disabled = s[el.dataset.num] <= min;
+                                $(`[data-inc="${el.dataset.num}"]`).disabled = s[el.dataset.num] >= max;
+                        });
+                        const range = $(".mini-range");
+                        if (range) {
+                                const min = minBudget();
+                                range.min = min;
+                                range.value = s.budget;
+                                const pct = ((s.budget - min) / (MINI_MAX_BUDGET - min)) * 100;
+                                range.style.background = `linear-gradient(to left, var(--caramel) ${pct}%, var(--cream-soft) ${pct}%)`;
+                                $(".mini-budget").textContent = `${formatNumber(s.budget)} ريال`;
+                                $(".mini-min").textContent = `${arabicDigits(formatNumber(min))} ريال`;
+                        }
+
+                        // الميزانية تكفي هذي الدولة؟ (من سؤال المسافرين والأيام وطالع)
+                        const cost = tripCost(ctry, s);
+                        const short = cost > s.budget;
+                        const note = $(".mini-note");
+                        const need = Math.ceil(cost / 500) * 500;
+                        note.hidden = step < 3;
+                        // التنبيه بأول سؤال وآخر سؤال (قبل «جهّز خطتي»)
+                        if (ctry.advisory) $(".mini-warn").hidden = step !== 1 && step !== MINI_STEPS;
+                        note.classList.toggle("is-short", short);
+                        note.innerHTML = !short
+                                ? `<span>التكلفة التقريبية ${formatNumber(cost)} ريال، وميزانيتك تكفي</span>`
+                                : need <= MINI_MAX_BUDGET
+                                        ? `<span>تحتاج تقريباً ${formatNumber(cost)} ريال، وميزانيتك ${formatNumber(s.budget)} ريال</span><button type="button" data-raise="${need}">ارفعها إلى ${formatNumber(need)} ريال</button>`
+                                        : `<span>تحتاج تقريباً ${formatNumber(cost)} ريال. قلل الأيام أو المسافرين</span>`;
+
+                        $(".ticket-steps-fill").style.width = `${(step / MINI_STEPS) * 100}%`;
+                        $(".mini-progress b").textContent = `${step}/${MINI_STEPS}`;
+                        $('[data-go="-1"]').disabled = step === 1;
+                        const next = $('[data-go="1"]');
+                        next.textContent = step === MINI_STEPS ? "جهّز خطتي ✨" : "التالي";
+                        next.disabled = (step === 1 && !s.tripType) || (step === MINI_STEPS && (!s.activities.length || short));
+                }
+                function show() {
+                        const body = $(".mini-body");
+                        body.innerHTML = views[step - 1]();
+                        body.scrollTop = 0;
+                        sync();
+                }
+
+                // نقفل بالضغط برا فقط لو الضغطة بدت برا (سحب شريط الميزانية ممكن ينتهي خارج الكرت)
+                let downOutside = false;
+                dlg.addEventListener("pointerdown", (e) => { downOutside = e.target === dlg; });
+                dlg.addEventListener("click", (e) => {
+                        if ((e.target === dlg && downOutside) || e.target.closest(".mini-close")) { dlg.close(); return; }
+                        const el = e.target.closest("button");
+                        if (!el || el.disabled) return;
+                        const d = el.dataset;
+                        if (d.go) {
+                                if (d.go === "1" && step === MINI_STEPS) {
+                                        dlg.close();
+                                        aiMakePlan(btn, aiRequest(ctry, { ...s, activities: [...s.activities] }), 1);
+                                        return;
+                                }
+                                step += Number(d.go);
+                                show();
+                                return;
+                        }
+                        if (d.type) {
+                                s.tripType = d.type;
+                                s.budget = Math.max(minBudget(), s.budget);
+                                setNum("people", s.people);
+                        } else if (d.stars) {
+                                s.hotelStars = s.hotelStars === Number(d.stars) ? null : Number(d.stars);
+                        } else if (d.activity === "all") {
+                                s.activities = acts.every((a) => s.activities.includes(a)) ? [] : [...acts];
+                        } else if (d.activity) {
+                                s.activities = s.activities.includes(d.activity)
+                                        ? s.activities.filter((a) => a !== d.activity)
+                                        : [...s.activities, d.activity];
+                        } else if (d.inc) setNum(d.inc, s[d.inc] + 1);
+                        else if (d.dec) setNum(d.dec, s[d.dec] - 1);
+                        else if (d.raise) s.budget = Number(d.raise);
+                        sync();
+                });
+                dlg.addEventListener("input", (e) => {
+                        if (!e.target.matches(".mini-range")) return;
+                        s.budget = Number(e.target.value);
+                        sync();
+                });
+                dlg.addEventListener("change", (e) => {
+                        const key = e.target.dataset.num;
+                        if (!key) return;
+                        const n = parseInt(e.target.value.replace(/[٠-٩]/g, (x) => "٠١٢٣٤٥٦٧٨٩".indexOf(x)).replace(/[^0-9]/g, ""), 10);
+                        if (!Number.isNaN(n)) setNum(key, n);
+                        sync();
+                });
+                dlg.addEventListener("focusin", (e) => { if (e.target.dataset.num && !e.target.readOnly) e.target.select(); });
+                dlg.addEventListener("keydown", (e) => {
+                        if (e.key === "Enter" && e.target.dataset.num) { e.preventDefault(); e.target.blur(); }
+                });
+                dlg.addEventListener("close", () => dlg.remove());
+
+                document.body.appendChild(dlg);
+                show();
+                dlg.showModal();
+        }
 
         // فتح خطة محفوظة من الملف الشخصي: /plan?ai=<رقم>
         (async function aiOpenFromUrl() {
@@ -5030,4 +5251,4 @@ document.addEventListener("DOMContentLoaded", () => {
         })();
 
         showStep(1);
-});
+});

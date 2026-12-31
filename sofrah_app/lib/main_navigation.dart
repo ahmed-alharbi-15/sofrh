@@ -235,8 +235,12 @@ class _MainNavigationState extends State<MainNavigation>
   void _goTo(int index) {
     if (!_visibleTabs.contains(index)) return;
     if (index == _currentIndex) {
-      // ضغطة ثانية على نفس التبويب ترجّعك لأول صفحة فيه
-      _tabNav?.popUntil((r) => r.isFirst);
+      // ضغطة ثانية على نفس التبويب: من صفحة داخلية ترجّعك لأول صفحة فيه، ومن أول صفحة تطلّعك فوق
+      if (_tabNav?.canPop() ?? false) {
+        _tabNav?.popUntil((r) => r.isFirst);
+      } else {
+        _scrollToTop();
+      }
       return;
     }
     setState(() {
@@ -245,6 +249,20 @@ class _MainNavigationState extends State<MainNavigation>
       _scrolled = false;
       _canPop = _navKeys[index].currentState?.canPop() ?? false;
     });
+  }
+
+  // القائمة الرئيسية في كل تبويب (تنحفظ أول ما تنزل فيها)
+  final Map<int, ScrollableState> _lists = {};
+
+  void _scrollToTop() {
+    final list = _lists[_currentIndex];
+    if (list == null || !list.mounted) return;
+    final pos = list.position;
+    if (pos.pixels <= 0) return;
+    // لو نازل واجد نقرّب أول، عشان ما نمر على مئات الكروت ونحمّل صورها
+    final near = pos.viewportDimension * 2;
+    if (pos.pixels > near) pos.jumpTo(near);
+    pos.animateTo(0, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
   }
 
   Widget _tabNavigator(int i) {
@@ -260,6 +278,11 @@ class _MainNavigationState extends State<MainNavigation>
 
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    final from = n.context;
+    if (from != null && !(_tabNav?.canPop() ?? false)) {
+      final list = Scrollable.maybeOf(from);
+      if (list != null) _lists[_currentIndex] = list;
+    }
     final scrolled = n.metrics.pixels > 40;
     if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
     return false;
