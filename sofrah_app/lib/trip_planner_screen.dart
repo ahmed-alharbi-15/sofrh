@@ -2038,6 +2038,76 @@ class AiConsent {
   }
 }
 
+// ===== بلاغ عن رد أو خطة من الذكاء الاصطناعي: كله داخل التطبيق، ويوصل إيميل الدعم =====
+Future<void> reportAi(BuildContext context, {required String source, required String content}) async {
+  const reasons = [
+    ('offensive', 'مسيء أو غير لائق'),
+    ('wrong', 'معلومة غلط'),
+    ('not_halal', 'فيه شي مو حلال'),
+    ('other', 'شي ثاني'),
+  ];
+  final overlay = Overlay.of(context, rootOverlay: true);
+  final note = TextEditingController();
+  var reason = reasons.first.$1;
+  final send = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: StatefulBuilder(
+        builder: (dialogContext, set) => AlertDialog(
+          title: const Text('وش المشكلة؟'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (key, label) in reasons)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    selected: reason == key,
+                    leading: Icon(reason == key ? Icons.radio_button_checked : Icons.radio_button_off),
+                    title: Text(label),
+                    onTap: () => set(() => reason = key),
+                  ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: note,
+                  maxLength: 500,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(labelText: 'تفاصيل (اختياري)', border: OutlineInputBorder()),
+                ),
+                const Text('يوصلنا المحتوى مع إيميل حسابك عشان نراجعه.'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('أرسل البلاغ')),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (send != true) return;
+  var error = 'ما قدرنا نوصل للسيرفر، تأكد من اتصالك';
+  try {
+    final res = await http
+        .post(Uri.parse('$_kAiApi/api/report'),
+            headers: await UserSession.authHeaders(json: true),
+            body: jsonEncode({'source': source, 'reason': reason, 'note': note.text.trim(), 'content': content}))
+        .timeout(const Duration(seconds: 60));
+    if (res.statusCode == 200) {
+      SfToast.showOn(overlay, 'وصلنا بلاغك، بنراجعه. شكراً لك', type: SfToastType.success);
+      return;
+    }
+    error = 'ما قدرنا نرسل البلاغ، حاول بعد شوي';
+    final detail = jsonDecode(utf8.decode(res.bodyBytes))['detail'];
+    if (detail is String && detail.isNotEmpty) error = detail;
+  } catch (_) {}
+  SfToast.showOn(overlay, error, type: SfToastType.error);
+}
+
 // ===== ✨ شاشة خطة الذكاء الاصطناعي =====
 const _kAiApi = 'https://sofrh-1.onrender.com';
 
@@ -2715,6 +2785,15 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
             const SizedBox(height: 10),
             Text('الخطة مقترحة بالذكاء الاصطناعي من أماكن سفرة، تأكد من الأسعار والمواعيد قبل الحجز.',
                 style: AppText.small(pal.ink3)),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () => reportAi(context, source: 'خطة $_countryName', content: jsonEncode(_plan)),
+                style: TextButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 8)),
+                icon: Icon(Icons.flag_outlined, size: 17, color: pal.ink3),
+                label: Text('بلّغ عن الخطة', style: AppText.sans(size: 13, color: pal.ink3)),
+              ),
+            ),
           ]),
         ),
     ]);
@@ -3931,20 +4010,6 @@ class _AgentSheetState extends State<AgentSheet> {
             : _scroll.animateTo(to, duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
       });
 
-  // بلاغ عن رد مسيء أو غلط: يفتح إيميل الدعم والرد مكتوب فيه، ولو ما فيه تطبيق بريد ننسخ الإيميل
-  Future<void> _report(String reply) async {
-    const email = 'support@sofraah.com';
-    final subject = Uri.encodeComponent('بلاغ عن رد ${agent.name}');
-    final body = Uri.encodeComponent('وش المشكلة في الرد؟\n\n\n--- الرد ---\n$reply');
-    var opened = false;
-    try {
-      opened = await launchUrl(Uri.parse('mailto:$email?subject=$subject&body=$body'));
-    } catch (_) {}
-    if (opened || !mounted) return;
-    await Clipboard.setData(const ClipboardData(text: email));
-    if (mounted) SfToast.show(context, 'نسخنا إيميل الدعم: $email، أرسل لنا البلاغ عليه');
-  }
-
   Future<void> _send(String text) async {
     if (text.trim().isEmpty || talk.busy || _guest) return;
     if (!await AiConsent.ensure(context, chat: true) || !mounted) return;
@@ -4152,7 +4217,7 @@ class _AgentSheetState extends State<AgentSheet> {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
-              onPressed: () => _report(m.text),
+              onPressed: () => reportAi(context, source: agent.name, content: m.text),
               style: TextButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 8)),
               icon: Icon(Icons.flag_outlined, size: 17, color: pal.ink3),
               label: Text('بلّغ عن الرد', style: AppText.sans(size: 13, color: pal.ink3)),

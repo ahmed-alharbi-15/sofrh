@@ -18,7 +18,7 @@ from collections import defaultdict, deque
 from psycopg2 import pool as pg_pool, errors as pg_errors
 from fastapi import Request
 from fastapi.responses import JSONResponse
-from email_service import get_rendered_template, send_verification_email, email_enabled
+from email_service import get_rendered_template, send_verification_email, send_report_email, email_enabled
 from ai_chef import ask_chef_agent, ask_plan_agent, PLAN_TRIP_TYPES, PLAN_ACTIVITIES, ChatBusy
 import json as _plan_json
 from pydantic import BaseModel
@@ -1318,6 +1318,34 @@ def chat_with_chef(chat: ChatMessage, user: Optional[CurrentUser] = Depends(opti
         raise _server_error("api/chat", e)
 
 
+# --- بلاغ عن محتوى الذكاء الاصطناعي (من داخل التطبيق، شرط قوقل بلاي) ---
+REPORT_DAILY_LIMIT = 20
+REPORT_REASONS = {"offensive": "مسيء أو غير لائق", "wrong": "معلومة غلط", "not_halal": "فيه شي مو حلال", "other": "شي ثاني"}
+
+class AiReport(BaseModel):
+    source: str = ""     # المساعد أو الخطة اللي طلع منها
+    reason: str = "other"
+    note: str = ""
+    content: str = ""    # النص المبلّغ عنه
+
+@app.post("/api/report")
+def report_ai(data: AiReport, user: CurrentUser = Depends(current_user)):
+    content = (data.content or "").strip()[:8000]
+    if not content:
+        raise HTTPException(status_code=400, detail="ما فيه محتوى نبلّغ عنه")
+    if not email_enabled():
+        raise HTTPException(status_code=503, detail="البلاغات متوقفة مؤقتاً، حاول بعد شوي")
+    used = _ai_take(user.email, "report", REPORT_DAILY_LIMIT, "وصلت الحد اليومي للبلاغات، حاول بكرة")
+    source = re.sub(r"\s+", " ", data.source or "").strip()[:80] or "سفرة"
+    text = (f"السبب: {REPORT_REASONS.get(data.reason, REPORT_REASONS['other'])}\n"
+            f"المصدر: {source}\nالمستخدم: {user.email}\n"
+            f"ملاحظته: {(data.note or '').strip()[:1000] or '-'}\n\n--- المحتوى ---\n{content}")
+    if not send_report_email(f"بلاغ ذكاء اصطناعي: {source}", text, user.email):
+        _ai_refund(used)
+        raise HTTPException(status_code=502, detail="ما قدرنا نرسل البلاغ، حاول بعد شوي")
+    return {"status": "success"}
+
+
 # --- مخطط الرحلة بالذكاء الاصطناعي ---
 class PlanRequest(BaseModel):
     country_id: str
@@ -2594,6 +2622,7 @@ def delete_account(data: DeleteAccount, user: CurrentUser = Depends(current_user
                 raise HTTPException(status_code=400, detail="أنت آخر أدمن، أضف أدمن ثاني قبل ما تحذف حسابك")
         cur.execute("DELETE FROM favorites WHERE email = %s", (user.email,))
         cur.execute("DELETE FROM ai_plans WHERE email = %s", (user.email,))
+        cur.execute("DELETE FROM ai_usage WHERE email = %s", (user.email.strip().lower(),))
         cur.execute("DELETE FROM users WHERE id = %s", (user.id,))
         conn.commit()
         _delete_avatar_from_cloudinary(row[1])

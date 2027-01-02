@@ -63,3 +63,19 @@ def send_verification_email(email_to: str, code: str, purpose: str = "signup") -
     except Exception as e:
         print(f"Error sending email: {e}")
         return {"success": False, "error": str(e)}
+
+
+def send_report_email(subject: str, text: str, reply_to: str) -> bool:
+    """بلاغ عن محتوى الذكاء الاصطناعي: يوصل إيميل الدعم، والرد عليه يروح للمستخدم"""
+    try:
+        resend.Emails.send({
+            "from": EMAIL_FROM,
+            "to": [SUPPORT_EMAIL],
+            "reply_to": reply_to,
+            "subject": subject,
+            "text": text,
+        })
+        return True
+    except Exception as e:
+        print(f"Error sending report: {e}")
+        return False
